@@ -1,0 +1,1050 @@
+# Swift Lab: API
+
+**Status:** Draft, awaiting approval by the product owner. The OpenAPI and message schema files in `contracts/` are written only after approval.
+**Date:** 25 December 2026
+
+This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. After approval, the files in `contracts/` are the exact definition, and this document explains them.
+
+## Contents
+
+1. Overview
+2. Rules for every public endpoint
+3. Who may call what
+4. Sign-in and sessions
+5. Tenant, users and settings
+6. Files
+7. Processes and SOP intake
+8. Blueprints, versions and test space
+9. Records and search
+10. Tasks, approvals and cases
+11. Agents
+12. Notifications and live updates
+13. Dashboards and insights
+14. Audit, usage and privacy
+15. Portal
+16. Internal payment API
+17. Incoming webhooks
+18. Outgoing webhooks
+19. Queue messages
+20. Rate limits
+21. Timeouts, retries and failures
+22. Data privacy rules
+23. Environment variables
+24. Contract files
+25. Not in the MVP
+26. Decisions needing approval
+
+## 1. Overview
+
+| Interface | Address | Called by | Protected by |
+| --- | --- | --- | --- |
+| Public API | `/api/v1` on the core | Web app, portal | Session cookie or signed link |
+| Live updates | `/live` on real-time | Browser | 60-second cookie from the core |
+| Email webhooks | `/api/v1/webhooks/email` on the core | Email provider | Provider signature |
+| Payment webhooks | `/webhooks/{provider}` on the separate payments entrance | Paystack, OPay | Provider signature |
+| Internal payment API | `/internal/v1` on payments, private network only | Core | Service token |
+| Queue | NATS subjects | Services | One account per service |
+
+Every service also answers `GET /healthz` (running) and `GET /readyz` (able to work). They return no details and are not reachable from the internet.
+
+## 2. Rules for every public endpoint
+
+### 2.1 Format
+
+- JSON in UTF-8. Requests with a body need `Content-Type: application/json`. The only exception is the logo upload.
+- **Names:** paths use `kebab-case` and plural nouns, JSON fields use `camelCase`, and fixed values use `snake_case`, the same values as in `DATABASE.md`.
+- IDs are UUIDs. Times are UTC, such as `2026-12-25T10:15:00Z`. Dates are `2026-12-25`. Durations are ISO 8601, such as `PT24H`.
+- Money is always `{ "amountKobo": 25000000, "currency": "NGN" }`, where the amount is a whole number. This shape is called `Money` below. In the shapes, `?` marks a value that can be missing.
+- Unknown fields in a request are refused. New optional fields may appear in responses, so clients ignore fields they do not know.
+- A single item is returned directly. Lists are returned as in section 2.4.
+- `PATCH` changes only the fields that are sent. `PUT` replaces the whole item.
+
+### 2.2 Status codes
+
+| Code | Used for |
+| --- | --- |
+| 200, 201, 202, 204 | Done, created, accepted for later, done with nothing to return |
+| 400 | The request cannot be read, or a required header is missing |
+| 401 | Not signed in, or the session has ended |
+| 403 | Not allowed, when the caller may know that the item exists |
+| 404 | Not found, or not visible to this caller. The two are never told apart |
+| 409 | Changed by someone else, already done, or not possible in the current state |
+| 413, 415 | File too large, or type not accepted |
+| 422 | Readable, but a field or file breaks a rule |
+| 429 | Too many requests. `Retry-After` says when to try again |
+| 500 | Unexpected error. The request ID is the reference code |
+| 503 | A part we need is down. The message says whether the work was saved |
+
+### 2.3 Errors
+
+Every error has the same shape:
+
+```json
+{
+  "code": "validation_failed",
+  "message": "Check the highlighted fields.",
+  "details": [
+    { "field": "fields.discountPct", "code": "too_high", "message": "Enter 100 or less." }
+  ],
+  "requestId": "0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11"
+}
+```
+
+- `code` never changes its meaning. `message` is plain English and safe to show.
+- `details` is empty when there is nothing to list. Errors never contain SQL, stack traces, provider replies or other people's data.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `validation_failed` | 422 | One or more fields are wrong |
+| `not_signed_in`, `session_expired` | 401 | Go to sign-in and keep unsaved input |
+| `not_allowed` | 403 | The role does not allow it |
+| `segregation_of_duties` | 403 | This person did an earlier step that excludes them |
+| `two_factor_required` | 403 | A tenant admin has not set up two-factor sign-in |
+| `not_found` | 404 | Not found or not visible |
+| `stale_version` | 409 | Someone else saved first. `details` gives the current revision |
+| `already_done` | 409 | The task or decision is complete |
+| `invalid_state` | 409 | Not possible now, such as publishing an untested version |
+| `draft_exists` | 409 | The process already has an open draft |
+| `request_in_progress` | 409 | The first request with this idempotency key is still running |
+| `idempotency_key_reused` | 422 | The same key was sent with a different request |
+| `file_type_not_allowed`, `file_infected`, `file_changed` | 422 | The file failed a check |
+| `file_too_large` | 413 | Over the limit |
+| `export_too_large` | 422 | Over 50,000 rows. Narrow the filters |
+| `rate_limited` | 429 | Wait, then retry |
+| `payments_unavailable` | 503 | Payment is not available now. Other work continues |
+| `dependency_unavailable` | 503 | Another part is down |
+| `internal_error` | 500 | Unexpected |
+
+### 2.4 Lists: pages, filters and sorting
+
+`GET /tasks?status=open&limit=25&cursor=...` returns:
+
+```json
+{ "items": [], "nextCursor": "b3BhcXVl" }
+```
+
+- `limit` is 25 by default and 100 at most. `nextCursor` is `null` on the last page.
+- A cursor is a value to pass back unchanged. It works only with the same filters and sorting. A wrong one returns 400.
+- There is no total count, because counting is slow on large tables.
+- Filters are named query parameters, and repeating one means "any of". Ranges use `From` (included) and `To` (not included), such as `createdFrom`.
+- Custom record fields use `field.<key>`, such as `field.payment_terms=instalments`. Only fields that the record type marks as filterable are accepted.
+- `sort` takes one listed value. A leading `-` reverses it. Unknown filters and sorts return 400 and are never ignored.
+
+### 2.5 Idempotency-Key
+
+A phone on a poor connection may send the same request twice. The key makes that safe.
+
+1. The web app sends `Idempotency-Key: <new UUID>` with every `POST`, `PUT`, `PATCH` and `DELETE`, and reuses it only when repeating that same request.
+2. The core stores the key with the caller, a hash of the method, path and body, and the result, for 24 hours.
+3. A repeat gets the first result, with the header `Idempotency-Replayed: true`.
+4. While the first request is running, a repeat gets 409. The same key with a different request gets 422.
+5. Results with status 500 or above, 401 and 429 are not stored, so the request can be tried again.
+
+The key is **required** where the tables below show **K**. Elsewhere it is optional.
+
+**Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. This keeps payment details out of the core's tables (DB-1), and keeps links from being returned after they expire.
+
+### 2.6 Headers
+
+| Header | Direction | Use |
+| --- | --- | --- |
+| `X-Request-Id` | Response | The reference code, also inside every error |
+| `X-Correlation-Id` | Between services | Follows one action through every service. The core creates it and ignores one sent by a browser |
+| `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` | Response | The limit closest to being reached |
+| `Retry-After` | Response, 429 and 503 | Seconds to wait |
+
+- API replies carry `Cache-Control: no-store`.
+- Every change checks that `Origin` is our own address. This, and same-site cookies, stop request forgery.
+- The API sends no headers that let other websites call it.
+
+## 3. Who may call what
+
+The server decides on every request. The "Who" column uses these names, taken from PRD section 9:
+
+| Name | Meaning |
+| --- | --- |
+| Public | No sign-in. Strict rate limits |
+| Signed in | Any active staff user |
+| Admin | Tenant admin with two-factor sign-in |
+| Owner | Process owner, for a process they own |
+| Builder | Builder in the tenant |
+| Manager | Manager, only for their team or branch |
+| Role | Holds the process role that the step or record needs |
+| Payment role | Holds the process role of a payment step in that process, such as Finance |
+| Client | External party with an account or signed link, for their own requests only |
+
+- External accounts and signed links can use only section 4, section 15 and, for accounts, the notification endpoints. Every other endpoint returns 404 to them.
+- One person can hold several roles. Segregation of duties applies on top.
+- The tenant always comes from the session or link. No endpoint accepts a tenant ID.
+
+**Who sees a record (API-1).** The PRD does not say this in one place, so the rule is written here:
+
+| Person | Sees |
+| --- | --- |
+| Holder of a process role | Records of processes where they hold a role. A Blueprint can hide single fields from a role |
+| Process owner | All records of their processes |
+| Manager | Records of their team or branch |
+| Tenant admin | No records, unless they also hold one of the roles above. They see the audit log |
+| Client | Their own requests, with client-safe states, shared comments and shared files only |
+
+**Allowed actions.** Records, tasks, drafts, versions and similar items include `allowedActions`, such as `["complete", "delegate"]`. The web app uses it only to show or hide buttons. The server checks again when the action arrives.
+
+## 4. Sign-in and sessions
+
+Phase 3. Requirements: FR-TEN-01, FR-TEN-06, BE-TEN-01 to BE-TEN-03, BE-SEC-02, FE-AUTH-01, FE-AUTH-02, FE-AUTH-04.
+
+### 4.1 Cookies
+
+| Cookie | Holds | Lasts | Sent to |
+| --- | --- | --- | --- |
+| `__Host-sl_access` | Signed access token | 10 minutes | Whole site |
+| `__Secure-sl_refresh` | Refresh token | 60 minutes idle, 12 hours in total | `/api/v1/auth` |
+| `__Secure-sl_challenge` | Password accepted, next step still needed | 5 minutes | `/api/v1/auth` |
+| `__Secure-sl_live` | Signed real-time token | 60 seconds | `/live` |
+| `__Host-sl_link` | Signed-link secret | Until the link expires | Whole site |
+
+All are HTTP-only, secure and limited to this site. No token is ever returned in a response body.
+
+### 4.2 Endpoints
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `POST /workspaces` | Create an organisation and its first admin | Public | `companyName`, `industry`, `country`, `adminName`, `adminEmail` | 202, always the same |
+| `POST /auth/sign-in` | Check email and password | Public | `email`, `password` | `SignInResult` |
+| `POST /auth/workspace` | Choose one of several workspaces | Challenge | `workspaceId` | `SignInResult` |
+| `POST /auth/two-factor` | Send the one-time code | Challenge | `code` | `SignInResult` |
+| `POST /auth/two-factor/setup` | Start two-factor set-up | Challenge or signed in | none | `secret`, `otpauthUri`. Shown once |
+| `POST /auth/two-factor/confirm` | Finish set-up with a first code | Challenge or signed in | `code` | `SignInResult` |
+| `GET /auth/{provider}/start` | Go to Google or Microsoft | Public | Query `returnPath` | Redirect |
+| `GET /auth/{provider}/callback` | Return from Google or Microsoft | Public | Set by the provider | Redirect |
+| `POST /auth/refresh` | Renew the session | Refresh cookie | none | `Session` |
+| `GET /auth/session` | Current user, roles, tenant and time left | Signed in, Client | none | `Session` |
+| `POST /auth/sign-out` | End this session or all of them | Signed in, Client | `everywhere` | 204 |
+| `POST /auth/password-reset` | Ask for a reset email | Public | `email` | 202, always the same |
+| `POST /auth/password-reset/confirm` | Set a new password. Ends all sessions | Public | `token`, `newPassword` | 204 |
+| `GET /auth/invitations/{token}` | Show who invited the person | Public | none | `companyName`, `email` |
+| `POST /auth/invitations/{token}/accept` | Accept, with a password. Google or Microsoft users start at `/auth/{provider}/start` instead | Public | `name`, `password` | `SignInResult` |
+
+```ts
+SignInResult = {
+  status: "signed_in" | "choose_workspace" | "two_factor_required" | "two_factor_setup_required",
+  workspaces?: [{ id, name }]        // only for choose_workspace
+}
+Session = {
+  user: { id, name, email, kind, timeZone },
+  tenant: { id, name, logoUrl? },
+  roles: [{ role, departmentId?, branchId? }],
+  areas: ["workspace" | "studio" | "portal" | "admin"],
+  idleExpiresAt, expiresAt
+}
+```
+
+- **Same answer for everyone.** Sign-in, password reset and workspace creation never reveal whether an email exists. A wrong password, an unknown email and a locked account give the same message and take similar time.
+- **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. The user is told by email.
+- **New workspaces.** The admin receives an email link and must set up two-factor sign-in. An unconfirmed workspace is deleted after 7 days.
+- **Several tabs.** Using an old refresh token ends the session, so the web app lets only one tab refresh at a time.
+- **Idle time.** `GET /auth/session` and automatic checks do not count as activity. Otherwise an open tab would never sign out.
+- **Return paths.** `returnPath` must be a path on our own site. Anything else is ignored.
+- **Lost phone.** A tenant admin resets a colleague's two-factor sign-in. If the only admin loses theirs, a Swift Lab operator helps after checking identity.
+
+## 5. Tenant, users and settings
+
+Phase 3, except where shown. Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-03.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `PATCH /me` | Change own name or time zone | Signed in, Client | `name?`, `timeZone?` | `Session` |
+| `POST /me/password` | Change own password. Ends other sessions | Signed in, Client | `currentPassword`, `newPassword` | 204 |
+| `GET /users` | List and search users | Admin | Filters `q`, `status`, `role`, `departmentId` | List of `User` |
+| `POST /users` **K** | Invite by email | Admin | `email`, `name`, `kind`, `roles[]`, `departmentId?`, `branchId?`, `organisationId?` | 201 `User` |
+| `GET /users/{userId}` | One user with roles | Admin | none | `User` |
+| `PATCH /users/{userId}` | Change name, department or branch | Admin | Those fields | `User` |
+| `PUT /users/{userId}/roles` | Replace built-in roles | Admin | `roles[]` | `User` |
+| `POST /users/{userId}/invitation` | Send the invitation again | Admin | none | 202 |
+| `POST /users/{userId}/deactivate` | Block sign-in and end sessions at once | Admin | none | `User` |
+| `POST /users/{userId}/reactivate` | Allow sign-in again | Admin | none | `User` |
+| `POST /users/{userId}/two-factor-reset` | Remove a lost device and end sessions | Admin | none | 204 |
+| `GET /departments` | List departments | Signed in | none | List of `Department` |
+| `POST /departments` **K** | Add | Admin | `name`, `ownerUserId?` | 201 `Department` |
+| `PATCH /departments/{departmentId}` | Change | Admin | Same fields | `Department` |
+| `GET /branches` | List branches | Signed in | none | List of `Branch` |
+| `POST /branches` **K** | Add | Admin | `name` | 201 `Branch` |
+| `PATCH /branches/{branchId}` | Rename | Admin | `name` | `Branch` |
+| `GET /settings` | Read tenant settings | Admin | none | `Settings` |
+| `PATCH /settings` | Change settings | Admin | `name`, `timeZone`, `defaultNotifications`, `excludedAiProviders` | `Settings` |
+| `PUT /settings/logo` | Upload the logo (phase 25) | Admin | PNG file, 1 MB at most | `logoUrl` |
+| `GET /settings/logo` | Read the logo | Signed in, Client | none | PNG file |
+| `GET /settings/payment-providers` | See which providers can be used (phase 22) | Admin | none | `[{ provider, isEnabled, isReady }]` |
+| `PUT /settings/payment-providers/{provider}` | Switch a provider on or off (phase 22) | Admin | `isEnabled` | Same item |
+
+```ts
+User = { id, name, email, kind, status, roles: [{ role, departmentId?, branchId? }],
+         departmentId?, branchId?, organisationId?, twoFactorEnabled, lastSeenAt?, allowedActions }
+Department = { id, name, ownerUserId? }
+Branch = { id, name }
+Settings = { name, slug, industry, country, timeZone, plan, dataRegion,
+             defaultNotifications: [{ kind, inApp, email }],
+             excludedAiProviders, monthlyTokenBudget, agentsDisabled }
+```
+
+- The operator sets `plan` and `monthlyTokenBudget`. The API only shows them.
+- The last active tenant admin cannot be deactivated or lose the role (409).
+- Provider keys never pass through this API. `isReady` says only whether a key is set.
+
+## 6. Files
+
+Phases 4 and 13. Requirements: FR-INT-01, FE-INT-01, FE-INT-02, BE-SEC-06.
+
+SOPs and attachments use the same four steps. The file goes straight from the browser to storage, so a dropped connection loses only one part.
+
+| Step | What happens |
+| --- | --- |
+| 1. Create | The browser sends the name, type, size and SHA-256 hash. The core checks the limits and creates the row |
+| 2. Get links | The core returns one signed link per 5 MB part, valid for 15 minutes, and says which parts have already arrived. Calling it again resumes an interrupted upload |
+| 3. Send parts | The browser sends each missing part to storage |
+| 4. Complete | The core joins the parts, checks the real type, size and hash, then scans the file. The reply says whether it is clean |
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `POST /sop-documents` **K** | Start an SOP upload, or send pasted text | Owner | `processId`, `name`, and either `contentType`, `sizeBytes`, `sha256` or `text` | 201 `SopDocument` |
+| `POST /sop-documents/{documentId}/upload-links` | Get links for missing parts | Owner | none | `UploadLinks` |
+| `POST /sop-documents/{documentId}/complete` | Check and scan | Owner | none | `SopDocument` |
+| `GET /sop-documents/{documentId}/download` | Open the original | Owner, Builder | none | `url`, `expiresAt` |
+| `POST /attachments` **K** | Start an attachment upload | Role, Client | `name`, `contentType`, `sizeBytes`, `sha256`, `recordId?`, `visibility` | 201 `Attachment` |
+| `POST /attachments/{attachmentId}/upload-links` | Get links for missing parts | The uploader | none | `UploadLinks` |
+| `POST /attachments/{attachmentId}/complete` | Check and scan | The uploader | none | `Attachment` |
+| `GET /attachments/{attachmentId}/download` | Open a file | Anyone who may see it | none | `url`, `expiresAt` |
+| `PATCH /attachments/{attachmentId}` | Share with the client, or allow AI use | Role | `visibility?`, `aiUse?` | `Attachment` |
+
+```ts
+UploadLinks = { partSizeBytes, expiresAt, parts: [{ partNumber, url?, isUploaded }] }
+SopDocument = { id, processId, name, contentType, sizeBytes, scanStatus, uploadedBy, createdAt }
+Attachment  = { id, recordId?, name, contentType, sizeBytes, scanStatus, visibility, aiUse,
+                fieldKey?, uploadedBy, createdAt, allowedActions }
+```
+
+| File | Types | Largest |
+| --- | --- | --- |
+| SOP | PDF, Word (`.docx`), pasted text | 25 MB and 50 pages. The page limit is checked during conversion |
+| Attachment | PDF, Word, Excel (`.xlsx`), JPEG, PNG, WebP | 25 MB |
+
+- A file that fails a check is deleted. Nobody can download a file until it is clean.
+- An attachment may be uploaded before its record exists, because a new request can need a file. It is visible only to its uploader and is deleted after 24 hours if it is not used (API-4).
+- Download links last 5 minutes, always save the file rather than opening it in the page, and are created only after a permission check.
+- `aiUse` starts as `blocked`. The core refuses `allowed` for any file on a payment step or payment field, whoever asks.
+
+## 7. Processes and SOP intake
+
+Phases 3 to 10. Requirements: FR-TEN-04, FR-INT-01 to FR-INT-07 except the deferred ones, FR-PIP-01, FR-PIP-06, FR-PIP-14, FR-PIP-15, FR-CLQ-01 to FR-CLQ-04, FE-INT-03 to FE-INT-05, FE-BPE-01.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /processes` | List processes by department | Signed in, only those they may see | Filters `departmentId`, `status`, `q` | List of `Process` |
+| `POST /processes` **K** | Create a process | Owner, Builder | `departmentId`, `name`, `ownerUserId`, `recordPrefix` | 201 `Process` |
+| `GET /processes/{processId}` | One process | As in the list | none | `Process` |
+| `PATCH /processes/{processId}` | Rename or change owner | Owner | `name?`, `ownerUserId?` | `Process` |
+| `GET /processes/{processId}/roles` | Process roles and their members | Admin, Owner | none | `[{ id, roleKey, name, isExternal, members }]` |
+| `PUT /processes/{processId}/roles/{roleId}/members` | Set who holds a role | Admin | `userIds[]` | Same item |
+| `GET /processes/{processId}/inbound-address` | Email address of the process (phase 18) | Admin, Owner | none | `address?`, `isEnabled` |
+| `PUT /processes/{processId}/inbound-address` | Switch it on or off (phase 18) | Admin | `isEnabled` | Same item |
+| `POST /intake-jobs` **K** | Start a job for a clean SOP | Owner | `sopDocumentId` | 202 `IntakeJob` |
+| `GET /intake-jobs` | Jobs of a process | Owner | Filters `processId`, `state` | List of `IntakeJob` |
+| `GET /intake-jobs/{jobId}` | State, progress and cost | Owner | none | `IntakeJob` |
+| `GET /intake-jobs/{jobId}/sections` | Sections and their labels | Owner | none | List of `Section` |
+| `GET /intake-jobs/{jobId}/blocks` | Source text for a passage | Owner, Builder | Filters `firstBlock`, `lastBlock` | List of `{ blockNumber, page?, kind, content }` |
+| `GET /intake-jobs/{jobId}/sub-jobs` | AI sub-jobs with model, tokens, cost and errors | Owner | Filter `state` | List of `SubJob` |
+| `POST /intake-jobs/{jobId}/cancel` | Stop the job | Owner | none | `IntakeJob` |
+| `POST /intake-jobs/{jobId}/sub-jobs/{subJobId}/rerun` **K** | Run a failed sub-job again | Owner | none | 202 `IntakeJob` |
+| `GET /intake-jobs/{jobId}/questions` | Questions, most important first | Owner | Filter `status`. `limit` is 10 by default and at most | List of `Question` |
+| `POST /questions/{questionId}/answer` **K** | Answer and update the draft | Owner | `answer` | `Question` with `changeSummary` |
+| `POST /questions/{questionId}/skip` **K** | Skip, and mark the item as unresolved | Owner | none | `Question` |
+
+```ts
+Process = { id, name, department: { id, name }, owner: { id, name }, status,
+            liveVersion?: { id, versionNumber }, testVersion?: { id, versionNumber },
+            openDraftId?, allowedActions }
+IntakeJob = { id, processId, sopDocumentId, state, progress: { sectionsDone, sectionsTotal },
+              draftId?, openQuestions, costMicroUsd, errorCode?, errorMessage?,
+              requestedBy, createdAt, finishedAt?, allowedActions }
+Section = { id, position, title, label, aiAllowed, firstBlock, lastBlock }
+SubJob = { id, sectionId?, taskType, state, attempts, model?, inputTokens, outputTokens,
+           costMicroUsd, durationMs?, errorCode?, allowedActions }
+Question = { id, elementId, question, answerType, options?, sourceAnchor?, status,
+             answer?, changeSummary? }
+```
+
+- Answers are structured: `answerType` is `role`, `step`, `duration`, `choice` or `yes_no` (API-5). The core changes the draft by rule, without AI.
+- When no question is open, the job moves from `waiting_for_answers` to `ready_for_review`.
+- To retry after `error` or `cancelled`, start a new job for the same document. Finished sections come from the cache.
+- If the process already has an open draft, `POST /intake-jobs` returns `draft_exists`. The owner finishes or discards that draft first.
+- Payment sections have `label: "payment"` and `aiAllowed: false`. The screen shows "Set up manually, no AI".
+
+## 8. Blueprints, versions and test space
+
+Phases 11, 12 and 16. Requirements: FR-BPE-01 to FR-BPE-08, FR-GEN-01 to FR-GEN-04, FR-GEN-08, FR-GEN-09, BE-BPS-01 to BE-BPS-06, BE-RUN-08, FE-BPE-02 to FE-BPE-09.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /blueprint-templates` | List templates | Owner, Builder | none | `[{ key, name }]` |
+| `POST /processes/{processId}/drafts` **K** | Start a draft | Owner, Builder | `source`: `blank`, `template` or `version`, with `templateKey?` or `versionId?` | 201 `Draft` |
+| `GET /drafts/{draftId}` | Read a draft | Owner, Builder | none | `Draft` |
+| `PUT /drafts/{draftId}` | Save | Owner, Builder | `revision`, `content` | `revision`, `problems[]` |
+| `POST /drafts/{draftId}/submit` | Ask the owner to approve | Owner, Builder | `revision` | `Draft` |
+| `POST /drafts/{draftId}/reviews` **K** | Approve, or ask for changes | Owner | `revision`, `decision`, `comment?` | `Draft`, with `versionId` when approved |
+| `POST /drafts/{draftId}/discard` | Drop the draft | Owner | none | `Draft` |
+| `GET /processes/{processId}/versions` | Versions, newest first | Owner, Builder | none | List of `Version` |
+| `GET /versions/{versionId}` | One version with its content | Owner, Builder | none | `Version` with `content` |
+| `GET /processes/{processId}/comparison` | Differences between two Blueprints | Owner, Builder | `baseVersionId`, then `versionId` or `draftId` | `Comparison` |
+| `POST /versions/{versionId}/releases` **K** | Send to test, or publish live | Owner | `stage`: `test` or `live` | `Version` |
+| `POST /processes/{processId}/test-cases` **K** | Start a sample case | Owner, Builder | `fields`, `startNodeKey?` | 201 `Record` |
+| `POST /test-cases/{recordId}/advance-time` **K** | Move test time forward | Owner, Builder | `duration` | `Record` |
+| `POST /processes/{processId}/run-migrations` **K** | Preview or move open runs to a newer version | Owner | `toVersionId`, `runIds?`, `isPreview` | `[{ runId, recordId, result, reason? }]` |
+
+```ts
+Draft = { id, processId, basedOnVersionId?, status, revision, schemaVersion, content,
+          problems: [Problem], updatedBy?, updatedAt, allowedActions }
+Problem = { elementId, code, severity: "must_fix" | "warning", message }
+Version = { id, processId, versionNumber, approvedBy, approvedAt, comment?,
+            releases: [{ stage, releasedBy, releasedAt }], allowedActions }
+Comparison = { added: [Change], removed: [Change], changed: [Change] }
+Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
+```
+
+- `content` follows the Blueprint schema in `contracts/json-schema/`. A draft may be incomplete, but it must have the right structure.
+- Saving with an old `revision` returns `stale_version`. Nothing is overwritten.
+- Approval is refused while a `must_fix` problem remains, including an agent on a payment step.
+- A version goes live only after it has been released to test and at least one test case has finished.
+- Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run.
+- Test cases send no email to clients and create no payment requests.
+
+## 9. Records and search
+
+Phases 13, 17 and 20. Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, FE-WRK-05, FE-POR-04.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /search` | Find records, processes and people | Signed in | `q`, 2 characters or more | `{ records[], processes[], people[] }`, 5 of each at most |
+| `GET /processes/{processId}/record-types` | Fields, for lists, filters and forms | Anyone who sees the process | none | `[{ key, name, fields: [Field], states }]` |
+| `GET /processes/{processId}/start-form` | Form for a new record | Role | none | `Form` |
+| `GET /processes/{processId}/records` | List and filter | Section 3 rule | `q`, `state`, `status`, `ownerUserId`, `organisationId`, `createdFrom`, `createdTo`, `field.<key>`, `isTest`, `sort` | List of `RecordSummary` |
+| `GET /processes/{processId}/records/export` | Same list as a file | Section 3 rule | Same filters, `format`: `csv` or `xlsx` | File |
+| `POST /processes/{processId}/records` **K** | Create a record and start its run | Role | `fields`, `organisationId?`, `personId?` | 201 `Record` |
+| `GET /records/{recordId}` | One record | Section 3 rule | none | `Record` |
+| `PATCH /records/{recordId}` | Correct fields | Role, if the Blueprint allows it | `rowVersion`, `fields` | `Record` |
+| `GET /records/{recordId}/timeline` | All actions, comments, files and agent activity | Section 3 rule | Filter `kind` | List of `TimelineEntry` |
+| `GET /records/{recordId}/attachments` | Files | Section 3 rule | none | List of `Attachment` |
+| `GET /records/{recordId}/comments` | Comments | Section 3 rule | none | List of `Comment` |
+| `POST /records/{recordId}/comments` **K** | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
+| `DELETE /comments/{commentId}` | Remove own comment. Its place stays | The author | none | 204 |
+| `GET /records/{recordId}/payments` | Amounts and status, read live from payments | Payment role | none | `[Payment]` |
+| `POST /records/{recordId}/access-links` **K** | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
+| `POST /access-links/{linkId}/revoke` | Cancel a link | Role | none | 204 |
+| `GET /organisations` | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
+| `POST /organisations` **K** | Add | Role | `name`, `kind` | 201 `Organisation` |
+| `GET /people` | Search contacts | Signed in | `q`, `organisationId` | List of `Person` |
+| `POST /people` **K** | Add | Role | `name`, `email?`, `phone?`, `organisationId?` | 201 `Person` |
+
+```ts
+RecordSummary = { id, reference, title, state: { key, name }, status, owner?, organisation?,
+                  dueAt?, isTest, createdAt, updatedAt }
+Record = RecordSummary & { process, versionNumber, rowVersion, fields, fieldDefinitions: [Field],
+                  person?, openTasks: [TaskSummary], paymentStatus?, allowedActions }
+Form = { fields: [Field], submitLabel }
+Field = { key, name, type, isRequired, isReadOnly, options?, min?, max?, helpText?, isPayment }
+TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, toState?, text?,
+                  commentId?, attachmentId?, agentActionId? }
+Comment = { id, author, body?, visibility, createdAt, isRemoved }
+Organisation = { id, name, kind }
+Person = { id, name, email?, phone?, organisationId? }
+Payment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn?,
+            transactions: [{ method, provider?, paid: Money, paidAt, status }] }
+```
+
+- Field `type` values are those of the Blueprint schema, such as `money`, `percent`, `file`, `enum`, `list` and `ref`.
+- Search returns only what the person may see, and never searches payment fields.
+- An export needs the same permission as the list and is recorded as an event. Cells that start with `=`, `+`, `-` or `@` are made harmless.
+- A signed link is sent only by email. It is never returned to staff. It lasts 14 days (API-6).
+- Prices for quotes are loaded as set-up data. They have no endpoint in the MVP.
+
+## 10. Tasks, approvals and cases
+
+Phases 13 to 15 and 20 to 22. Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02, FE-WRK-04, FE-NFR-12.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /tasks` | Own inbox, most urgent first | Signed in | `status`, `kind`, `processId`, `assigned`: `me`, `my_roles` or `any`, `isTest`, `sort` | List of `TaskSummary` |
+| `GET /tasks/{taskId}` | One task with its form or facts | Role | none | `Task` |
+| `PUT /tasks/{taskId}/form-draft` | Save an unfinished form | Role | `form` | 204 |
+| `POST /tasks/{taskId}/complete` **K** | Submit a normal task | Role | `form` | `TaskResult` |
+| `POST /tasks/{taskId}/decision` **K** | Decide an approval or an agent draft | Role | `decision`: `approved` or `rejected`, `comment?`, `output?` | `TaskResult` |
+| `POST /tasks/{taskId}/payment-confirmation` **K** | Finance confirms a payment | Payment role | `manualPayment?`: `{ amount, method, paidOn, note? }` | `TaskResult` |
+| `POST /tasks/{taskId}/resolution` **K** | Resolve an exception case | Role | `outcome`, `resolution` | `TaskResult` |
+| `GET /tasks/{taskId}/assignees` | Who could take the task | Role | none | `[{ id, name }]` |
+| `POST /tasks/{taskId}/assignments` **K** | Take, reassign or delegate | Role, Owner, Manager | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task` |
+| `GET /cases` | Exception cases | Role, Owner, Manager | `status`, `processId` | List of `Case` |
+| `GET /payment-mismatches` | Daily reconciliation differences (phase 22) | Payment role | `isResolved` | List of `Mismatch` |
+| `POST /payment-mismatches/{mismatchId}/resolve` | Mark as dealt with (phase 22) | Payment role | none | `Mismatch` |
+
+```ts
+TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
+                assignee?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isTest }
+Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
+                agentAction?: AgentAction, payment?: Payment, allowedActions }
+TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
+Case = { id, exceptionKey, summary, status, record, taskId?, resolution?, createdAt, resolvedAt? }
+Mismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money, resolvedAt? }
+```
+
+- Each task kind has exactly one closing action. Using another returns `invalid_state`.
+- `comment` is required to reject. `output` is allowed only for an agent draft: it carries the person's edits, and the original draft is kept.
+- If two people act at once, one succeeds and the other gets `already_done`.
+- `limit` in `facts` names the rule that made the approval necessary, such as "Discount above 10%".
+- **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. With it, Finance records money that arrived another way, such as a bank transfer (API-3). The amount goes to payments and is not stored in the core. In phase 20, before the payment service exists, Finance only confirms and no amount is recorded.
+
+## 11. Agents
+
+Phase 19. Requirements: FR-AGT-01 to FR-AGT-05, FR-AGT-07, FR-AGT-08, BE-ANL-01, FE-WRK-04.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /agents` | Agents with status and levels | Admin, Owner | `processId` | List of `Agent` |
+| `PUT /agents/{agentId}/kill-switch` | Stop or restart one agent | Admin | `isOn` | `Agent` |
+| `PUT /settings/agents/kill-switch` | Stop or restart all agents | Admin | `isOn` | `isOn`, `changedAt` |
+| `GET /agent-actions` | What agents did | Admin, Owner | `agentId`, `recordId`, `status`, `createdFrom`, `createdTo` | List of `AgentAction` |
+| `GET /agent-actions/{actionId}` | One action, with inputs and output | Owner, or Role for that record | none | `AgentAction` with `input` |
+
+```ts
+Agent = { id, processId, name, goal, isLead, actions: [{ key, autonomyLevel }],
+          fallbackRole, isStopped, stoppedBy?, stoppedAt? }
+AgentAction = { id, agent: { id, name }, action, autonomyLevel, status, recordId?, output?,
+                finalOutput?, reasoningSummary?, sources: [{ title, quote, anchor? }],
+                decidedBy?, decidedAt?, createdAt }
+```
+
+- `isOn: true` means that the agent is **stopped**. The core checks it before each request and again before using a result.
+- Approving, editing and rejecting a draft use `POST /tasks/{taskId}/decision`. There is no second way.
+- An admin sees the list and counts. Inputs and outputs contain record data, so they follow the record rule in section 3.
+- Agents, their goals and levels change only through a Blueprint version. No endpoint edits them.
+
+## 12. Notifications and live updates
+
+Phases 6 and 18. Requirements: FR-CHN-06, BE-RT-01 to BE-RT-03, FE-ADM-02, BE-NFR-04.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /notifications` | Own notifications, newest first | Signed in, Client | `isRead` | List of `{ id, kind, params, recordId?, createdAt, readAt? }`, plus `unreadCount` |
+| `POST /notifications/read` | Mark as read | Signed in, Client | `ids[]`, or `before` | `unreadCount` |
+| `GET /me/notification-preferences` | Read choices | Signed in, Client | none | `[{ kind, inApp, email }]` |
+| `PUT /me/notification-preferences` | Replace choices | Signed in, Client | Same list | Same list |
+| `POST /live-sessions` | Set the 60-second real-time cookie | Signed in | none | 204 |
+| `POST /client-errors` | Report a browser error | Signed in, Client | `message`, `path`, `release`, `requestId?` | 204 |
+
+**The live connection.** `GET /live?lastEventId=...` on the real-time service returns server-sent events:
+
+```text
+id: 01J...
+event: record.updated
+data: {"subjectType":"record","subjectId":"5c1e..."}
+```
+
+| Event | The browser then reads |
+| --- | --- |
+| `intake_job.updated` | The job |
+| `draft.updated` | The draft's revision |
+| `task.updated` | The inbox |
+| `record.updated` | The record and timeline |
+| `notification.created` | Notifications |
+| `resync` | Everything on the page, because updates older than 5 minutes are gone |
+
+- The app calls `POST /live-sessions` before every connection and reconnection. A heartbeat every 25 seconds keeps the line open.
+- A connection closes after 15 minutes and must be renewed, so a person who signed out or lost access stops receiving updates. Ending a session, or deactivating a user, closes it at once through `notify.user`.
+- If the connection is lost, the app checks the core every 30 seconds.
+- `client-errors` accepts no form values, page text or tokens, and removes query strings.
+
+## 13. Dashboards and insights
+
+Phases 23 and 24. Requirements: FR-KPI-01 to FR-KPI-04, FR-GEN-06, FR-MIN-01 to FR-MIN-03, BE-ANL-03, FE-DSH-01, FE-DSH-02.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /processes/{processId}/dashboard` | KPIs for a period | Owner, Manager | `from`, `to`, `departmentId?`, `branchId?`, `organisationId?` | `Dashboard` |
+| `GET /processes/{processId}/dashboard/export` | The same as a file | Owner, Manager | Same, `format` | File |
+| `GET /kpis/{kpiId}/records` | Records behind a number | Owner, Manager | Same filters | List of `RecordSummary` with `value` |
+| `POST /processes/{processId}/kpis` **K** | Add a KPI | Owner, Manager | `name`, `formula`, `unit`, `target?`, `lowerIsBetter`, `alertAfterDays?` | 201 `Kpi` |
+| `PATCH /kpis/{kpiId}` | Rename, set a target, or remove | Owner, Manager | `name?`, `target?`, `alertAfterDays?`, `isActive?` | `Kpi` |
+| `GET /processes/{processId}/insights` | SOP vs reality on the process map | Owner, Manager | `from`, `to`, `versionId?` | `Insights` |
+| `GET /processes/{processId}/deviations` | Each difference, with its record | Owner, Manager | Same, `kind`, `stepKey` | List of `Deviation` |
+
+```ts
+Kpi = { id, name, origin, unit, target?, lowerIsBetter, alertAfterDays?, isActive }
+Dashboard = { from, to, updatedAt,
+              kpis: [Kpi & { value?, previousValue?, status: "met" | "missed" | "no_data",
+                             series: [{ day, value? }] }] }
+Insights = { from, to, updatedAt, runs, followedBlueprint,
+             steps: [{ stepKey, name, visits, medianWaiting, medianWorking?, skipped,
+                       outOfOrder, rework, isBottleneck }] }
+Deviation = { id, kind, stepKey, expectedAfter?, visits?, record: { id, reference }, at }
+```
+
+- Managers get numbers for their own team or branch only. The core adds that filter and does not trust one from the browser.
+- `updatedAt` tells the user how fresh the figures are. Test data is never included.
+- Who did the work is not shown. Results per person need a rule and approval first.
+
+## 14. Audit, usage and privacy
+
+Phases 17, 19 and 27. Requirements: FR-EVT-04, FR-LLM-04, FR-LLM-07, BE-SEC-12, BE-SEC-14, FE-ADM-01, FE-ADM-03.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `GET /audit-events` | The audit log | Admin | `from`, `to`, `processId`, `recordId`, `actorId`, `action` | List of `AuditEvent` |
+| `GET /audit-events/export` | The same as a file | Admin | Same, `format` | File |
+| `GET /usage` | Tokens against budget, and agent action counts | Admin | `month` | `Usage` |
+| `GET /data-requests` | Requests to export or erase a person | Admin | `status` | List of `DataRequest` |
+| `POST /data-requests` **K** | Record a request | Admin | `kind`, and `userId` or `personId` | 201 `DataRequest` |
+| `POST /data-requests/{requestId}/complete` **K** | Carry it out | Admin | `confirmName` when erasing | `DataRequest` |
+| `POST /data-requests/{requestId}/refuse` | Refuse, with the legal reason | Admin | `reason` | `DataRequest` |
+| `GET /data-requests/{requestId}/file` | Download a person's data | Admin | none | JSON file |
+| `POST /consents` **K** | Record consent given or withdrawn | Admin | `purpose`, `isGranted`, and `userId` or `personId` | 201 |
+
+```ts
+AuditEvent = { id, at, actor: { type, id?, name? }, action, processId?, versionNumber?,
+               record?: { id, reference }, stepKey?, fromState?, toState?, outcome? }
+Usage = { month, usedTokens, budgetTokens, costMicroUsd, byTask: [{ taskType, tokens, costMicroUsd }],
+          agents: [{ agentId, name, actions, approved, rejected, failed }] }
+DataRequest = { id, kind, subjectName, status, createdAt, completedAt?, handledBy? }
+```
+
+- The audit log shows a record's reference, but the admin cannot open the record without a role for it.
+- Actor names are looked up when the log is read. After a person is erased, the log shows "Erased person".
+- Swift Lab operators have no API in the MVP. They use recorded procedures, and each access to tenant data appears in the audit log.
+
+## 15. Portal
+
+Phases 20, 21 and 25. Requirements: FR-CHN-01, FR-CHN-02, BE-TEN-05, FE-POR-01 to FE-POR-04.
+
+These endpoints serve external accounts and signed links. They are separate from the staff endpoints, so that an internal field cannot reach a client by mistake.
+
+| Endpoint | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- |
+| `POST /portal/access` | Open a signed link and set its cookie | Public | `token` | `recordId` |
+| `POST /portal/access/renewal` | Email a new link after one expired | Public | `token` | 202, always the same |
+| `GET /portal/request-types` | Requests this person can make | Client account | none | `[{ processId, name, form: Form }]` |
+| `POST /portal/requests` **K** | Send a request | Client account | `processId`, `fields` | 201 `PortalRequest` |
+| `GET /portal/requests` | Own requests | Client | `status` | List of `PortalRequestSummary` |
+| `GET /portal/requests/{recordId}` | Status, timeline, files and what to do next | Client | none | `PortalRequest` |
+| `POST /portal/requests/{recordId}/comments` **K** | Send a message | Client | `body` | 201 `Comment` |
+| `POST /portal/tasks/{taskId}/complete` **K** | Submit a step, such as approving a quote with a PO | Client | `form` | `PortalRequest` |
+| `POST /portal/requests/{recordId}/checkout` | Get the address of the hosted checkout | Client | `taskId`, `provider` | `checkoutUrl` |
+
+```ts
+PortalRequestSummary = { id, reference, title, state: { key, name }, updatedAt, needsAction }
+PortalRequest = PortalRequestSummary & {
+  fields: [{ key, name, value }],
+  timeline: [{ at, title }],
+  comments: [Comment], attachments: [Attachment],
+  tasks: [{ id, title, form: Form, dueAt? }],
+  payment?: { taskId, status, due: Money, dueOn?, providers: ["paystack" | "opay"] }
+}
+```
+
+- The Blueprint says which states, fields and files a client may see. Everything else is left out by default.
+- A signed link opens one request. A link cannot create a request or list others. Its secret is removed from the address bar as soon as it is exchanged.
+- Files use the attachment endpoints in section 6. A client's file is always `shared`.
+- Returning from checkout changes nothing. The page shows "Checking payment" until the server knows more.
+
+## 16. Internal payment API
+
+Phases 21 and 22. Requirements: FR-API-03, FR-AGT-04, BE-PAY-01 to BE-PAY-07, BE-SEC-04.
+
+Only the core can reach this API. It has its own private address, separate from the webhook entrance.
+
+**Every call carries**
+
+| Header | Rule |
+| --- | --- |
+| `Authorization: Bearer <token>` | The service token. Compared in constant time. Two tokens may be valid during a change |
+| `X-Tenant-Id` | Set by the core from the session. Payments uses it for row-level security |
+| `X-Correlation-Id` | Required |
+| `Idempotency-Key` | Required on `POST` |
+
+| Endpoint | Purpose | Request | Response |
+| --- | --- | --- | --- |
+| `POST /payment-requests` | Say what a client should pay | `recordId`, `runStepId`, `purpose`, `amountKobo`, `currency`, `dueOn?` | `PaymentRequest` |
+| `GET /payment-requests/{paymentRequestId}` | Current status and amounts | none | `PaymentRequest` |
+| `POST /payment-requests/{paymentRequestId}/checkout-links` | **Create link** | `provider`, `payerEmail`, `returnUrl` | `url`, `expiresAt?` |
+| `POST /payment-requests/{paymentRequestId}/manual-transactions` | Record money received another way | `amountKobo`, `currency`, `method`, `paidOn`, `recordedBy`, `note?` | `PaymentRequest` |
+| `GET /payment-requests` | **List payments** for a record | `recordId`, `limit`, `cursor` | List of `PaymentRequest` |
+| `GET /providers` | Providers of the tenant | none | `[{ provider, isEnabled, isReady }]` |
+| `PUT /providers/{provider}` | Switch on or off | `isEnabled` | Same item |
+| `GET /reconciliation-items` | Differences found | `isResolved`, `limit`, `cursor` | List of items |
+| `POST /reconciliation-items/{itemId}/resolve` | Mark as dealt with | `resolvedBy` | The item |
+
+```ts
+PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidKobo, status, dueOn?,
+                   transactions: [{ id, method, provider?, amountKobo, currency, status, paidAt }] }
+```
+
+**Rules**
+
+- **One request per step.** Sending the same `runStepId` again returns the same payment request. A different amount returns 409.
+- **The link is made when the client selects Pay,** because only then is the provider known. An unexpired link for the same provider is returned again, so a double click never makes two.
+- **The amount** comes from the approved quote or instalment plan, worked out by the core. The browser never sends it.
+- **Part payment.** Less than the amount due gives `part_paid`. The full amount or more gives `paid`, and Finance sees any extra.
+- `payerEmail` is passed to the provider and is not stored or logged.
+- `returnUrl` must be on our own address.
+- Errors use the format in section 2.3. Provider messages are logged as codes and never passed on.
+
+## 17. Incoming webhooks
+
+### 17.1 Rules for every webhook
+
+1. Read the raw body, at most 256 KB. Check the signature on those exact bytes, before trusting any value in it.
+2. Refuse a wrong or missing signature with 401. Log the attempt without the body.
+3. Save the message, reply 200, and do the work afterwards.
+4. Treat a repeat as success without doing anything twice.
+5. Compare signatures in constant time.
+
+### 17.2 Payment webhooks
+
+`POST /webhooks/paystack` and `POST /webhooks/opay`, on the separate payments entrance. Phases 21 and 22. Requirements: BE-PAY-03, BE-PAY-04, BE-SEC-11.
+
+If each tenant has its own provider account (DB-Q1), each has its own secret. The steps are therefore:
+
+| # | Step |
+| --- | --- |
+| 1 | Read only the payment reference from the body and find our checkout link. This picks the tenant and secret. Nothing else is trusted yet |
+| 2 | If the reference is not ours, reply 200 and stop. Nothing is stored |
+| 3 | Check the signature with that tenant's secret |
+| 4 | Store the message once, using its body hash, and reply 200 |
+| 5 | Ask the provider's API for the payment. **Only that answer counts** |
+| 6 | Check that the reference, currency and test or live mode match, and take the amount from that answer |
+| 7 | Save the transaction once and publish `payment.status.changed` |
+
+**Paystack**
+
+| Topic | Rule |
+| --- | --- |
+| Signature | Header `Paystack-Signature: t=<unix seconds>,v1=<key id>:<hex>`. The hex value is HMAC-SHA512 of `<t>.<raw body>`, keyed with the webhook signing secret (`whsec_...`). Several `v1` entries can appear while a secret is changed, and one match is enough |
+| Replay | Refuse a time more than 5 minutes from our clock |
+| Old signature | `X-Paystack-Signature` is deprecated by Paystack and has no time in it. We do not accept it |
+| Event used | `charge.success`. Others are stored and ignored |
+| Start a payment | `POST https://api.paystack.co/transaction/initialize`, amount in kobo |
+| Confirm a payment | `GET https://api.paystack.co/transaction/verify/{reference}`, where `data.status` must be `success` |
+| Key | A restricted key with only the rights needed for transactions |
+
+**OPay**
+
+| Topic | Rule |
+| --- | --- |
+| Signature | In the body field `sha512`, keyed with the merchant's secret key. **OPay's documents disagree** on the method: one page says HMAC-SHA3-512 over a fixed list of fields, another says HMAC-SHA512. The method is fixed in phase 22 from a real test callback, and until then OPay stays off |
+| Replay | A repeat is harmless, because of the body hash and step 5 |
+| Repeats from OPay | Until it receives a 2xx reply, for 72 hours |
+| Start a payment | `POST /api/v1/international/cashier/create`. The amount is in the smallest unit of the currency |
+| Confirm a payment | `POST /api/v1/international/cashier/status`, signed with HMAC-SHA512 of the request body. The status must be `SUCCESS` |
+| To confirm with OPay | The method above, and that these addresses serve Nigerian merchants |
+
+Paystack's documents could not be opened by our tools. The Paystack rows come from the code of its own WooCommerce plugin, and phase 21 checks them against the live documents.
+
+**If no webhook arrives,** payments asks the provider about each open link after 5, 15 and 60 minutes, then every 6 hours until the link expires. The daily reconciliation catches the rest.
+
+### 17.3 Email webhooks
+
+Phase 18. Requirements: FR-CHN-03, BE-SEC-11.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/v1/webhooks/email/inbound` | A message to a process address. Creates a record and starts a run |
+| `POST /api/v1/webhooks/email/status` | A sent email was delivered or bounced |
+
+- The provider is not chosen yet (D26). It must sign its webhooks with a time. The adapter turns its format into ours: `providerMessageId`, `from`, `to`, `subject`, `text`, `attachments[]`, `authentication`.
+- The address decides the tenant and process. An unknown address gets 200 and is ignored, so senders cannot test addresses.
+- Mail that fails SPF, DKIM or DMARC is stored as `rejected` and starts nothing.
+- HTML is dropped and only text is kept. Attachments are scanned, stay blocked from AI, and are treated as in section 6.
+- **A sender is never treated as signed in.** An email can start a request. It cannot approve, pay or change a record.
+
+## 18. Outgoing webhooks
+
+Not in the MVP (FR-API-02, D6). No endpoint or table is built. The form below is reserved so that a later version stays consistent:
+
+- `POST` to an HTTPS address of the customer, with the event ID, type and record ID, and never payment details.
+- `Swift-Lab-Signature: t=<unix seconds>,v1=<hex>`, HMAC-SHA256 of `<t>.<raw body>` with a secret per address.
+- Receivers refuse a time more than 5 minutes old. Failed calls are repeated for 24 hours.
+- Private and internal network addresses are refused, so the feature cannot be used to reach our own systems.
+
+## 19. Queue messages
+
+Requirements: BE-EVT-01, BE-EVT-02, BE-INT-01, BE-PAY-07, BE-RT-02.
+
+### 19.1 Envelope
+
+```json
+{
+  "id": "0b6f...",
+  "type": "intake.job.requested",
+  "schemaVersion": 1,
+  "tenantId": "7d1c...",
+  "occurredAt": "2026-12-25T10:15:00Z",
+  "correlationId": "c2a4...",
+  "data": {}
+}
+```
+
+- `type` is the same as the subject. `id` is also sent as the NATS message ID, which removes quick repeats.
+- A consumer checks the message against its schema, sets the tenant, checks that it has not handled the `id`, does the work, and only then confirms.
+- A message is at most 256 KB. Anything larger goes by file reference: `{ "bucket", "key", "sha256" }`.
+- A consumer accepts the current and previous `schemaVersion`.
+
+### 19.2 Subjects
+
+| Subject | From | To | Phase |
+| --- | --- | --- | --- |
+| `intake.job.requested` | Core | Intelligence | 4 |
+| `intake.job.progress` | Intelligence | Core | 5 |
+| `intake.job.completed` | Intelligence | Core | 10 |
+| `intake.job.cancelled` (**new**) | Core | Intelligence | 9 |
+| `intake.subjob.requested` (**new**) | Core | Intelligence | 9 |
+| `knowledge.article.changed` (**new**) | Core | Intelligence | 19 |
+| `agent.task.requested` | Core | Intelligence | 19 |
+| `agent.task.completed` | Intelligence | Core | 19 |
+| `events.domain.*` | Core | Core modules, intelligence | 4, complete in 17 |
+| `payment.status.changed` | Payments | Core | 21 |
+| `notify.user` | Core | Real-time | 6 |
+
+### 19.3 Data in each message
+
+| Type | `data` |
+| --- | --- |
+| `intake.job.requested` | `jobId`, `processId`, `sopDocumentId`, `file`, `contentType` |
+| `intake.job.progress` | `jobId`, `sequence`, `state`, `sectionsDone`, `sectionsTotal`, `errorCode?` |
+| `intake.job.completed` | `jobId`, `sequence`, `state`: `waiting_for_answers`, `ready_for_review` or `needs_review`, `result`: file with the draft Blueprint and questions |
+| `intake.job.cancelled` | `jobId` |
+| `intake.subjob.requested` | `jobId`, `subJobId` |
+| `knowledge.article.changed` | `articleId`, `processId?`, `audience`, `status`, `file?` |
+| `agent.task.requested` | `actionId`, `agentKey`, `action`, `autonomyLevel`, `goal`, `input`, `files[]`, `searchScope`: `{ processIds, audience }`, `outputSchema`: `{ name, version }`, `expiresAt` |
+| `agent.task.completed` | `actionId`, `status`: `succeeded` or `failed`, `output?`, `reasoningSummary?`, `sources[]`, `confidence?`, `errorCode?` |
+| `payment.status.changed` | `paymentRequestId`, `recordId`, `sequence`, `status`: `checking`, `part_paid`, `paid`, `failed` or `reversed` |
+| `notify.user` | `recipientUserIds[]`, `event`, `subjectType`, `subjectId`. Or `event: "session.ended"` with `sessionIds[]` |
+| `events.domain.*` | Section 19.4 |
+
+- `sequence` rises with each message for the same item, so a late message cannot undo a newer one.
+- The core validates a draft, output and questions again before saving them. Intelligence has already checked them, and is not trusted for that reason.
+- `input` holds only what the action was granted, with payment fields removed. These two agent subjects are deleted as soon as they are confirmed, and after 24 hours at most.
+- If a payment is `reversed` after Finance confirmed it, the order does not move back by itself. The payment role is notified and decides.
+
+### 19.4 Domain events
+
+The last part of the subject is the kind of item: `record`, `run`, `task`, `approval`, `comment`, `attachment`, `case`, `agent`, `intake`, `draft`, `version`, `process`, `kpi`, `user`, `person`, `session`, `tenant`, `export` and `payment`.
+
+`data` has the columns of `events.event_log`: `eventId`, `action`, `subjectType`, `subjectId`, `processId?`, `blueprintVersionId?`, `recordId?`, `runId?`, `stepKey?`, `stepVisit?`, `actorType`, `actorId?`, `roleKey?`, `fromState?`, `toState?`, `startedAt?`, `endedAt?`, `outcome?`, `departmentId?`, `branchId?`, `organisationId?`, `isTest` and `metadata`.
+
+- `metadata` accepts only listed keys, per action. No names, contact details, comment text, amounts or references.
+- `events.domain.payment` is recorded by the core and says only that a status changed or was confirmed. Intelligence's account cannot subscribe to it.
+- Two events have a special job: `events.domain.tenant` with action `ai_settings_changed` carries the token budget and excluded providers, and `events.domain.person` or `events.domain.user` with action `erased` makes intelligence delete that person's text and cache entries.
+
+### 19.5 Who may use which subject
+
+| Service | May publish | May read |
+| --- | --- | --- |
+| Core | `intake.job.requested`, `intake.job.cancelled`, `intake.subjob.requested`, `knowledge.article.changed`, `agent.task.requested`, `events.domain.*`, `notify.user` | `intake.job.progress`, `intake.job.completed`, `agent.task.completed`, `payment.status.changed`, `events.domain.*` |
+| Intelligence | `intake.job.progress`, `intake.job.completed`, `agent.task.completed` | `intake.job.requested`, `intake.job.cancelled`, `intake.subjob.requested`, `knowledge.article.changed`, `agent.task.requested`, `events.domain.*` except `payment` |
+| Payments | `payment.status.changed` | Nothing |
+| Real-time | Nothing | `notify.user` |
+
+## 20. Rate limits
+
+Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that applies is used. These are starting values, set by configuration.
+
+| What | Limit | Counted by |
+| --- | --- | --- |
+| Reads | 300 a minute | User or signed link |
+| Changes | 60 a minute | User or signed link |
+| All requests | 3,000 a minute | Tenant |
+| Sign-in, codes | 10 in 15 minutes | Email |
+| Sign-in, codes | 60 in 15 minutes | Network address |
+| Password reset, link renewal | 3 an hour | Email or link |
+| New workspaces | 5 a day | Network address |
+| Opening signed links | 30 in 15 minutes | Network address |
+| Search | 60 a minute | User |
+| File uploads | 60 an hour | User or signed link |
+| Intake jobs | 20 a day, 3 at once | Tenant |
+| Exports | 10 an hour | User |
+| Checkout links | 10 an hour | Record |
+| Live connections | 5 at once | User |
+| Webhooks | 600 a minute | Provider |
+
+- Offices often share one network address, so address limits are looser than account limits.
+- A tenant that reaches its limit does not slow other tenants.
+- AI use is limited by the token budget, not here.
+- If Redis is down, sign-in, codes, resets and signed links use a stricter limit in memory. Other limits are skipped and an alert is raised.
+
+## 21. Timeouts, retries and failures
+
+| Call | Time limit | Retries | If it still fails |
+| --- | --- | --- | --- |
+| Browser to core | 15 s | Reads: 2. Changes: 1, with the same key | Show the error and keep the input |
+| Core to database | 5 s a query | None | 503. Nothing is saved |
+| Upload part to storage | 2 min | 3 for each part | Resume later |
+| Core to virus scan | 60 s | 1 | 503. The file is not accepted |
+| Core to payments, read | 3 s | 1 | `payments_unavailable` |
+| Core to payments, create link | 12 s | 1, with the same key | `payments_unavailable` |
+| Payments to provider | 10 s | 1 for reads. None for creating a link | Reported to the core, or checked later |
+| Core to Google or Microsoft | 5 s | 1 | Offer another way to sign in |
+| Core to email provider | 10 s | 5: after 1 min, 5 min, 30 min, 2 h and 12 h | Marked `failed` and shown to the admin |
+| Outbox to NATS | 5 s | Until sent, with growing delays up to 5 min | Alert when the oldest is over 2 min old |
+| Handling a message | 30 s. Intake work renews it | 5, with growing delays | Set aside, alert, replay by hand |
+| Agent task | Set by the action, 10 min by default | Gateway rules only | The fallback role gets the task |
+| AI call | 30 s. 120 s for drafting | One switch after an error, one retry after an invalid result | Needs review |
+
+- A call is repeated only when repeating is safe: reads, or changes with a key. Delays grow and include a random part.
+- After five failures in a row, calls to that dependency pause for 30 seconds, so one slow part does not hold up the rest.
+- An export runs for 60 seconds at most.
+
+## 22. Data privacy rules
+
+- **Payment details never go on the queue or to AI.** `payment.status.changed` carries a status and IDs. Fields marked as payment are removed from agent input, events and search, and the gateway checks again.
+- Payment amounts appear in exactly four public replies: `GET /records/{recordId}/payments`, a payment task, `GET /payment-mismatches`, and the client's own request. All are read live from payments and stored nowhere else.
+- No API accepts or returns a card number, bank account, PIN or bank code.
+- Events and messages name people by ID. Agent input may contain names and business text the task needs, and is removed as section 19.3 says.
+- Secrets, tokens, cookies, signed links and message bodies are never logged. Addresses are logged without their query string, and without the token in invitation paths.
+- Personal data never appears in a path or query, except the search text a person types.
+- SOP, email, comment and AI text is returned as plain text. The web app never treats it as HTML.
+- Webhook payloads are kept for 90 days, and messages for 7 days at most.
+
+## 23. Environment variables
+
+Names only. Every variable is required unless marked "optional", and a missing one stops the service at start-up. The phase shows when it is added.
+
+**All services**
+
+| Name | Use |
+| --- | --- |
+| `APP_ENV` | `development`, `staging` or `production` |
+| `LOG_LEVEL` | How much to log |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Telemetry address. Optional in development |
+| `SENTRY_DSN` | Error reports. Optional in development |
+
+**Core**
+
+| Name | Use | Phase | Secret |
+| --- | --- | --- | --- |
+| `HTTP_ADDR` | Listening address | Now | |
+| `DATABASE_URL` | Running user. The release step has its own `MIGRATION_DATABASE_URL` | Now, 2 | Yes |
+| `NATS_URL` | Queue, with the core's account | Now | Yes |
+| `REDIS_URL` | Cache and limits | 3 | Yes |
+| `PUBLIC_URL` | Our public address, for links and the origin check | 3 | |
+| `SESSION_SIGNING_KEY` | Signs access tokens | 3 | Yes |
+| `TOTP_ENCRYPTION_KEY` | Encrypts two-factor secrets | 3 | Yes |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | 3 | Yes |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Microsoft sign-in | 3 | Yes |
+| `S3_ENDPOINT`, `S3_REGION` | Storage | 4 | |
+| `S3_PUBLIC_ENDPOINT` | Storage address used in signed links. The browser must be able to reach it | 4 | |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The core's own storage account | 4 | Yes |
+| `S3_BUCKET_SOP_UPLOADS`, `S3_BUCKET_ATTACHMENTS` | Buckets | 4 | |
+| `S3_BUCKET_AI_OUTPUT`, `S3_BUCKET_AI_INPUT` | Buckets | 10, 19 | |
+| `CLAMAV_ADDR` | Virus scan | 4 | |
+| `REALTIME_SIGNING_KEY` | Private key for the live cookie | 6 | Yes |
+| `EMAIL_API_KEY`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM` | Email provider | 18 | Yes |
+| `PAYMENTS_URL`, `PAYMENTS_SERVICE_TOKEN` | Internal payment API | 21 | Yes |
+
+**Intelligence**
+
+| Name | Use | Phase | Secret |
+| --- | --- | --- | --- |
+| `HTTP_ADDR` | Health checks only | Now | |
+| `DATABASE_URL` | Running user | 5 | Yes |
+| `NATS_URL` | Queue, with its own account | Now | Yes |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Its own limited storage account | 5 | Yes |
+| `S3_BUCKET_SOP_UPLOADS`, `S3_BUCKET_AI_OUTPUT`, `S3_BUCKET_AI_INPUT` | Buckets. Never the attachments bucket | 5, 10, 19 | |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | AI providers. At least one | 7 | Yes |
+| `LLM_ENABLED_PROVIDERS` | Providers whose data terms are approved | 7 | |
+
+**Payments**
+
+| Name | Use | Phase | Secret |
+| --- | --- | --- | --- |
+| `HTTP_ADDR` | Internal API | Now | |
+| `WEBHOOK_HTTP_ADDR` | Webhook entrance | 21 | |
+| `DATABASE_URL` | Running user | Now | Yes |
+| `NATS_URL` | Queue. Can publish one subject | 1 | Yes |
+| `SERVICE_TOKENS` | Accepted tokens, one or two | 21 | Yes |
+| `PAYMENTS_MODE` | `test` or `live`. Keys of the other kind stop the service | 21 | |
+| `PUBLIC_URL` | Checks `returnUrl` | 21 | |
+| `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` | Laptop only. Test keys | 21 | Yes |
+| `OPAY_MERCHANT_ID`, `OPAY_PUBLIC_KEY`, `OPAY_SECRET_KEY` | Laptop only. Test keys | 22 | Yes |
+
+In staging and production, provider keys come from the secrets manager, by the name stored for each tenant. The variables for that depend on the cloud provider (D25).
+
+**Real-time**
+
+| Name | Use | Phase | Secret |
+| --- | --- | --- | --- |
+| `HTTP_ADDR` | Listening address | Now | |
+| `NATS_URL` | Queue. Can read one subject | Now | Yes |
+| `REALTIME_PUBLIC_KEY` | Checks the live cookie | 6 | |
+| `PUBLIC_URL` | Origin check | 6 | |
+
+**Web app**
+
+| Name | Use | Phase | Secret |
+| --- | --- | --- | --- |
+| `PORT` | Listening port | Now | |
+| `CORE_API_URL` | Core address, for the server side only | Now | |
+| `REALTIME_URL` | Real-time address, for forwarding on a laptop | Now | |
+
+The web app has no secret and no variable that starts with `NEXT_PUBLIC_`.
+
+## 24. Contract files
+
+Written after this document is approved. Each phase adds its own operations and messages, so nothing is described before it is needed.
+
+| File in `contracts/` | Covers | Generated for |
+| --- | --- | --- |
+| `openapi/core.yaml` | Sections 4 to 15 | Core, web app |
+| `openapi/payments-internal.yaml` | Section 16 | Core, payments **only** |
+| `json-schema/envelope.json` | Section 19.1 | Every service on the queue |
+| `json-schema/messages/<type>.json` | One per message in section 19.3 | Its publisher and its readers |
+| `json-schema/blueprint.json` | The Blueprint | Core, intelligence, web app |
+
+- OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
+- Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
+- The generator scripts must first be able to choose targets per file (`ARCHITECTURE.md`, section 23). Until then, the payment file must not be added, because its types would reach intelligence and the web app.
+
+## 25. Not in the MVP
+
+| Item | Why |
+| --- | --- |
+| Customer API keys (FR-API-01) | Deferred in `PLAN.md` section 4 |
+| Outgoing webhooks (FR-API-02) | No pilot needs them |
+| Import from Excel, CSV and Google Sheets (FR-API-04) | Deferred |
+| Plain-language questions (FR-ANL-01, FE-DSH-03) | Deferred |
+| Undoing or trying out agent actions (FR-AGT-06, FR-AGT-09) | Deferred |
+| Approving by email reply (FR-CHN-05) and WhatsApp (FR-CHN-04) | Deferred |
+| Operator console and billing | D20, D22 |
+| Managing price lists and knowledge articles | No screen exists. They are loaded as set-up data (API-7) |
+| Cancelling a record, and pausing a process | The tables allow both, but no requirement or screen describes them (API-7) |
+
+## 26. Decisions needing approval
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| API-1 | The rule in section 3 for who sees a record. Tenant admins do not see records unless they have another role | The PRD does not state it, and it affects privacy. Dashboards need owners and managers to open the records behind a number |
+| API-2 | Anyone can create a workspace, with email confirmation. It starts on the `starter` plan, which is a paid plan in the pricing proposal, and the operator changes it | FR-TEN-01 says an organisation can create a workspace, but not who approves it or which plan it gets |
+| API-3 | Finance can record a payment received another way. The amount is stored in payments | PRD journey 4.3 requires it. The current table accepts only Paystack and OPay |
+| API-4 | A file can be uploaded before its record exists, for 24 hours | A new request may require a file |
+| API-5 | Answers to clarifying questions are structured and applied by rule | It keeps AI out of the step and makes "what changed" exact |
+| API-6 | The limits in this document: 25 MB files, signed links for 14 days, exports of 50,000 rows, and the rate limits in section 20 | The sources give no numbers. All can be changed by configuration |
+| API-7 | No endpoints for price lists, knowledge articles, cancelling a record or pausing a process | "Only APIs the journeys need". **A cancelled order would stay open for ever,** so you may want that one |
+| API-8 | Accept only Paystack's new signature | The old one is deprecated and has no protection against replay |
+| API-9 | The checkout link is made when the client selects Pay, not when the step starts | The client chooses the provider at that moment |
+
+**Changes to other documents, made only after approval**
+
+| Document | Change | From |
+| --- | --- | --- |
+| `DATABASE.md` 8.3 | `transactions`: add `method` (`checkout` or `manual`), `manual_method`, `recorded_by` and `note`. Provider, link and provider ID can be empty for `manual` | API-3 |
+| `DATABASE.md` 8.3 | `provider_accounts`: add `webhook_secret_ref` | API-8 |
+| `DATABASE.md` 6.5 and 9 | `attachments.record_id` can be empty for 24 hours. The path becomes `{tenant}/attachments/{attachment}`. Add the path of the logo | API-4 |
+| `DATABASE.md` 6.3 | `clarifying_questions`: add `gap_kind`, `answer_type` and `options` | API-5 |
+| `DATABASE.md` 6.11 | `data_requests`: add `refusal_reason` | Section 14 |
+| `ARCHITECTURE.md` 6.4 | The step creates a payment request. The link is made when the client selects Pay | API-9 |
+| `ARCHITECTURE.md` 8 | Add the three new subjects, the 24-hour limit on agent messages, and that intelligence cannot read `events.domain.payment` | Section 19 |
