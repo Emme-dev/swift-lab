@@ -171,7 +171,7 @@ IDs and priorities come from the main specification. **Must:** the MVP cannot sh
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-TEN-01 | A new organisation can create a workspace with a name, industry, country and admin account. | Must |
+| FR-TEN-01 | A new organisation can create a workspace with a name, industry, country and admin account. In the MVP, a Swift Lab operator creates it by invitation. See D31. | Must |
 | FR-TEN-02 | A tenant admin can invite users by email or phone number and assign roles. See D9. | Must |
 | FR-TEN-03 | Built-in roles are Tenant admin, Process owner, Builder, Manager, Staff user and External party. Blueprints add custom roles. | Must |
 | FR-TEN-04 | A tenant has departments, and each department holds one or more processes. | Must |
@@ -462,6 +462,7 @@ The server checks every permission. The interface only hides what a user cannot 
 | Create and edit Blueprint drafts | No | Yes | Yes | No | No | No |
 | Run test cases | No | Yes | Yes | No | No | No |
 | Approve and publish a Blueprint | No | Yes | No | No | No | No |
+| Cancel a record (D32) | No | Own processes | No | No | No | No |
 | Complete tasks for their process role | By process role | By process role | By process role | By process role | By process role | Own requests only |
 | View dashboards | No | Own processes | No | Own team or branch | No | No |
 | View SOP vs reality | No | Own processes | No | Own team or branch | No | No |
@@ -489,7 +490,7 @@ The server checks every permission. The interface only hides what a user cannot 
 | Agent | Process, goal, tools, autonomy levels, status |
 | Event | Tenant, process and version, record, step, actor, action, states, start and end times, outcome, metadata |
 | KPI | Name, formula, target, source rule |
-| Payment | Links, transactions and reconciliation. Held only by the payment service |
+| Payment | Links, transactions, proof files and reconciliation. Held only by the payment service |
 
 **Rules**
 
@@ -621,7 +622,7 @@ These are proposed values from the main specification. The pilot company must co
 ### 13.4 Out of scope
 
 - **Later, if time allows (Could):** OCR for scanned SOPs, interview mode, the WhatsApp plugin, configurable webhooks, accounting software, comparisons between teams and branches, predictions, and improvement suggestions.
-- **Not in the MVP (Won't):** cross-company benchmarks, native mobile apps, full offline mode, a template marketplace and third-party connectors.
+- **Not in the MVP (Won't):** cross-company benchmarks, native mobile apps, full offline mode, self-service workspace sign-up (D31), a template marketplace and third-party connectors.
 - **Later:** a separate operator console (D20).
 - **Not a goal:** matching ServiceNow feature for feature.
 
@@ -690,6 +691,9 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D5 | Retention periods and storing data outside Nigeria need legal confirmation | Use the periods in section 10 until a Nigerian lawyer confirms them | Real pilot data |
 | D6 | The specifications give the same feature different priorities (section 15.2) | Use the stricter priority | `ARCHITECTURE.md` |
 | D30 (**new**) | FE-POR-03 and section 5 of the Frontend SRS let tenants set colours | Use one fixed Swift Lab palette. Tenants set only their logo and company name | Portal |
+| D31 (**new**) | FR-TEN-01 does not say who may create a workspace | In the MVP and pilots, only a Swift Lab operator creates one, by invitation, on a free Pilot plan with no billing. Self-service sign-up is a Won't for the MVP and comes later | Sign-in work |
+| D32 (**new**) | No requirement says how to cancel a record, so a cancelled order would stay open | Process owners can cancel with a reason. The run, tasks and timers stop. If money was received, Finance must approve. People handle any refund, never an agent | Runtime |
+| D33 (**new**) | Journey 4.3 lets Finance record a payment made another way, without saying what is needed | Finance records a bank transfer or cash with method, reference, amount, date and a proof file. The payment service keeps the details, and the audit log records the action | Payment service |
 
 ### 15.2 Priority differences behind D6
 

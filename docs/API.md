@@ -1,9 +1,9 @@
 # Swift Lab: API
 
-**Status:** Draft, awaiting approval by the product owner. The OpenAPI and message schema files in `contracts/` are written only after approval.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26.
 **Date:** 25 December 2026
 
-This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. After approval, the files in `contracts/` are the exact definition, and this document explains them.
+This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
 
 ## Contents
 
@@ -32,7 +32,7 @@ This document defines how the browser talks to Swift Lab, how the services talk 
 23. Environment variables
 24. Contract files
 25. Not in the MVP
-26. Decisions needing approval
+26. Approved decisions
 
 ## 1. Overview
 
@@ -45,7 +45,9 @@ This document defines how the browser talks to Swift Lab, how the services talk 
 | Internal payment API | `/internal/v1` on payments, private network only | Core | Service token |
 | Queue | NATS subjects | Services | One account per service |
 
-Every service also answers `GET /healthz` (running) and `GET /readyz` (able to work). They return no details and are not reachable from the internet.
+**Phases.** Every endpoint table has a "Phase" column with the phase in `PLAN.md` that builds the endpoint. An endpoint is not built, and has no placeholder, before its phase.
+
+Every service also answers `GET /healthz` (running) and `GET /readyz` (able to work). They return no details and are not reachable from the internet. They exist now.
 
 ## 2. Rules for every public endpoint
 
@@ -57,6 +59,7 @@ Every service also answers `GET /healthz` (running) and `GET /readyz` (able to w
 - Money is always `{ "amountKobo": 25000000, "currency": "NGN" }`, where the amount is a whole number. This shape is called `Money` below. In the shapes, `?` marks a value that can be missing.
 - Unknown fields in a request are refused. New optional fields may appear in responses, so clients ignore fields they do not know.
 - A single item is returned directly. Lists are returned as in section 2.4.
+- A value that does not exist is left out of a response. `null` is not used, except in a `PATCH`, where it clears an optional field.
 - `PATCH` changes only the fields that are sent. `PUT` replaces the whole item.
 
 ### 2.2 Status codes
@@ -103,6 +106,7 @@ Every error has the same shape:
 | `not_found` | 404 | Not found or not visible |
 | `stale_version` | 409 | Someone else saved first. `details` gives the current revision |
 | `already_done` | 409 | The task or decision is complete |
+| `finance_approval_required` | 409 | The record cannot be cancelled again while Finance decides |
 | `invalid_state` | 409 | Not possible now, such as publishing an untested version |
 | `draft_exists` | 409 | The process already has an open draft |
 | `request_in_progress` | 409 | The first request with this idempotency key is still running |
@@ -123,7 +127,7 @@ Every error has the same shape:
 { "items": [], "nextCursor": "b3BhcXVl" }
 ```
 
-- `limit` is 25 by default and 100 at most. `nextCursor` is `null` on the last page.
+- `limit` is 25 by default and 100 at most. `nextCursor` is missing on the last page.
 - A cursor is a value to pass back unchanged. It works only with the same filters and sorting. A wrong one returns 400.
 - There is no total count, because counting is slow on large tables.
 - Filters are named query parameters, and repeating one means "any of". Ranges use `From` (included) and `To` (not included), such as `createdFrom`.
@@ -191,7 +195,7 @@ The server decides on every request. The "Who" column uses these names, taken fr
 
 ## 4. Sign-in and sessions
 
-Phase 3. Requirements: FR-TEN-01, FR-TEN-06, BE-TEN-01 to BE-TEN-03, BE-SEC-02, FE-AUTH-01, FE-AUTH-02, FE-AUTH-04.
+Requirements: FR-TEN-01, FR-TEN-06, BE-TEN-01 to BE-TEN-03, BE-SEC-02, FE-AUTH-01, FE-AUTH-02, FE-AUTH-04.
 
 ### 4.1 Cookies
 
@@ -207,23 +211,22 @@ All are HTTP-only, secure and limited to this site. No token is ever returned in
 
 ### 4.2 Endpoints
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `POST /workspaces` | Create an organisation and its first admin | Public | `companyName`, `industry`, `country`, `adminName`, `adminEmail` | 202, always the same |
-| `POST /auth/sign-in` | Check email and password | Public | `email`, `password` | `SignInResult` |
-| `POST /auth/workspace` | Choose one of several workspaces | Challenge | `workspaceId` | `SignInResult` |
-| `POST /auth/two-factor` | Send the one-time code | Challenge | `code` | `SignInResult` |
-| `POST /auth/two-factor/setup` | Start two-factor set-up | Challenge or signed in | none | `secret`, `otpauthUri`. Shown once |
-| `POST /auth/two-factor/confirm` | Finish set-up with a first code | Challenge or signed in | `code` | `SignInResult` |
-| `GET /auth/{provider}/start` | Go to Google or Microsoft | Public | Query `returnPath` | Redirect |
-| `GET /auth/{provider}/callback` | Return from Google or Microsoft | Public | Set by the provider | Redirect |
-| `POST /auth/refresh` | Renew the session | Refresh cookie | none | `Session` |
-| `GET /auth/session` | Current user, roles, tenant and time left | Signed in, Client | none | `Session` |
-| `POST /auth/sign-out` | End this session or all of them | Signed in, Client | `everywhere` | 204 |
-| `POST /auth/password-reset` | Ask for a reset email | Public | `email` | 202, always the same |
-| `POST /auth/password-reset/confirm` | Set a new password. Ends all sessions | Public | `token`, `newPassword` | 204 |
-| `GET /auth/invitations/{token}` | Show who invited the person | Public | none | `companyName`, `email` |
-| `POST /auth/invitations/{token}/accept` | Accept, with a password. Google or Microsoft users start at `/auth/{provider}/start` instead | Public | `name`, `password` | `SignInResult` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `POST /auth/sign-in` | 3 | Check email and password | Public | `email`, `password` | `SignInResult` |
+| `POST /auth/workspace` | 3 | Choose one of several workspaces | Challenge | `workspaceId` | `SignInResult` |
+| `POST /auth/two-factor` | 3 | Send the one-time code | Challenge | `code` | `SignInResult` |
+| `POST /auth/two-factor/setup` | 3 | Start two-factor set-up | Challenge or signed in | none | `secret`, `otpauthUri`. Shown once |
+| `POST /auth/two-factor/confirm` | 3 | Finish set-up with a first code | Challenge or signed in | `code` | `SignInResult` |
+| `GET /auth/{provider}/start` | 3 | Go to Google or Microsoft | Public | Query `returnPath` | Redirect |
+| `GET /auth/{provider}/callback` | 3 | Return from Google or Microsoft | Public | Set by the provider | Redirect |
+| `POST /auth/refresh` | 3 | Renew the session | Refresh cookie | none | `Session` |
+| `GET /auth/session` | 3 | Current user, roles, tenant and time left | Signed in, Client | none | `Session` |
+| `POST /auth/sign-out` | 3 | End this session or all of them | Signed in, Client | `everywhere` | 204 |
+| `POST /auth/password-reset` | 3 | Ask for a reset email | Public | `email` | 202, always the same |
+| `POST /auth/password-reset/confirm` | 3 | Set a new password. Ends all sessions | Public | `token`, `newPassword` | 204 |
+| `GET /auth/invitations/{token}` | 3 | Show who invited the person | Public | none | `companyName`, `email` |
+| `POST /auth/invitations/{token}/accept` | 3 | Accept, with a password. Google or Microsoft users start at `/auth/{provider}/start` instead | Public | `name`, `password` | `SignInResult` |
 
 ```ts
 SignInResult = {
@@ -239,9 +242,9 @@ Session = {
 }
 ```
 
-- **Same answer for everyone.** Sign-in, password reset and workspace creation never reveal whether an email exists. A wrong password, an unknown email and a locked account give the same message and take similar time.
+- **Same answer for everyone.** Sign-in and password reset never reveal whether an email exists. A wrong password, an unknown email and a locked account give the same message and take similar time.
 - **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. The user is told by email.
-- **New workspaces.** The admin receives an email link and must set up two-factor sign-in. An unconfirmed workspace is deleted after 7 days.
+- **New workspaces.** There is no endpoint for this in the MVP (API-2). A Swift Lab operator runs a recorded command with the company name, industry, country, and the admin's name and email. It creates the workspace on the free `pilot` plan and sends the first admin an invitation. The admin accepts it like any other invitation and must set up two-factor sign-in. An invitation that is not accepted expires after 7 days, and the operator can send it again.
 - **Several tabs.** Using an old refresh token ends the session, so the web app lets only one tab refresh at a time.
 - **Idle time.** `GET /auth/session` and automatic checks do not count as activity. Otherwise an open tab would never sign out.
 - **Return paths.** `returnPath` must be a path on our own site. Anything else is ignored.
@@ -249,33 +252,33 @@ Session = {
 
 ## 5. Tenant, users and settings
 
-Phase 3, except where shown. Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-03.
+Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-03.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `PATCH /me` | Change own name or time zone | Signed in, Client | `name?`, `timeZone?` | `Session` |
-| `POST /me/password` | Change own password. Ends other sessions | Signed in, Client | `currentPassword`, `newPassword` | 204 |
-| `GET /users` | List and search users | Admin | Filters `q`, `status`, `role`, `departmentId` | List of `User` |
-| `POST /users` **K** | Invite by email | Admin | `email`, `name`, `kind`, `roles[]`, `departmentId?`, `branchId?`, `organisationId?` | 201 `User` |
-| `GET /users/{userId}` | One user with roles | Admin | none | `User` |
-| `PATCH /users/{userId}` | Change name, department or branch | Admin | Those fields | `User` |
-| `PUT /users/{userId}/roles` | Replace built-in roles | Admin | `roles[]` | `User` |
-| `POST /users/{userId}/invitation` | Send the invitation again | Admin | none | 202 |
-| `POST /users/{userId}/deactivate` | Block sign-in and end sessions at once | Admin | none | `User` |
-| `POST /users/{userId}/reactivate` | Allow sign-in again | Admin | none | `User` |
-| `POST /users/{userId}/two-factor-reset` | Remove a lost device and end sessions | Admin | none | 204 |
-| `GET /departments` | List departments | Signed in | none | List of `Department` |
-| `POST /departments` **K** | Add | Admin | `name`, `ownerUserId?` | 201 `Department` |
-| `PATCH /departments/{departmentId}` | Change | Admin | Same fields | `Department` |
-| `GET /branches` | List branches | Signed in | none | List of `Branch` |
-| `POST /branches` **K** | Add | Admin | `name` | 201 `Branch` |
-| `PATCH /branches/{branchId}` | Rename | Admin | `name` | `Branch` |
-| `GET /settings` | Read tenant settings | Admin | none | `Settings` |
-| `PATCH /settings` | Change settings | Admin | `name`, `timeZone`, `defaultNotifications`, `excludedAiProviders` | `Settings` |
-| `PUT /settings/logo` | Upload the logo (phase 25) | Admin | PNG file, 1 MB at most | `logoUrl` |
-| `GET /settings/logo` | Read the logo | Signed in, Client | none | PNG file |
-| `GET /settings/payment-providers` | See which providers can be used (phase 22) | Admin | none | `[{ provider, isEnabled, isReady }]` |
-| `PUT /settings/payment-providers/{provider}` | Switch a provider on or off (phase 22) | Admin | `isEnabled` | Same item |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `PATCH /me` | 3 | Change own name or time zone | Signed in, Client | `name?`, `timeZone?` | `Session` |
+| `POST /me/password` | 3 | Change own password. Ends other sessions | Signed in, Client | `currentPassword`, `newPassword` | 204 |
+| `GET /users` | 3 | List and search users | Admin | Filters `q`, `status`, `role`, `departmentId` | List of `User` |
+| `POST /users` **K** | 3 | Invite by email | Admin | `email`, `name`, `kind`, `roles[]`, `departmentId?`, `branchId?`, `organisationId?` | 201 `User` |
+| `GET /users/{userId}` | 3 | One user with roles | Admin | none | `User` |
+| `PATCH /users/{userId}` | 3 | Change name, department or branch | Admin | Those fields | `User` |
+| `PUT /users/{userId}/roles` | 3 | Replace built-in roles | Admin | `roles[]` | `User` |
+| `POST /users/{userId}/invitation` | 3 | Send the invitation again | Admin | none | 202 |
+| `POST /users/{userId}/deactivate` | 3 | Block sign-in and end sessions at once | Admin | none | `User` |
+| `POST /users/{userId}/reactivate` | 3 | Allow sign-in again | Admin | none | `User` |
+| `POST /users/{userId}/two-factor-reset` | 3 | Remove a lost device and end sessions | Admin | none | 204 |
+| `GET /departments` | 3 | List departments | Signed in | none | List of `Department` |
+| `POST /departments` **K** | 3 | Add | Admin | `name`, `ownerUserId?` | 201 `Department` |
+| `PATCH /departments/{departmentId}` | 3 | Change | Admin | Same fields | `Department` |
+| `GET /branches` | 13 | List branches | Signed in | none | List of `Branch` |
+| `POST /branches` **K** | 13 | Add | Admin | `name` | 201 `Branch` |
+| `PATCH /branches/{branchId}` | 13 | Rename | Admin | `name` | `Branch` |
+| `GET /settings` | 7 | Read tenant settings | Admin | none | `Settings` |
+| `PATCH /settings` | 7 | Change settings | Admin | `name`, `timeZone`, `defaultNotifications`, `excludedAiProviders` | `Settings` |
+| `PUT /settings/logo` | 25 | Upload the logo | Admin | PNG file, 1 MB at most | `logoUrl` |
+| `GET /settings/logo` | 25 | Read the logo | Signed in, Client | none | PNG file |
+| `GET /settings/payment-providers` | 22 | See which providers can be used | Admin | none | `[{ provider, isEnabled, isReady }]` |
+| `PUT /settings/payment-providers/{provider}` | 22 | Switch a provider on or off | Admin | `isEnabled` | Same item |
 
 ```ts
 User = { id, name, email, kind, status, roles: [{ role, departmentId?, branchId? }],
@@ -293,7 +296,7 @@ Settings = { name, slug, industry, country, timeZone, plan, dataRegion,
 
 ## 6. Files
 
-Phases 4 and 13. Requirements: FR-INT-01, FE-INT-01, FE-INT-02, BE-SEC-06.
+Requirements: FR-INT-01, FE-INT-01, FE-INT-02, BE-SEC-06.
 
 SOPs and attachments use the same four steps. The file goes straight from the browser to storage, so a dropped connection loses only one part.
 
@@ -304,17 +307,17 @@ SOPs and attachments use the same four steps. The file goes straight from the br
 | 3. Send parts | The browser sends each missing part to storage |
 | 4. Complete | The core joins the parts, checks the real type, size and hash, then scans the file. The reply says whether it is clean |
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `POST /sop-documents` **K** | Start an SOP upload, or send pasted text | Owner | `processId`, `name`, and either `contentType`, `sizeBytes`, `sha256` or `text` | 201 `SopDocument` |
-| `POST /sop-documents/{documentId}/upload-links` | Get links for missing parts | Owner | none | `UploadLinks` |
-| `POST /sop-documents/{documentId}/complete` | Check and scan | Owner | none | `SopDocument` |
-| `GET /sop-documents/{documentId}/download` | Open the original | Owner, Builder | none | `url`, `expiresAt` |
-| `POST /attachments` **K** | Start an attachment upload | Role, Client | `name`, `contentType`, `sizeBytes`, `sha256`, `recordId?`, `visibility` | 201 `Attachment` |
-| `POST /attachments/{attachmentId}/upload-links` | Get links for missing parts | The uploader | none | `UploadLinks` |
-| `POST /attachments/{attachmentId}/complete` | Check and scan | The uploader | none | `Attachment` |
-| `GET /attachments/{attachmentId}/download` | Open a file | Anyone who may see it | none | `url`, `expiresAt` |
-| `PATCH /attachments/{attachmentId}` | Share with the client, or allow AI use | Role | `visibility?`, `aiUse?` | `Attachment` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `POST /sop-documents` **K** | 4 | Start an SOP upload, or send pasted text | Owner | `processId`, `name`, and either `contentType`, `sizeBytes`, `sha256` or `text` | 201 `SopDocument` |
+| `POST /sop-documents/{documentId}/upload-links` | 4 | Get links for missing parts | Owner | none | `UploadLinks` |
+| `POST /sop-documents/{documentId}/complete` | 4 | Check and scan | Owner | none | `SopDocument` |
+| `GET /sop-documents/{documentId}/download` | 6 | Open the original | Owner, Builder | none | `url`, `expiresAt` |
+| `POST /attachments` **K** | 13 | Start an attachment upload | Role, Client | `name`, `contentType`, `sizeBytes`, `sha256`, `recordId?`, `visibility` | 201 `Attachment` |
+| `POST /attachments/{attachmentId}/upload-links` | 13 | Get links for missing parts | The uploader | none | `UploadLinks` |
+| `POST /attachments/{attachmentId}/complete` | 13 | Check and scan | The uploader | none | `Attachment` |
+| `GET /attachments/{attachmentId}/download` | 13 | Open a file | Anyone who may see it | none | `url`, `expiresAt` |
+| `PATCH /attachments/{attachmentId}` | 19 | Share with the client, or allow AI use | Role | `visibility?`, `aiUse?` | `Attachment` |
 
 ```ts
 UploadLinks = { partSizeBytes, expiresAt, parts: [{ partNumber, url?, isUploaded }] }
@@ -335,29 +338,29 @@ Attachment  = { id, recordId?, name, contentType, sizeBytes, scanStatus, visibil
 
 ## 7. Processes and SOP intake
 
-Phases 3 to 10. Requirements: FR-TEN-04, FR-INT-01 to FR-INT-07 except the deferred ones, FR-PIP-01, FR-PIP-06, FR-PIP-14, FR-PIP-15, FR-CLQ-01 to FR-CLQ-04, FE-INT-03 to FE-INT-05, FE-BPE-01.
+Requirements: FR-TEN-04, FR-INT-01 to FR-INT-07 except the deferred ones, FR-PIP-01, FR-PIP-06, FR-PIP-14, FR-PIP-15, FR-CLQ-01 to FR-CLQ-04, FE-INT-03 to FE-INT-05, FE-BPE-01.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /processes` | List processes by department | Signed in, only those they may see | Filters `departmentId`, `status`, `q` | List of `Process` |
-| `POST /processes` **K** | Create a process | Owner, Builder | `departmentId`, `name`, `ownerUserId`, `recordPrefix` | 201 `Process` |
-| `GET /processes/{processId}` | One process | As in the list | none | `Process` |
-| `PATCH /processes/{processId}` | Rename or change owner | Owner | `name?`, `ownerUserId?` | `Process` |
-| `GET /processes/{processId}/roles` | Process roles and their members | Admin, Owner | none | `[{ id, roleKey, name, isExternal, members }]` |
-| `PUT /processes/{processId}/roles/{roleId}/members` | Set who holds a role | Admin | `userIds[]` | Same item |
-| `GET /processes/{processId}/inbound-address` | Email address of the process (phase 18) | Admin, Owner | none | `address?`, `isEnabled` |
-| `PUT /processes/{processId}/inbound-address` | Switch it on or off (phase 18) | Admin | `isEnabled` | Same item |
-| `POST /intake-jobs` **K** | Start a job for a clean SOP | Owner | `sopDocumentId` | 202 `IntakeJob` |
-| `GET /intake-jobs` | Jobs of a process | Owner | Filters `processId`, `state` | List of `IntakeJob` |
-| `GET /intake-jobs/{jobId}` | State, progress and cost | Owner | none | `IntakeJob` |
-| `GET /intake-jobs/{jobId}/sections` | Sections and their labels | Owner | none | List of `Section` |
-| `GET /intake-jobs/{jobId}/blocks` | Source text for a passage | Owner, Builder | Filters `firstBlock`, `lastBlock` | List of `{ blockNumber, page?, kind, content }` |
-| `GET /intake-jobs/{jobId}/sub-jobs` | AI sub-jobs with model, tokens, cost and errors | Owner | Filter `state` | List of `SubJob` |
-| `POST /intake-jobs/{jobId}/cancel` | Stop the job | Owner | none | `IntakeJob` |
-| `POST /intake-jobs/{jobId}/sub-jobs/{subJobId}/rerun` **K** | Run a failed sub-job again | Owner | none | 202 `IntakeJob` |
-| `GET /intake-jobs/{jobId}/questions` | Questions, most important first | Owner | Filter `status`. `limit` is 10 by default and at most | List of `Question` |
-| `POST /questions/{questionId}/answer` **K** | Answer and update the draft | Owner | `answer` | `Question` with `changeSummary` |
-| `POST /questions/{questionId}/skip` **K** | Skip, and mark the item as unresolved | Owner | none | `Question` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /processes` | 3 | List processes by department | Signed in, only those they may see | Filters `departmentId`, `status`, `q` | List of `Process` |
+| `POST /processes` **K** | 3 | Create a process | Owner, Builder | `departmentId`, `name`, `ownerUserId`, `recordPrefix` | 201 `Process` |
+| `GET /processes/{processId}` | 3 | One process | As in the list | none | `Process` |
+| `PATCH /processes/{processId}` | 3 | Rename or change owner | Owner | `name?`, `ownerUserId?` | `Process` |
+| `GET /processes/{processId}/roles` | 12 | Process roles and their members | Admin, Owner | none | `[{ id, roleKey, name, isExternal, members }]` |
+| `PUT /processes/{processId}/roles/{roleId}/members` | 12 | Set who holds a role | Admin | `userIds[]` | Same item |
+| `GET /processes/{processId}/inbound-address` | 18 | Email address of the process | Admin, Owner | none | `address?`, `isEnabled` |
+| `PUT /processes/{processId}/inbound-address` | 18 | Switch it on or off | Admin | `isEnabled` | Same item |
+| `POST /intake-jobs` **K** | 4 | Start a job for a clean SOP | Owner | `sopDocumentId` | 202 `IntakeJob` |
+| `GET /intake-jobs` | 6 | Jobs of a process | Owner | Filters `processId`, `state` | List of `IntakeJob` |
+| `GET /intake-jobs/{jobId}` | 6 | State, progress and cost | Owner | none | `IntakeJob` |
+| `GET /intake-jobs/{jobId}/sections` | 6 | Sections and their labels | Owner | none | List of `Section` |
+| `GET /intake-jobs/{jobId}/blocks` | 6 | Source text for a passage | Owner, Builder | Filters `firstBlock`, `lastBlock` | List of `{ blockNumber, page?, kind, content }` |
+| `GET /intake-jobs/{jobId}/sub-jobs` | 9 | AI sub-jobs with model, tokens, cost and errors | Owner | Filter `state` | List of `SubJob` |
+| `POST /intake-jobs/{jobId}/cancel` | 9 | Stop the job | Owner | none | `IntakeJob` |
+| `POST /intake-jobs/{jobId}/sub-jobs/{subJobId}/rerun` **K** | 9 | Run a failed sub-job again | Owner | none | 202 `IntakeJob` |
+| `GET /intake-jobs/{jobId}/questions` | 10 | Questions, most important first | Owner | Filter `status`. `limit` is 10 by default and at most | List of `Question` |
+| `POST /questions/{questionId}/answer` **K** | 10 | Answer and update the draft | Owner | `answer` | `Question` with `changeSummary` |
+| `POST /questions/{questionId}/skip` **K** | 10 | Skip, and mark the item as unresolved | Owner | none | `Question` |
 
 ```ts
 Process = { id, name, department: { id, name }, owner: { id, name }, status,
@@ -381,24 +384,24 @@ Question = { id, elementId, question, answerType, options?, sourceAnchor?, statu
 
 ## 8. Blueprints, versions and test space
 
-Phases 11, 12 and 16. Requirements: FR-BPE-01 to FR-BPE-08, FR-GEN-01 to FR-GEN-04, FR-GEN-08, FR-GEN-09, BE-BPS-01 to BE-BPS-06, BE-RUN-08, FE-BPE-02 to FE-BPE-09.
+Requirements: FR-BPE-01 to FR-BPE-08, FR-GEN-01 to FR-GEN-04, FR-GEN-08, FR-GEN-09, BE-BPS-01 to BE-BPS-06, BE-RUN-08, FE-BPE-02 to FE-BPE-09.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /blueprint-templates` | List templates | Owner, Builder | none | `[{ key, name }]` |
-| `POST /processes/{processId}/drafts` **K** | Start a draft | Owner, Builder | `source`: `blank`, `template` or `version`, with `templateKey?` or `versionId?` | 201 `Draft` |
-| `GET /drafts/{draftId}` | Read a draft | Owner, Builder | none | `Draft` |
-| `PUT /drafts/{draftId}` | Save | Owner, Builder | `revision`, `content` | `revision`, `problems[]` |
-| `POST /drafts/{draftId}/submit` | Ask the owner to approve | Owner, Builder | `revision` | `Draft` |
-| `POST /drafts/{draftId}/reviews` **K** | Approve, or ask for changes | Owner | `revision`, `decision`, `comment?` | `Draft`, with `versionId` when approved |
-| `POST /drafts/{draftId}/discard` | Drop the draft | Owner | none | `Draft` |
-| `GET /processes/{processId}/versions` | Versions, newest first | Owner, Builder | none | List of `Version` |
-| `GET /versions/{versionId}` | One version with its content | Owner, Builder | none | `Version` with `content` |
-| `GET /processes/{processId}/comparison` | Differences between two Blueprints | Owner, Builder | `baseVersionId`, then `versionId` or `draftId` | `Comparison` |
-| `POST /versions/{versionId}/releases` **K** | Send to test, or publish live | Owner | `stage`: `test` or `live` | `Version` |
-| `POST /processes/{processId}/test-cases` **K** | Start a sample case | Owner, Builder | `fields`, `startNodeKey?` | 201 `Record` |
-| `POST /test-cases/{recordId}/advance-time` **K** | Move test time forward | Owner, Builder | `duration` | `Record` |
-| `POST /processes/{processId}/run-migrations` **K** | Preview or move open runs to a newer version | Owner | `toVersionId`, `runIds?`, `isPreview` | `[{ runId, recordId, result, reason? }]` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /blueprint-templates` | 11 | List templates | Owner, Builder | none | `[{ key, name }]` |
+| `POST /processes/{processId}/drafts` **K** | 11 | Start a draft | Owner, Builder | `source`: `blank`, `template` or `version`, with `templateKey?` or `versionId?` | 201 `Draft` |
+| `GET /drafts/{draftId}` | 11 | Read a draft | Owner, Builder | none | `Draft` |
+| `PUT /drafts/{draftId}` | 11 | Save | Owner, Builder | `revision`, `content` | `revision`, `problems[]` |
+| `POST /drafts/{draftId}/submit` | 12 | Ask the owner to approve | Owner, Builder | `revision` | `Draft` |
+| `POST /drafts/{draftId}/reviews` **K** | 12 | Approve, or ask for changes | Owner | `revision`, `decision`, `comment?` | `Draft`, with `versionId` when approved |
+| `POST /drafts/{draftId}/discard` | 11 | Drop the draft | Owner | none | `Draft` |
+| `GET /processes/{processId}/versions` | 12 | Versions, newest first | Owner, Builder | none | List of `Version` |
+| `GET /versions/{versionId}` | 12 | One version with its content | Owner, Builder | none | `Version` with `content` |
+| `GET /processes/{processId}/comparison` | 12 | Differences between two Blueprints | Owner, Builder | `baseVersionId`, then `versionId` or `draftId` | `Comparison` |
+| `POST /versions/{versionId}/releases` **K** | 12 | Send to test, or publish live | Owner | `stage`: `test` or `live` | `Version` |
+| `POST /processes/{processId}/test-cases` **K** | 16 | Start a sample case | Owner, Builder | `fields`, `startNodeKey?` | 201 `Record` |
+| `POST /test-cases/{recordId}/advance-time` **K** | 16 | Move test time forward | Owner, Builder | `duration` | `Record` |
+| `POST /processes/{processId}/run-migrations` **K** | 16 | Preview or move open runs to a newer version | Owner | `toVersionId`, `runIds?`, `isPreview` | `[{ runId, recordId, result, reason? }]` |
 
 ```ts
 Draft = { id, processId, basedOnVersionId?, status, revision, schemaVersion, content,
@@ -419,36 +422,40 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 
 ## 9. Records and search
 
-Phases 13, 17 and 20. Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, FE-WRK-05, FE-POR-04.
+Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, FE-WRK-05, FE-POR-04.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /search` | Find records, processes and people | Signed in | `q`, 2 characters or more | `{ records[], processes[], people[] }`, 5 of each at most |
-| `GET /processes/{processId}/record-types` | Fields, for lists, filters and forms | Anyone who sees the process | none | `[{ key, name, fields: [Field], states }]` |
-| `GET /processes/{processId}/start-form` | Form for a new record | Role | none | `Form` |
-| `GET /processes/{processId}/records` | List and filter | Section 3 rule | `q`, `state`, `status`, `ownerUserId`, `organisationId`, `createdFrom`, `createdTo`, `field.<key>`, `isTest`, `sort` | List of `RecordSummary` |
-| `GET /processes/{processId}/records/export` | Same list as a file | Section 3 rule | Same filters, `format`: `csv` or `xlsx` | File |
-| `POST /processes/{processId}/records` **K** | Create a record and start its run | Role | `fields`, `organisationId?`, `personId?` | 201 `Record` |
-| `GET /records/{recordId}` | One record | Section 3 rule | none | `Record` |
-| `PATCH /records/{recordId}` | Correct fields | Role, if the Blueprint allows it | `rowVersion`, `fields` | `Record` |
-| `GET /records/{recordId}/timeline` | All actions, comments, files and agent activity | Section 3 rule | Filter `kind` | List of `TimelineEntry` |
-| `GET /records/{recordId}/attachments` | Files | Section 3 rule | none | List of `Attachment` |
-| `GET /records/{recordId}/comments` | Comments | Section 3 rule | none | List of `Comment` |
-| `POST /records/{recordId}/comments` **K** | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
-| `DELETE /comments/{commentId}` | Remove own comment. Its place stays | The author | none | 204 |
-| `GET /records/{recordId}/payments` | Amounts and status, read live from payments | Payment role | none | `[Payment]` |
-| `POST /records/{recordId}/access-links` **K** | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
-| `POST /access-links/{linkId}/revoke` | Cancel a link | Role | none | 204 |
-| `GET /organisations` | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
-| `POST /organisations` **K** | Add | Role | `name`, `kind` | 201 `Organisation` |
-| `GET /people` | Search contacts | Signed in | `q`, `organisationId` | List of `Person` |
-| `POST /people` **K** | Add | Role | `name`, `email?`, `phone?`, `organisationId?` | 201 `Person` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /search` | 13 | Find records, processes and people | Signed in | `q`, 2 characters or more | `{ records[], processes[], people[] }`, 5 of each at most |
+| `GET /processes/{processId}/record-types` | 13 | Fields, for lists, filters and forms | Anyone who sees the process | none | `[{ key, name, fields: [Field], states }]` |
+| `GET /processes/{processId}/start-form` | 13 | Form for a new record | Role | none | `Form` |
+| `GET /processes/{processId}/records` | 13 | List and filter | Section 3 rule | `q`, `state`, `status`, `ownerUserId`, `organisationId`, `createdFrom`, `createdTo`, `field.<key>`, `isTest`, `sort` | List of `RecordSummary` |
+| `GET /processes/{processId}/records/export` | 23 | Same list as a file | Section 3 rule | Same filters, `format`: `csv` or `xlsx` | File |
+| `POST /processes/{processId}/records` **K** | 13 | Create a record and start its run | Role | `fields`, `organisationId?`, `personId?` | 201 `Record` |
+| `GET /records/{recordId}` | 13 | One record | Section 3 rule | none | `Record` |
+| `PATCH /records/{recordId}` | 13 | Correct fields | Role, if the Blueprint allows it | `rowVersion`, `fields` | `Record` |
+| `POST /records/{recordId}/cancellation` **K** | 14 | Cancel the record | Owner | `rowVersion`, `reason` | 200 `Record` when cancelled, 202 `Record` when Finance must approve |
+| `GET /records/{recordId}/timeline` | 13 | All actions, comments, files and agent activity | Section 3 rule | Filter `kind` | List of `TimelineEntry` |
+| `GET /records/{recordId}/attachments` | 13 | Files | Section 3 rule | none | List of `Attachment` |
+| `GET /records/{recordId}/comments` | 13 | Comments | Section 3 rule | none | List of `Comment` |
+| `POST /records/{recordId}/comments` **K** | 13 | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
+| `DELETE /comments/{commentId}` | 13 | Remove own comment. Its place stays | The author | none | 204 |
+| `GET /records/{recordId}/payments` | 21 | Amounts and status, read live from payments | Payment role | none | `[Payment]` |
+| `POST /records/{recordId}/access-links` **K** | 20 | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
+| `POST /access-links/{linkId}/revoke` | 20 | Cancel a link | Role | none | 204 |
+| `GET /organisations` | 20 | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
+| `POST /organisations` **K** | 20 | Add | Role | `name`, `kind` | 201 `Organisation` |
+| `GET /people` | 20 | Search contacts | Signed in | `q`, `organisationId` | List of `Person` |
+| `POST /people` **K** | 20 | Add | Role | `name`, `email?`, `phone?`, `organisationId?` | 201 `Person` |
 
 ```ts
 RecordSummary = { id, reference, title, state: { key, name }, status, owner?, organisation?,
                   dueAt?, isTest, createdAt, updatedAt }
 Record = RecordSummary & { process, versionNumber, rowVersion, fields, fieldDefinitions: [Field],
-                  person?, openTasks: [TaskSummary], paymentStatus?, allowedActions }
+                  person?, openTasks: [TaskSummary], paymentStatus?, cancellation?: Cancellation,
+                  allowedActions }
+Cancellation = { status: "waiting_for_finance" | "done" | "refused", reason, requestedBy, requestedAt,
+                 decidedBy?, decidedAt?, comment? }
 Form = { fields: [Field], submitLabel }
 Field = { key, name, type, isRequired, isReadOnly, options?, min?, max?, helpText?, isPayment }
 TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, toState?, text?,
@@ -457,7 +464,7 @@ Comment = { id, author, body?, visibility, createdAt, isRemoved }
 Organisation = { id, name, kind }
 Person = { id, name, email?, phone?, organisationId? }
 Payment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn?,
-            transactions: [{ method, provider?, paid: Money, paidAt, status }] }
+            transactions: [{ method, provider?, reference?, paid: Money, paidAt, status, proofId?, recordedBy? }] }
 ```
 
 - Field `type` values are those of the Blueprint schema, such as `money`, `percent`, `file`, `enum`, `list` and `ref`.
@@ -466,24 +473,38 @@ Payment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn
 - A signed link is sent only by email. It is never returned to staff. It lasts 14 days (API-6).
 - Prices for quotes are loaded as set-up data. They have no endpoint in the MVP.
 
+### 9.1 Cancelling a record
+
+- Only a process owner of that process can cancel, and `reason` is required. Agents, other roles, email and the portal cannot.
+- **No money received:** in one transaction, the record and its runs become `cancelled`. Open tasks, timers and waits are cancelled, late agent results are refused, and the events `events.domain.record` and `events.domain.run` are written with the action `cancelled`. The reason is on the record and in the timeline, not in the event.
+- **Payment confirmed, or any money received:** Finance gets a task of kind `cancellation`. Work on the record continues until a person with the payment role decides with `POST /tasks/{taskId}/decision`. The person who asked cannot decide.
+- If the payment service cannot be reached, the core uses the last payment status it holds. Afterwards, a worker cancels open payment requests, so that no new checkout link can be made.
+- Money that arrives after cancelling is recorded and Finance is notified. The record stays cancelled.
+- **People handle refunds,** in the provider's own dashboard or at the bank. No endpoint, agent or service sends a refund.
+- A cancelled record cannot be opened again. The client sees the state "Cancelled", without the reason.
+
 ## 10. Tasks, approvals and cases
 
-Phases 13 to 15 and 20 to 22. Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02, FE-WRK-04, FE-NFR-12.
+Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02, FE-WRK-04, FE-NFR-12.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /tasks` | Own inbox, most urgent first | Signed in | `status`, `kind`, `processId`, `assigned`: `me`, `my_roles` or `any`, `isTest`, `sort` | List of `TaskSummary` |
-| `GET /tasks/{taskId}` | One task with its form or facts | Role | none | `Task` |
-| `PUT /tasks/{taskId}/form-draft` | Save an unfinished form | Role | `form` | 204 |
-| `POST /tasks/{taskId}/complete` **K** | Submit a normal task | Role | `form` | `TaskResult` |
-| `POST /tasks/{taskId}/decision` **K** | Decide an approval or an agent draft | Role | `decision`: `approved` or `rejected`, `comment?`, `output?` | `TaskResult` |
-| `POST /tasks/{taskId}/payment-confirmation` **K** | Finance confirms a payment | Payment role | `manualPayment?`: `{ amount, method, paidOn, note? }` | `TaskResult` |
-| `POST /tasks/{taskId}/resolution` **K** | Resolve an exception case | Role | `outcome`, `resolution` | `TaskResult` |
-| `GET /tasks/{taskId}/assignees` | Who could take the task | Role | none | `[{ id, name }]` |
-| `POST /tasks/{taskId}/assignments` **K** | Take, reassign or delegate | Role, Owner, Manager | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task` |
-| `GET /cases` | Exception cases | Role, Owner, Manager | `status`, `processId` | List of `Case` |
-| `GET /payment-mismatches` | Daily reconciliation differences (phase 22) | Payment role | `isResolved` | List of `Mismatch` |
-| `POST /payment-mismatches/{mismatchId}/resolve` | Mark as dealt with (phase 22) | Payment role | none | `Mismatch` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /tasks` | 13 | Own inbox, most urgent first | Signed in | `status`, `kind`, `processId`, `assigned`: `me`, `my_roles` or `any`, `isTest`, `sort` | List of `TaskSummary` |
+| `GET /tasks/{taskId}` | 13 | One task with its form or facts | Role | none | `Task` |
+| `PUT /tasks/{taskId}/form-draft` | 13 | Save an unfinished form | Role | `form` | 204 |
+| `POST /tasks/{taskId}/complete` **K** | 13 | Submit a normal task | Role | `form` | `TaskResult` |
+| `POST /tasks/{taskId}/decision` **K** | 14 | Decide an approval, an agent draft or a cancellation | Role | `decision`: `approved` or `rejected`, `comment?`, `output?` | `TaskResult` |
+| `POST /tasks/{taskId}/payment-confirmation` **K** | 20 | Finance confirms a payment | Payment role | `manualPayment?`: `ManualPayment` | `TaskResult` |
+| `POST /tasks/{taskId}/payment-proofs` **K** | 21 | Start the upload of a proof file | Payment role | `name`, `contentType`, `sizeBytes`, `sha256` | 201 `PaymentProof` |
+| `POST /payment-proofs/{proofId}/upload-links` | 21 | Get links for missing parts | The uploader | none | `UploadLinks` |
+| `POST /payment-proofs/{proofId}/complete` | 21 | Check and scan | The uploader | none | `PaymentProof` |
+| `GET /payment-proofs/{proofId}/download` | 21 | Open a proof file | Payment role | none | `url`, `expiresAt` |
+| `POST /tasks/{taskId}/resolution` **K** | 14 | Resolve an exception case | Role | `outcome`, `resolution` | `TaskResult` |
+| `GET /tasks/{taskId}/assignees` | 13 | Who could take the task | Role | none | `[{ id, name }]` |
+| `POST /tasks/{taskId}/assignments` **K** | 13 | Take, reassign or delegate | Role, Owner, Manager | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task` |
+| `GET /cases` | 14 | Exception cases | Role, Owner, Manager | `status`, `processId` | List of `Case` |
+| `GET /payment-mismatches` | 22 | Daily reconciliation differences | Payment role | `isResolved` | List of `Mismatch` |
+| `POST /payment-mismatches/{mismatchId}/resolve` | 22 | Mark as dealt with | Payment role | none | `Mismatch` |
 
 ```ts
 TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
@@ -491,6 +512,8 @@ TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id
 Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
                 agentAction?: AgentAction, payment?: Payment, allowedActions }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
+ManualPayment = { method: "bank_transfer" | "cash", reference, amount: Money, paidOn, proofId, note? }
+PaymentProof = { id, name, contentType, sizeBytes, scanStatus }
 Case = { id, exceptionKey, summary, status, record, taskId?, resolution?, createdAt, resolvedAt? }
 Mismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money, resolvedAt? }
 ```
@@ -499,19 +522,22 @@ Mismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money
 - `comment` is required to reject. `output` is allowed only for an agent draft: it carries the person's edits, and the original draft is kept.
 - If two people act at once, one succeeds and the other gets `already_done`.
 - `limit` in `facts` names the rule that made the approval necessary, such as "Discount above 10%".
-- **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. With it, Finance records money that arrived another way, such as a bank transfer (API-3). The amount goes to payments and is not stored in the core. In phase 20, before the payment service exists, Finance only confirms and no amount is recorded.
+- **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. In phase 20, before the payment service exists, Finance only confirms, and no amount is recorded.
+- **Manual payments** (API-3, phase 21). Finance records a bank transfer or cash. Method, reference, amount, date and proof file are all required. The same method and reference cannot be recorded twice in a tenant (409).
+- The core passes the details to payments and keeps none of them. Proof files follow the four steps in section 6, but the links come from payments and lead to its own bucket. PDF, JPEG or PNG, 25 MB at most.
+- Every manual payment is written to the audit log, with the person, record, time and method. The amount and reference stay in payments, where Finance can open them from the record.
 
 ## 11. Agents
 
-Phase 19. Requirements: FR-AGT-01 to FR-AGT-05, FR-AGT-07, FR-AGT-08, BE-ANL-01, FE-WRK-04.
+Requirements: FR-AGT-01 to FR-AGT-05, FR-AGT-07, FR-AGT-08, BE-ANL-01, FE-WRK-04.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /agents` | Agents with status and levels | Admin, Owner | `processId` | List of `Agent` |
-| `PUT /agents/{agentId}/kill-switch` | Stop or restart one agent | Admin | `isOn` | `Agent` |
-| `PUT /settings/agents/kill-switch` | Stop or restart all agents | Admin | `isOn` | `isOn`, `changedAt` |
-| `GET /agent-actions` | What agents did | Admin, Owner | `agentId`, `recordId`, `status`, `createdFrom`, `createdTo` | List of `AgentAction` |
-| `GET /agent-actions/{actionId}` | One action, with inputs and output | Owner, or Role for that record | none | `AgentAction` with `input` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /agents` | 19 | Agents with status and levels | Admin, Owner | `processId` | List of `Agent` |
+| `PUT /agents/{agentId}/kill-switch` | 19 | Stop or restart one agent | Admin | `isOn` | `Agent` |
+| `PUT /settings/agents/kill-switch` | 19 | Stop or restart all agents | Admin | `isOn` | `isOn`, `changedAt` |
+| `GET /agent-actions` | 19 | What agents did | Admin, Owner | `agentId`, `recordId`, `status`, `createdFrom`, `createdTo` | List of `AgentAction` |
+| `GET /agent-actions/{actionId}` | 19 | One action, with inputs and output | Owner, or Role for that record | none | `AgentAction` with `input` |
 
 ```ts
 Agent = { id, processId, name, goal, isLead, actions: [{ key, autonomyLevel }],
@@ -528,18 +554,18 @@ AgentAction = { id, agent: { id, name }, action, autonomyLevel, status, recordId
 
 ## 12. Notifications and live updates
 
-Phases 6 and 18. Requirements: FR-CHN-06, BE-RT-01 to BE-RT-03, FE-ADM-02, BE-NFR-04.
+Requirements: FR-CHN-06, BE-RT-01 to BE-RT-03, FE-ADM-02, BE-NFR-04.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /notifications` | Own notifications, newest first | Signed in, Client | `isRead` | List of `{ id, kind, params, recordId?, createdAt, readAt? }`, plus `unreadCount` |
-| `POST /notifications/read` | Mark as read | Signed in, Client | `ids[]`, or `before` | `unreadCount` |
-| `GET /me/notification-preferences` | Read choices | Signed in, Client | none | `[{ kind, inApp, email }]` |
-| `PUT /me/notification-preferences` | Replace choices | Signed in, Client | Same list | Same list |
-| `POST /live-sessions` | Set the 60-second real-time cookie | Signed in | none | 204 |
-| `POST /client-errors` | Report a browser error | Signed in, Client | `message`, `path`, `release`, `requestId?` | 204 |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /notifications` | 18 | Own notifications, newest first | Signed in, Client | `isRead` | List of `{ id, kind, params, recordId?, createdAt, readAt? }`, plus `unreadCount` |
+| `POST /notifications/read` | 18 | Mark as read | Signed in, Client | `ids[]`, or `before` | `unreadCount` |
+| `GET /me/notification-preferences` | 18 | Read choices | Signed in, Client | none | `[{ kind, inApp, email }]` |
+| `PUT /me/notification-preferences` | 18 | Replace choices | Signed in, Client | Same list | Same list |
+| `POST /live-sessions` | 6 | Set the 60-second real-time cookie | Signed in | none | 204 |
+| `POST /client-errors` | 3 | Report a browser error | Signed in, Client | `message`, `path`, `release`, `requestId?` | 204 |
 
-**The live connection.** `GET /live?lastEventId=...` on the real-time service returns server-sent events:
+**The live connection.** On the real-time service, `GET /live` (phase 6) with an optional `lastEventId` returns server-sent events:
 
 ```text
 id: 01J...
@@ -563,17 +589,17 @@ data: {"subjectType":"record","subjectId":"5c1e..."}
 
 ## 13. Dashboards and insights
 
-Phases 23 and 24. Requirements: FR-KPI-01 to FR-KPI-04, FR-GEN-06, FR-MIN-01 to FR-MIN-03, BE-ANL-03, FE-DSH-01, FE-DSH-02.
+Requirements: FR-KPI-01 to FR-KPI-04, FR-GEN-06, FR-MIN-01 to FR-MIN-03, BE-ANL-03, FE-DSH-01, FE-DSH-02.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /processes/{processId}/dashboard` | KPIs for a period | Owner, Manager | `from`, `to`, `departmentId?`, `branchId?`, `organisationId?` | `Dashboard` |
-| `GET /processes/{processId}/dashboard/export` | The same as a file | Owner, Manager | Same, `format` | File |
-| `GET /kpis/{kpiId}/records` | Records behind a number | Owner, Manager | Same filters | List of `RecordSummary` with `value` |
-| `POST /processes/{processId}/kpis` **K** | Add a KPI | Owner, Manager | `name`, `formula`, `unit`, `target?`, `lowerIsBetter`, `alertAfterDays?` | 201 `Kpi` |
-| `PATCH /kpis/{kpiId}` | Rename, set a target, or remove | Owner, Manager | `name?`, `target?`, `alertAfterDays?`, `isActive?` | `Kpi` |
-| `GET /processes/{processId}/insights` | SOP vs reality on the process map | Owner, Manager | `from`, `to`, `versionId?` | `Insights` |
-| `GET /processes/{processId}/deviations` | Each difference, with its record | Owner, Manager | Same, `kind`, `stepKey` | List of `Deviation` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /processes/{processId}/dashboard` | 23 | KPIs for a period | Owner, Manager | `from`, `to`, `departmentId?`, `branchId?`, `organisationId?` | `Dashboard` |
+| `GET /processes/{processId}/dashboard/export` | 23 | The same as a file | Owner, Manager | Same, `format` | File |
+| `GET /kpis/{kpiId}/records` | 23 | Records behind a number | Owner, Manager | Same filters | List of `RecordSummary` with `value` |
+| `POST /processes/{processId}/kpis` **K** | 23 | Add a KPI | Owner, Manager | `name`, `formula`, `unit`, `target?`, `lowerIsBetter`, `alertAfterDays?` | 201 `Kpi` |
+| `PATCH /kpis/{kpiId}` | 23 | Rename, set a target, or remove | Owner, Manager | `name?`, `target?`, `alertAfterDays?`, `isActive?` | `Kpi` |
+| `GET /processes/{processId}/insights` | 24 | SOP vs reality on the process map | Owner, Manager | `from`, `to`, `versionId?` | `Insights` |
+| `GET /processes/{processId}/deviations` | 24 | Each difference, with its record | Owner, Manager | Same, `kind`, `stepKey` | List of `Deviation` |
 
 ```ts
 Kpi = { id, name, origin, unit, target?, lowerIsBetter, alertAfterDays?, isActive }
@@ -592,19 +618,19 @@ Deviation = { id, kind, stepKey, expectedAfter?, visits?, record: { id, referenc
 
 ## 14. Audit, usage and privacy
 
-Phases 17, 19 and 27. Requirements: FR-EVT-04, FR-LLM-04, FR-LLM-07, BE-SEC-12, BE-SEC-14, FE-ADM-01, FE-ADM-03.
+Requirements: FR-EVT-04, FR-LLM-04, FR-LLM-07, BE-SEC-12, BE-SEC-14, FE-ADM-01, FE-ADM-03.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `GET /audit-events` | The audit log | Admin | `from`, `to`, `processId`, `recordId`, `actorId`, `action` | List of `AuditEvent` |
-| `GET /audit-events/export` | The same as a file | Admin | Same, `format` | File |
-| `GET /usage` | Tokens against budget, and agent action counts | Admin | `month` | `Usage` |
-| `GET /data-requests` | Requests to export or erase a person | Admin | `status` | List of `DataRequest` |
-| `POST /data-requests` **K** | Record a request | Admin | `kind`, and `userId` or `personId` | 201 `DataRequest` |
-| `POST /data-requests/{requestId}/complete` **K** | Carry it out | Admin | `confirmName` when erasing | `DataRequest` |
-| `POST /data-requests/{requestId}/refuse` | Refuse, with the legal reason | Admin | `reason` | `DataRequest` |
-| `GET /data-requests/{requestId}/file` | Download a person's data | Admin | none | JSON file |
-| `POST /consents` **K** | Record consent given or withdrawn | Admin | `purpose`, `isGranted`, and `userId` or `personId` | 201 |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `GET /audit-events` | 17 | The audit log | Admin | `from`, `to`, `processId`, `recordId`, `actorId`, `action` | List of `AuditEvent` |
+| `GET /audit-events/export` | 17 | The same as a file | Admin | Same, `format` | File |
+| `GET /usage` | 19 | Tokens against budget, and agent action counts | Admin | `month` | `Usage` |
+| `GET /data-requests` | 27 | Requests to export or erase a person | Admin | `status` | List of `DataRequest` |
+| `POST /data-requests` **K** | 27 | Record a request | Admin | `kind`, and `userId` or `personId` | 201 `DataRequest` |
+| `POST /data-requests/{requestId}/complete` **K** | 27 | Carry it out | Admin | `confirmName` when erasing | `DataRequest` |
+| `POST /data-requests/{requestId}/refuse` | 27 | Refuse, with the legal reason | Admin | `reason` | `DataRequest` |
+| `GET /data-requests/{requestId}/file` | 27 | Download a person's data | Admin | none | JSON file |
+| `POST /consents` **K** | 27 | Record consent given or withdrawn | Admin | `purpose`, `isGranted`, and `userId` or `personId` | 201 |
 
 ```ts
 AuditEvent = { id, at, actor: { type, id?, name? }, action, processId?, versionNumber?,
@@ -620,21 +646,21 @@ DataRequest = { id, kind, subjectName, status, createdAt, completedAt?, handledB
 
 ## 15. Portal
 
-Phases 20, 21 and 25. Requirements: FR-CHN-01, FR-CHN-02, BE-TEN-05, FE-POR-01 to FE-POR-04.
+Requirements: FR-CHN-01, FR-CHN-02, BE-TEN-05, FE-POR-01 to FE-POR-04.
 
 These endpoints serve external accounts and signed links. They are separate from the staff endpoints, so that an internal field cannot reach a client by mistake.
 
-| Endpoint | Purpose | Who | Request | Response |
-| --- | --- | --- | --- | --- |
-| `POST /portal/access` | Open a signed link and set its cookie | Public | `token` | `recordId` |
-| `POST /portal/access/renewal` | Email a new link after one expired | Public | `token` | 202, always the same |
-| `GET /portal/request-types` | Requests this person can make | Client account | none | `[{ processId, name, form: Form }]` |
-| `POST /portal/requests` **K** | Send a request | Client account | `processId`, `fields` | 201 `PortalRequest` |
-| `GET /portal/requests` | Own requests | Client | `status` | List of `PortalRequestSummary` |
-| `GET /portal/requests/{recordId}` | Status, timeline, files and what to do next | Client | none | `PortalRequest` |
-| `POST /portal/requests/{recordId}/comments` **K** | Send a message | Client | `body` | 201 `Comment` |
-| `POST /portal/tasks/{taskId}/complete` **K** | Submit a step, such as approving a quote with a PO | Client | `form` | `PortalRequest` |
-| `POST /portal/requests/{recordId}/checkout` | Get the address of the hosted checkout | Client | `taskId`, `provider` | `checkoutUrl` |
+| Endpoint | Phase | Purpose | Who | Request | Response |
+| --- | --- | --- | --- | --- | --- |
+| `POST /portal/access` | 20 | Open a signed link and set its cookie | Public | `token` | `recordId` |
+| `POST /portal/access/renewal` | 20 | Email a new link after one expired | Public | `token` | 202, always the same |
+| `GET /portal/request-types` | 25 | Requests this person can make | Client account | none | `[{ processId, name, form: Form }]` |
+| `POST /portal/requests` **K** | 25 | Send a request | Client account | `processId`, `fields` | 201 `PortalRequest` |
+| `GET /portal/requests` | 25 | Own requests | Client | `status` | List of `PortalRequestSummary` |
+| `GET /portal/requests/{recordId}` | 20 | Status, timeline, files and what to do next | Client | none | `PortalRequest` |
+| `POST /portal/requests/{recordId}/comments` **K** | 25 | Send a message | Client | `body` | 201 `Comment` |
+| `POST /portal/tasks/{taskId}/complete` **K** | 20 | Submit a step, such as approving a quote with a PO | Client | `form` | `PortalRequest` |
+| `POST /portal/requests/{recordId}/checkout` | 21 | Get the address of the hosted checkout | Client | `taskId`, `provider` | `checkoutUrl` |
 
 ```ts
 PortalRequestSummary = { id, reference, title, state: { key, name }, updatedAt, needsAction }
@@ -654,7 +680,7 @@ PortalRequest = PortalRequestSummary & {
 
 ## 16. Internal payment API
 
-Phases 21 and 22. Requirements: FR-API-03, FR-AGT-04, BE-PAY-01 to BE-PAY-07, BE-SEC-04.
+Requirements: FR-API-03, FR-AGT-04, BE-PAY-01 to BE-PAY-07, BE-SEC-04.
 
 Only the core can reach this API. It has its own private address, separate from the webhook entrance.
 
@@ -667,21 +693,27 @@ Only the core can reach this API. It has its own private address, separate from 
 | `X-Correlation-Id` | Required |
 | `Idempotency-Key` | Required on `POST` |
 
-| Endpoint | Purpose | Request | Response |
-| --- | --- | --- | --- |
-| `POST /payment-requests` | Say what a client should pay | `recordId`, `runStepId`, `purpose`, `amountKobo`, `currency`, `dueOn?` | `PaymentRequest` |
-| `GET /payment-requests/{paymentRequestId}` | Current status and amounts | none | `PaymentRequest` |
-| `POST /payment-requests/{paymentRequestId}/checkout-links` | **Create link** | `provider`, `payerEmail`, `returnUrl` | `url`, `expiresAt?` |
-| `POST /payment-requests/{paymentRequestId}/manual-transactions` | Record money received another way | `amountKobo`, `currency`, `method`, `paidOn`, `recordedBy`, `note?` | `PaymentRequest` |
-| `GET /payment-requests` | **List payments** for a record | `recordId`, `limit`, `cursor` | List of `PaymentRequest` |
-| `GET /providers` | Providers of the tenant | none | `[{ provider, isEnabled, isReady }]` |
-| `PUT /providers/{provider}` | Switch on or off | `isEnabled` | Same item |
-| `GET /reconciliation-items` | Differences found | `isResolved`, `limit`, `cursor` | List of items |
-| `POST /reconciliation-items/{itemId}/resolve` | Mark as dealt with | `resolvedBy` | The item |
+| Endpoint | Phase | Purpose | Request | Response |
+| --- | --- | --- | --- | --- |
+| `POST /payment-requests` | 21 | Say what a client should pay | `recordId`, `runStepId`, `purpose`, `amountKobo`, `currency`, `dueOn?` | `PaymentRequest` |
+| `POST /payment-requests/{paymentRequestId}/cancel` | 21 | Allow no new checkout links | none | `PaymentRequest` |
+| `GET /payment-requests/{paymentRequestId}` | 21 | Current status and amounts | none | `PaymentRequest` |
+| `POST /payment-requests/{paymentRequestId}/checkout-links` | 21 | **Create link** | `provider`, `payerEmail`, `returnUrl` | `url`, `expiresAt?` |
+| `POST /payment-requests/{paymentRequestId}/manual-transactions` | 21 | Record money received another way | `method`, `reference`, `amountKobo`, `currency`, `paidOn`, `proofId`, `recordedBy`, `note?` | `PaymentRequest` |
+| `POST /payment-requests/{paymentRequestId}/proof-files` | 21 | Start a proof file | `name`, `contentType`, `sizeBytes`, `sha256`, `uploadedBy` | `PaymentProof` |
+| `POST /proof-files/{proofId}/upload-links` | 21 | Links for missing parts | none | `UploadLinks` |
+| `POST /proof-files/{proofId}/complete` | 21 | Check and scan | none | `PaymentProof` |
+| `GET /proof-files/{proofId}/download` | 21 | Link to open the file, for 5 minutes | none | `url`, `expiresAt` |
+| `GET /payment-requests` | 21 | **List payments** for a record | `recordId`, `limit`, `cursor` | List of `PaymentRequest` |
+| `GET /providers` | 22 | Providers of the tenant | none | `[{ provider, isEnabled, isReady }]` |
+| `PUT /providers/{provider}` | 22 | Switch on or off | `isEnabled` | Same item |
+| `GET /reconciliation-items` | 22 | Differences found | `isResolved`, `limit`, `cursor` | List of items |
+| `POST /reconciliation-items/{itemId}/resolve` | 22 | Mark as dealt with | `resolvedBy` | The item |
 
 ```ts
 PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidKobo, status, dueOn?,
-                   transactions: [{ id, method, provider?, amountKobo, currency, status, paidAt }] }
+                   transactions: [{ id, method, provider?, reference?, amountKobo, currency, status,
+                                    paidAt, proofId?, recordedBy? }] }
 ```
 
 **Rules**
@@ -690,6 +722,9 @@ PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidK
 - **The link is made when the client selects Pay,** because only then is the provider known. An unexpired link for the same provider is returned again, so a double click never makes two.
 - **The amount** comes from the approved quote or instalment plan, worked out by the core. The browser never sends it.
 - **Part payment.** Less than the amount due gives `part_paid`. The full amount or more gives `paid`, and Finance sees any extra.
+- **Manual transactions** need a clean proof file of the same payment request. The database refuses a repeated method and reference.
+- **Cancelling** a payment request does not close a checkout page that is already open, so money may still arrive. It is recorded and reported.
+- Payments has no refund endpoint.
 - `payerEmail` is passed to the provider and is not stored or logged.
 - `returnUrl` must be on our own address.
 - Errors use the format in section 2.3. Provider messages are logged as codes and never passed on.
@@ -706,7 +741,12 @@ PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidK
 
 ### 17.2 Payment webhooks
 
-`POST /webhooks/paystack` and `POST /webhooks/opay`, on the separate payments entrance. Phases 21 and 22. Requirements: BE-PAY-03, BE-PAY-04, BE-SEC-11.
+On the separate payments entrance. Requirements: BE-PAY-03, BE-PAY-04, BE-SEC-11.
+
+| Endpoint | Phase | Purpose |
+| --- | --- | --- |
+| `POST /webhooks/paystack` | 21 | Paystack events |
+| `POST /webhooks/opay` | 22 | OPay callbacks. **Off until a real test callback confirms the signing method** |
 
 If each tenant has its own provider account (DB-Q1), each has its own secret. The steps are therefore:
 
@@ -749,12 +789,12 @@ Paystack's documents could not be opened by our tools. The Paystack rows come fr
 
 ### 17.3 Email webhooks
 
-Phase 18. Requirements: FR-CHN-03, BE-SEC-11.
+Requirements: FR-CHN-03, BE-SEC-11.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/v1/webhooks/email/inbound` | A message to a process address. Creates a record and starts a run |
-| `POST /api/v1/webhooks/email/status` | A sent email was delivered or bounced |
+| Endpoint | Phase | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/webhooks/email/inbound` | 18 | A message to a process address. Creates a record and starts a run |
+| `POST /api/v1/webhooks/email/status` | 18 | A sent email was delivered or bounced |
 
 - The provider is not chosen yet (D26). It must sign its webhooks with a time. The adapter turns its format into ours: `providerMessageId`, `from`, `to`, `subject`, `text`, `attachments[]`, `authentication`.
 - The address decides the tenant and process. An unknown address gets 200 and is ignored, so senders cannot test addresses.
@@ -829,6 +869,7 @@ Requirements: BE-EVT-01, BE-EVT-02, BE-INT-01, BE-PAY-07, BE-RT-02.
 - `sequence` rises with each message for the same item, so a late message cannot undo a newer one.
 - The core validates a draft, output and questions again before saving them. Intelligence has already checked them, and is not trusted for that reason.
 - `input` holds only what the action was granted, with payment fields removed. These two agent subjects are deleted as soon as they are confirmed, and after 24 hours at most.
+- `failed` and `reversed` never change a record by themselves.
 - If a payment is `reversed` after Finance confirmed it, the order does not move back by itself. The payment role is notified and decides.
 
 ### 19.4 Domain events
@@ -837,6 +878,7 @@ The last part of the subject is the kind of item: `record`, `run`, `task`, `appr
 
 `data` has the columns of `events.event_log`: `eventId`, `action`, `subjectType`, `subjectId`, `processId?`, `blueprintVersionId?`, `recordId?`, `runId?`, `stepKey?`, `stepVisit?`, `actorType`, `actorId?`, `roleKey?`, `fromState?`, `toState?`, `startedAt?`, `endedAt?`, `outcome?`, `departmentId?`, `branchId?`, `organisationId?`, `isTest` and `metadata`.
 
+- Payment events are `payment` items: `status_changed`, `confirmed` and `manual_payment_recorded`. They name the person, record and method only.
 - `metadata` accepts only listed keys, per action. No names, contact details, comment text, amounts or references.
 - `events.domain.payment` is recorded by the core and says only that a status changed or was confirmed. Intelligence's account cannot subscribe to it.
 - Two events have a special job: `events.domain.tenant` with action `ai_settings_changed` carries the token budget and excluded providers, and `events.domain.person` or `events.domain.user` with action `erased` makes intelligence delete that person's text and cache entries.
@@ -862,7 +904,6 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Sign-in, codes | 10 in 15 minutes | Email |
 | Sign-in, codes | 60 in 15 minutes | Network address |
 | Password reset, link renewal | 3 an hour | Email or link |
-| New workspaces | 5 a day | Network address |
 | Opening signed links | 30 in 15 minutes | Network address |
 | Search | 60 a minute | User |
 | File uploads | 60 an hour | User or signed link |
@@ -902,7 +943,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 ## 22. Data privacy rules
 
 - **Payment details never go on the queue or to AI.** `payment.status.changed` carries a status and IDs. Fields marked as payment are removed from agent input, events and search, and the gateway checks again.
-- Payment amounts appear in exactly four public replies: `GET /records/{recordId}/payments`, a payment task, `GET /payment-mismatches`, and the client's own request. All are read live from payments and stored nowhere else.
+- Payment amounts and references appear in exactly four public replies: `GET /records/{recordId}/payments`, a payment task, `GET /payment-mismatches`, and the client's own request. All are read live from payments and stored nowhere else.
 - No API accepts or returns a card number, bank account, PIN or bank code.
 - Events and messages name people by ID. Agent input may contain names and business text the task needs, and is removed as section 19.3 says.
 - Secrets, tokens, cookies, signed links and message bodies are never logged. Addresses are logged without their query string, and without the token in invitation paths.
@@ -967,6 +1008,10 @@ Names only. Every variable is required unless marked "optional", and a missing o
 | `DATABASE_URL` | Running user | Now | Yes |
 | `NATS_URL` | Queue. Can publish one subject | 1 | Yes |
 | `SERVICE_TOKENS` | Accepted tokens, one or two | 21 | Yes |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_PUBLIC_ENDPOINT` | Storage | 21 | |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Its own storage account | 21 | Yes |
+| `S3_BUCKET_PAYMENT_FILES` | The only bucket it can use | 21 | |
+| `CLAMAV_ADDR` | Virus scan of proof files | 21 | |
 | `PAYMENTS_MODE` | `test` or `live`. Keys of the other kind stop the service | 21 | |
 | `PUBLIC_URL` | Checks `returnUrl` | 21 | |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` | Laptop only. Test keys | 21 | Yes |
@@ -995,7 +1040,7 @@ The web app has no secret and no variable that starts with `NEXT_PUBLIC_`.
 
 ## 24. Contract files
 
-Written after this document is approved. Each phase adds its own operations and messages, so nothing is described before it is needed.
+Every operation carries `x-phase` with the phase that builds it. Each phase implements only its own operations.
 
 | File in `contracts/` | Covers | Generated for |
 | --- | --- | --- |
@@ -1007,7 +1052,7 @@ Written after this document is approved. Each phase adds its own operations and 
 
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
-- The generator scripts must first be able to choose targets per file (`ARCHITECTURE.md`, section 23). Until then, the payment file must not be added, because its types would reach intelligence and the web app.
+- The generator scripts must first be able to choose targets per file (`ARCHITECTURE.md`, section 23). **Until then, everything that describes payment data is held back:** `payments-internal.yaml`, the message `payment.status.changed`, and the public operations that carry amounts, references, checkout addresses or proof files. Their types would otherwise reach intelligence and the web app. Afterwards, payment data in the public API still reaches the web app where a person must see an amount, but never intelligence.
 
 ## 25. Not in the MVP
 
@@ -1020,31 +1065,23 @@ Written after this document is approved. Each phase adds its own operations and 
 | Undoing or trying out agent actions (FR-AGT-06, FR-AGT-09) | Deferred |
 | Approving by email reply (FR-CHN-05) and WhatsApp (FR-CHN-04) | Deferred |
 | Operator console and billing | D20, D22 |
+| Self-service workspace sign-up | Won't for the MVP. Operators invite pilots (API-2) |
 | Managing price lists and knowledge articles | No screen exists. They are loaded as set-up data (API-7) |
-| Cancelling a record, and pausing a process | The tables allow both, but no requirement or screen describes them (API-7) |
+| Pausing a process | The tables allow it, but no requirement or screen describes it (API-7) |
+| Refunds | Handled by people outside Swift Lab |
 
-## 26. Decisions needing approval
+## 26. Approved decisions
 
 | # | Decision | Reason |
 | --- | --- | --- |
-| API-1 | The rule in section 3 for who sees a record. Tenant admins do not see records unless they have another role | The PRD does not state it, and it affects privacy. Dashboards need owners and managers to open the records behind a number |
-| API-2 | Anyone can create a workspace, with email confirmation. It starts on the `starter` plan, which is a paid plan in the pricing proposal, and the operator changes it | FR-TEN-01 says an organisation can create a workspace, but not who approves it or which plan it gets |
-| API-3 | Finance can record a payment received another way. The amount is stored in payments | PRD journey 4.3 requires it. The current table accepts only Paystack and OPay |
+| API-1 | The rule in section 3 for who sees a record. Tenant admins do not see records unless they have another role | It protects privacy. Dashboards need owners and managers to open the records behind a number |
+| API-2 | In the MVP and pilots, only a Swift Lab operator creates a workspace, by invitation, on a free `pilot` plan with no billing | Pilots are chosen, and there is no billing. Self-service sign-up is a Won't for the MVP |
+| API-3 | Finance can record a bank transfer or cash payment, with method, reference, amount, date and proof file. All of it stays in payments, and the action is in the audit log | PRD journey 4.3 requires it |
 | API-4 | A file can be uploaded before its record exists, for 24 hours | A new request may require a file |
 | API-5 | Answers to clarifying questions are structured and applied by rule | It keeps AI out of the step and makes "what changed" exact |
 | API-6 | The limits in this document: 25 MB files, signed links for 14 days, exports of 50,000 rows, and the rate limits in section 20 | The sources give no numbers. All can be changed by configuration |
-| API-7 | No endpoints for price lists, knowledge articles, cancelling a record or pausing a process | "Only APIs the journeys need". **A cancelled order would stay open for ever,** so you may want that one |
-| API-8 | Accept only Paystack's new signature | The old one is deprecated and has no protection against replay |
+| API-7 | Process owners can cancel a record, as in section 9.1. There are still no endpoints for price lists, knowledge articles or pausing a process | A cancelled order would otherwise stay open for ever |
+| API-8 | Accept only Paystack's new signature. Check it against Paystack's live documents in phase 21. OPay stays off until a real test callback confirms its method in phase 22 | Paystack's old signature is deprecated and has no protection against replay |
 | API-9 | The checkout link is made when the client selects Pay, not when the step starts | The client chooses the provider at that moment |
 
-**Changes to other documents, made only after approval**
-
-| Document | Change | From |
-| --- | --- | --- |
-| `DATABASE.md` 8.3 | `transactions`: add `method` (`checkout` or `manual`), `manual_method`, `recorded_by` and `note`. Provider, link and provider ID can be empty for `manual` | API-3 |
-| `DATABASE.md` 8.3 | `provider_accounts`: add `webhook_secret_ref` | API-8 |
-| `DATABASE.md` 6.5 and 9 | `attachments.record_id` can be empty for 24 hours. The path becomes `{tenant}/attachments/{attachment}`. Add the path of the logo | API-4 |
-| `DATABASE.md` 6.3 | `clarifying_questions`: add `gap_kind`, `answer_type` and `options` | API-5 |
-| `DATABASE.md` 6.11 | `data_requests`: add `refusal_reason` | Section 14 |
-| `ARCHITECTURE.md` 6.4 | The step creates a payment request. The link is made when the client selects Pay | API-9 |
-| `ARCHITECTURE.md` 8 | Add the three new subjects, the 24-hour limit on agent messages, and that intelligence cannot read `events.domain.payment` | Section 19 |
+The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

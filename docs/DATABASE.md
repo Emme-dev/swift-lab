@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -32,11 +32,11 @@ There is one PostgreSQL 16 database with five schemas. Each service reaches only
 
 | Schema | Owner | Holds | Tables |
 | --- | --- | --- | --- |
-| `core` | Core | Tenants, users, Blueprints, records, runs, tasks, agents and notifications | 56 |
+| `core` | Core | Tenants, users, Blueprints, records, runs, tasks, agents and notifications | 57 |
 | `events` | Core | Event log and outbox | 3 |
 | `intel` | Intelligence | Intake jobs, model gateway and search | 13 |
 | `analytics` | Intelligence | KPI and SOP vs reality results | 4 |
-| `payments` | Payments | Payment requests, transactions and reconciliation | 8 |
+| `payments` | Payments | Payment requests, transactions, proof files and reconciliation | 9 |
 
 Files are not stored in the database. They are in object storage (SeaweedFS on a laptop, the cloud provider's storage elsewhere), and the database keeps only their place, size and hash.
 
@@ -68,7 +68,7 @@ These rules apply to every table, so the tables below do not repeat them.
 | Add only | Read and add rows. Changes and deletions are refused |
 | Platform | Shared by all tenants, with no tenant data. Protected by rights instead of row-level security |
 
-The service may delete rows only from `idempotency_keys`, `process_role_members`, `role_assignments`, `record_links`, `response_cache`, `search_chunks`, `analytics` tables being recalculated, and outbox messages already published. Section 14 covers erasing a person or a tenant.
+The service may delete rows only from `idempotency_keys`, `process_role_members`, `role_assignments`, `record_links`, unused `attachments` and `proof_files`, `response_cache`, `search_chunks`, `analytics` tables being recalculated, and outbox messages already published. Section 14 covers erasing a person or a tenant.
 
 ## 3. Schemas, users and rights
 
@@ -94,7 +94,7 @@ Each service has two database users, as AD-17 requires.
 
 | View | Reader | Shows |
 | --- | --- | --- |
-| `events.v_events` | Intelligence | Events, for KPIs and SOP vs reality |
+| `events.v_events` | Intelligence | Events, for KPIs and SOP vs reality. Leaves out events about payments |
 | `events.v_process_plans` | Intelligence | Steps, transitions and time limits of each compiled version, so runs can be compared with their own Blueprint |
 | `events.v_kpi_definitions` | Intelligence | Which KPIs to calculate, and how |
 | `intel.v_job_status`, `intel.v_sections`, `intel.v_blocks`, `intel.v_sub_jobs` | Core | Job progress, sections, source passages, and cost per sub-job |
@@ -130,6 +130,7 @@ Some work must be found before the tenant is known. A small set of database func
 | Function | Finds |
 | --- | --- |
 | `core.find_due_timers`, `core.find_due_schedules`, `core.find_due_emails` | Work whose time has come |
+| `core.find_unused_attachments`, `payments.find_unused_proofs` | Files not used within 24 hours |
 | `core.find_accounts_by_email`, `core.find_account_by_identity` | Accounts for a person signing in |
 | `core.find_tenant_by_slug`, `core.find_inbound_address` | The tenant for a workspace address or an incoming email |
 | `events.find_unpublished`, `payments.find_unpublished` | Outbox messages to publish |
@@ -182,6 +183,7 @@ erDiagram
   records ||--o{ comments : has
   records ||--o{ attachments : has
   records ||--o{ runs : follows
+  records ||--o{ record_cancellations : may_have
   compiled_plans ||--o{ runs : guides
   runs ||--o{ run_steps : visits
   runs ||--o{ run_counters : counts
@@ -216,6 +218,7 @@ erDiagram
   payment_requests ||--o{ checkout_links : opens
   payment_requests ||--o{ transactions : receives
   checkout_links ||--o{ transactions : confirms
+  proof_files ||--o| transactions : proves
   reconciliation_runs ||--o{ reconciliation_items : finds
 ```
 
@@ -233,7 +236,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `slug` | text | Workspace address. Unique across all tenants. |
 | `industry` | text |  |
 | `country` | char(2) |  |
-| `plan` | text | One of `health_check`, `starter`, `growth`, `business`, `enterprise`. Set by the operator. |
+| `plan` | text | One of `pilot`, `health_check`, `starter`, `growth`, `business`, `enterprise`. Set by the operator. `pilot` is free, has no billing and is the only plan used in the MVP. |
 | `status` | text | One of `active`, `suspended`, `closing`. |
 | `time_zone` | text | Default `Africa/Lagos`. |
 | `data_region` | text |  |
@@ -416,6 +419,9 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `draft_id` | uuid | Links to `blueprint_drafts`. |
 | `element_id` | text | The Blueprint element it concerns. |
 | `question` | text |  |
+| `gap_kind` | text | One of `missing_approver`, `missing_exception`, `missing_end`, `missing_time_limit`, `conflict`. |
+| `answer_type` | text | One of `role`, `step`, `duration`, `choice`, `yes_no`. |
+| `options` | jsonb | Can be empty. The choices offered. |
 | `impact_rank` | smallint | Decides which 10 are shown first. |
 | `source_anchor` | jsonb | Can be empty. |
 | `status` | text | One of `open`, `answered`, `skipped`. |
@@ -589,7 +595,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `record_id` | uuid | Links to `records`. |
+| `record_id` | uuid | Can be empty. Links to `records`. Empty until the file is used, for 24 hours at most. |
 | `task_id` | uuid | Can be empty. Links to `tasks`. |
 | `field_key` | text | Can be empty. The form field it answers. |
 | `name` | text |  |
@@ -690,7 +696,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `run_step_id` | uuid | Links to `run_steps`. |
 | `record_id` | uuid | Links to `records`. |
 | `process_id` | uuid | Links to `processes`. |
-| `kind` | text | One of `task`, `approval`, `agent_review`, `payment_confirmation`, `case`. |
+| `kind` | text | One of `task`, `approval`, `agent_review`, `payment_confirmation`, `case`, `cancellation`. |
 | `title` | text |  |
 | `process_role_id` | uuid | Links to `process_roles`. |
 | `assignee_user_id` | uuid | Can be empty. Links to `users`. Empty means anyone with the role. |
@@ -773,6 +779,21 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `resolved_by` | uuid | Can be empty. Links to `users`. |
 | `resolved_at` | timestamptz | Can be empty. |
 
+**`core.record_cancellations`** (Editable). A process owner's request to cancel a record.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `record_id` | uuid | Links to `records`. |
+| `reason` | text | Always required. May hold personal data. |
+| `status` | text | One of `waiting_for_finance`, `done`, `refused`. |
+| `task_id` | uuid | Can be empty. Links to `tasks`. Set when Finance must approve. |
+| `requested_by` | uuid | Links to `users`. |
+| `decided_by` | uuid | Can be empty. Links to `users`. The Finance user. |
+| `decision_comment` | text | Can be empty. |
+| `decided_at` | timestamptz | Can be empty. |
+
+**Unique:** `record_id` within a tenant, for requests that are not refused.
+
 **`core.run_migrations`** (Add only). Open runs moved to a newer version.
 
 | Column | Type | Notes |
@@ -791,7 +812,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `record_id` | uuid | Links to `records`. |
 | `run_step_id` | uuid | Links to `run_steps`. |
 | `payment_request_id` | uuid | Can be empty. ID in the payments service. No foreign key. |
-| `status` | text | One of `not_paid`, `checking`, `part_paid`, `paid`, `failed`, `overdue`. |
+| `status` | text | One of `not_paid`, `checking`, `part_paid`, `paid`, `failed`, `overdue`, `cancelled`. |
 | `due_on` | date | Can be empty. |
 | `confirmed_by` | uuid | Can be empty. Links to `users`. The Finance user. |
 | `confirmed_at` | timestamptz | Can be empty. |
@@ -940,6 +961,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `subject_person_id` | uuid | Can be empty. Links to `people`. |
 | `kind` | text | One of `export`, `erase`. |
 | `status` | text | One of `open`, `done`, `refused`. |
+| `refusal_reason` | text | Can be empty. |
 | `handled_by` | uuid | Can be empty. Links to `users`. |
 | `completed_at` | timestamptz | Can be empty. |
 
@@ -1262,6 +1284,7 @@ This is the only schema that holds payment amounts, references or provider respo
 | `provider` | text | One of `paystack`, `opay`. |
 | `is_enabled` | boolean |  |
 | `secret_ref` | text | Name of the key in the secrets manager, never the key. |
+| `webhook_secret_ref` | text | Can be empty. Name of the webhook signing secret, never the secret. Required for Paystack. |
 
 **Unique:** `provider` within a tenant.
 
@@ -1292,21 +1315,39 @@ This is the only schema that holds payment amounts, references or provider respo
 
 **Unique:** `provider`, `reference` across all tenants.
 
-**`payments.transactions`** (Editable). Payments confirmed with the provider.
+**`payments.proof_files`** (Editable). Proof of a payment made another way. Stored in the payment files bucket.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `payment_request_id` | uuid | Links to `payment_requests`. |
-| `checkout_link_id` | uuid | Links to `checkout_links`. |
-| `provider` | text | One of `paystack`, `opay`. |
-| `provider_transaction_id` | text |  |
+| `name` | text |  |
+| `storage_key` | text | Place in the payment files bucket. |
+| `content_type` | text |  |
+| `size_bytes` | bigint |  |
+| `sha256` | bytea |  |
+| `scan_status` | text | One of `pending`, `clean`, `infected`. |
+| `uploaded_by` | uuid | User ID in the core. |
+
+**`payments.transactions`** (Editable). Payments confirmed with the provider, and payments recorded by Finance.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `payment_request_id` | uuid | Links to `payment_requests`. |
+| `method` | text | One of `checkout`, `bank_transfer`, `cash`. |
+| `checkout_link_id` | uuid | Can be empty. Links to `checkout_links`. |
+| `provider` | text | Can be empty. One of `paystack`, `opay`. |
+| `provider_transaction_id` | text | Can be empty. |
+| `manual_reference` | text | Can be empty. Bank or receipt reference typed by Finance. |
+| `proof_file_id` | uuid | Can be empty. Links to `proof_files`. |
 | `amount_kobo` | bigint |  |
 | `currency` | char(3) |  |
 | `status` | text | One of `confirmed`, `failed`, `reversed`. |
 | `paid_at` | timestamptz | Can be empty. |
-| `verified_at` | timestamptz | When the provider's API confirmed it. |
+| `verified_at` | timestamptz | Can be empty. When the provider's API confirmed it. |
+| `recorded_by` | uuid | Can be empty. User ID in the core. |
+| `note` | text | Can be empty. |
 
-**Unique:** `provider`, `provider_transaction_id` across all tenants.
+**Unique:** `provider`, `provider_transaction_id` across all tenants. `method`, `manual_reference` within a tenant. `proof_file_id` within a tenant. **Rules:** the amount must be above zero. A `checkout` row needs the link, provider, provider ID and `verified_at`. Any other method needs `manual_reference`, `proof_file_id`, `paid_at` and `recorded_by`, and has none of the provider values.
 
 **`payments.webhook_inbox`** (Platform). Raw webhooks. The tenant is not known when they arrive.
 
@@ -1361,13 +1402,17 @@ This is the only schema that holds payment amounts, references or provider respo
 | Bucket | Path | Database row | Who can read it |
 | --- | --- | --- | --- |
 | SOP uploads | `{tenant}/sops/{document}` | `core.sop_documents` | Core, intelligence |
-| Attachments | `{tenant}/records/{record}/{attachment}` | `core.attachments` | Core only |
+| Attachments | `{tenant}/attachments/{attachment}` | `core.attachments` | Core only |
+| Attachments, for the logo | `{tenant}/branding/{file}` | `core.tenants` | Core only |
+| Payment files (phase 21) | `{tenant}/proofs/{file}` | `payments.proof_files` | Payments only |
 | AI input (phase 19) | `{tenant}/actions/{action}/{file}` | `core.agent_actions` | Core, intelligence |
 | AI output (phase 10) | `{tenant}/jobs/{job}/{file}` | `intel.intake_jobs` | Core, intelligence |
 
 - Paths contain IDs only, never a person's name or the original file name.
 - **Every attachment starts with `ai_use` set to `blocked`.** The core sets `allowed` only when the Blueprint says that the field is not payment-related and an agent needs it. Proof of payment and files on payment steps stay blocked, and a file with no known field, such as an email attachment, also stays blocked until a person classifies it.
 - The core copies a file to AI input only if it is `clean` and `allowed`.
+- An attachment that is not linked to a record within 24 hours is deleted, with its row.
+- **Proof of a manual payment goes to the payment files bucket.** Only payments can read or write it. The core and intelligence have no rights on it.
 - A daily job removes files that have no row, and reports rows whose file is missing.
 
 ## 10. How the main things are stored
@@ -1379,6 +1424,8 @@ This is the only schema that holds payment amounts, references or provider respo
 **Generic records.** One `records` table serves every process. Fields that every record needs, such as state, owner and client, are typed columns. The rest are in `fields`, validated against the record type before saving. No customer gets their own table.
 
 **Runs.** `runs` holds the current state and `run_steps` holds each visit to a step. A run can have several active steps at once, one per parallel path. An action locks the run's row first, so two actions cannot move it together.
+
+**Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, and nothing else changes until Finance decides. The reason is in `record_cancellations`, never in an event.
 
 **Tasks.** A task belongs to a process role and may be assigned to one person. Status such as "at risk" is not stored. It is worked out from `remind_at` and `due_at`, so it can never be out of date.
 
@@ -1445,6 +1492,7 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Deviations by kind | `analytics.deviations` | `(tenant_id, process_id, kind, step_key)` |
 | Slowest steps | `analytics.step_times` | `(tenant_id, process_id, step_key, finished_at)` |
 | Payments of an order | `payments.payment_requests` | `(tenant_id, record_id)` |
+| Unused files to delete, all tenants | `core.attachments` | `(created_at) where record_id is null` |
 | Links to check with the provider | `payments.checkout_links` | `(next_check_at) where next_check_at is not null` |
 | Status messages to publish | `payments.outbox` | `(next_attempt_at) where published_at is null and failed_at is null` |
 
@@ -1465,7 +1513,8 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Payment amounts, references and provider responses | `payments` only | No other service has any right to the schema |
 | Payment status | `core.payment_steps`, events, messages | Status only, with no amount |
 | Card and bank details | Nowhere | Entered on the provider's page |
-| Proof of payment files | Attachments bucket | Never readable by intelligence |
+| Proof of a manual payment | Payment files bucket | Only payments has access |
+| Other files on a payment step | Attachments bucket | Never readable by intelligence |
 | Passwords | `core.users`, `core.operators` | Argon2id hash |
 | Two-factor secrets | `core.users`, `core.operators` | Encrypted by the application, with the key in the secrets manager |
 | Session, invitation and link tokens | Several tables in `core` | Only a hash is stored |
@@ -1547,7 +1596,7 @@ The periods come from PRD section 10 and still need a lawyer's confirmation (D5)
 | --- | --- |
 | Database | Full backup every day, kept for 30 days, encrypted, with a copy in a second region |
 | Between backups | Continuous archiving where the cloud provider includes it, to lose minutes and not a day |
-| Files | Versioning in the SOP and attachments buckets, with a copy in a second region |
+| Files | Versioning in the SOP, attachments and payment files buckets, with a copy in a second region |
 | AI buckets, NATS, Redis | Not backed up. They can be rebuilt or resent |
 | Targets | Restored within 4 hours, losing at most 24 hours of data |
 | Practice | A restore test every month, with the result recorded |
@@ -1574,6 +1623,11 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-6 | Only the `swiftlab_purge` procedure can delete a closed tenant's events | Events are add-only, but closed tenants must be deleted. A lawyer should confirm it with D4 and D5 |
 | DB-7 | A `branches` table | FR-KPI-02 filters by branch and the permission table limits managers by branch, but no source defines one |
 | DB-8 | Foreign keys are allowed between modules inside `core` | They protect the data. Modules still never read each other's tables |
+| DB-9 | Finance can record a bank transfer or cash payment, with a reference and proof file, in `payments` | API-3. The same reference cannot be counted twice |
+| DB-10 | Proof of a manual payment has its own bucket, which only payments can use | API-3. Payment files stay away from intelligence |
+| DB-11 | `record_cancellations` holds who cancelled a record and why | API-7. Reasons may hold personal data, so they cannot be in events |
+| DB-12 | A `pilot` plan, given by the operator | API-2 |
+| DB-13 | Files may exist for 24 hours without a record, and questions have a fixed answer type | API-4 and API-5 |
 
 **Open question**
 

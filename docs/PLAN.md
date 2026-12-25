@@ -174,7 +174,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Goal.** Real users can sign in to their own workspace and see only what their role allows.
 
 **Tasks**
-1. Create a tenant with its first admin.
+1. Create a tenant on the `pilot` plan with its first admin, by a recorded operator command that sends an invitation. There is no self-service sign-up in the MVP.
 2. Build sign-in with email, password and TOTP, plus lockout, password reset and session revocation.
 3. Add Google and Microsoft sign-in.
 4. Use short-lived access tokens and rotating refresh tokens in HTTP-only cookies, with cross-site request protection.
@@ -194,7 +194,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Tests**
 - Unit: password hashing, token rotation, reuse of an old refresh token, permission rules.
 - Integration: every endpoint refuses a caller without permission, and lockout and revocation work.
-- End to end: create a workspace, sign in with TOTP, invite a user and check that the user sees fewer areas.
+- End to end: create a workspace with the operator command, accept the invitation, sign in with TOTP, invite a user and check that the user sees fewer areas.
 - Accessibility: axe on each new screen at 360 px and desktop widths.
 
 **Completion criteria**
@@ -546,6 +546,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Add sub-processes with input and output mapping.
 6. Create exception cases and route them to the defined role.
 7. Build the approvals screen and show exception cases in the inbox.
+8. Let a process owner cancel a record with a reason. Stop its runs, tasks and timers in one transaction. Phase 20 adds the Finance approval for records with money received.
 
 **Services and folders.** `services/core` (runtime), `apps/web/features/inbox`, `apps/web/features/records`, `contracts/`.
 
@@ -733,7 +734,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Configure RFQ intake (level 2), quotation (level 1), PO validation (level 0), delivery (level 2) and status questions (level 2).
 5. Read the PO with a small model if needed, but compare it with the quote by rule. A mismatch creates a case for Inside Sales.
 6. Build the thin client page, opened from an expiring signed link: view the quote, approve it and upload the PO.
-7. Let a Finance user confirm payment by hand. Sales users and agents cannot.
+7. Let a Finance user confirm payment by hand. Sales users and agents cannot. From here, cancelling a record with a confirmed payment needs Finance approval.
 8. Send instalment reminders and escalations by fixed rules, with no AI.
 9. Record proof of delivery on a phone.
 10. Rehearse with the process owner and record problems.
@@ -772,6 +773,8 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 8. Show the matched payment to Finance, who confirms it before release (section 13.1). Handle part payments and wrong amounts by rule.
 9. Show a payment button and status on the client page. Redirect to hosted checkout.
 10. Block, log and alert on any attempt by the intelligence service to reach payments.
+11. Let Finance record a bank transfer or cash payment with method, reference, amount, date and a proof file. Add the payment files bucket, which only the payment service can use.
+12. Check the Paystack signature rule in `API.md` section 17.2 against Paystack's live documents.
 
 **Services and folders.** `services/payments`, `services/core` (payment port, runtime), `apps/web/app/portal`, `apps/web/features/records`, `contracts/`, `deploy/`.
 
@@ -799,7 +802,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Confirm OPay merchant API access and fees.
-2. Add the OPay adapter without changing business logic.
+2. Add the OPay adapter without changing business logic. It stays off until a real test callback confirms how OPay signs.
 3. Let a tenant admin choose the available providers. Keys stay in the secrets manager or local `.env`.
 4. Compare local transactions with provider records every day.
 5. Give Finance a mismatch report in the app.
@@ -1035,7 +1038,7 @@ Bring these forward only if a pilot needs them and the current phase is complete
 ### Not in the MVP
 
 - **Could:** FR-INT-08 and FR-PIP-03 (OCR), FR-CLQ-05 and FR-CLQ-06 (interview mode), FR-CHN-04 (WhatsApp plugin), FR-API-02 (configurable webhooks), FR-API-06 (accounting software), FR-MIN-04 (comparisons between teams and branches), FR-ANL-03 and BE-ANL-04 (predictions), FR-ANL-04 (improvement suggestions).
-- **Won't:** FR-ANL-06 (benchmarks), native mobile apps, full offline mode, template marketplace and third-party connectors.
+- **Won't:** FR-ANL-06 (benchmarks), native mobile apps, full offline mode, self-service workspace sign-up (PRD D31), template marketplace and third-party connectors.
 - **Later:** the separate operator console. Until then, operator settings use configuration, and operator dashboards use the monitoring tools.
 
 ## 5. Conflicts and decisions

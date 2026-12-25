@@ -93,7 +93,7 @@ They share PostgreSQL, NATS JetStream, object storage and Redis, each with separ
 | --- | --- | --- |
 | Core | Tenants, users, permissions, Blueprints, runs, records, tasks, events, files, notifications, audit | Call an AI provider, or hold payment provider keys |
 | Intelligence | Intake processing, model gateway, agent reasoning, embeddings, KPI and SOP vs reality results | Change business data, decide a permission, or reach payments |
-| Payments | Payment links, transactions, provider webhooks, reconciliation | Hold business rules, or send amounts over the queue |
+| Payments | Payment links, transactions, provider webhooks, proof files, reconciliation | Hold business rules, or send amounts over the queue |
 | Real-time | Open browser connections | Store business data, or decide who may see something |
 | Web app | Screens and unsaved input | Enforce a rule alone, or call intelligence or payments |
 
@@ -182,7 +182,7 @@ A small Go service with two separate entrances:
 
 | Entrance | Reached by | Accepts |
 | --- | --- | --- |
-| Internal API | Core only | Create link, get status, list payments for an order, reconciliation report |
+| Internal API | Core only | Create link, get status, list payments for an order, record a manual payment with its proof, reconciliation report |
 | Webhooks | Payment providers only | One address per provider, signature required |
 
 Each provider sits behind one interface. Section 12 describes the isolation.
@@ -254,8 +254,8 @@ On failure, timeout or a switched-off agent, the task goes to the fallback role.
 
 | # | Where | What happens |
 | --- | --- | --- |
-| 1 | Core | A payment step starts. After saving, a worker asks payments for a link, using the step's ID so that repeats return the same link |
-| 2 | Browser | The client selects Pay and continues on the provider's page |
+| 1 | Core | A payment step starts. After saving, a worker creates a payment request, using the step's ID so that repeats return the same request |
+| 2 | Browser | The client selects Pay with a provider. The core asks payments for the link then (API-9), and the client continues on the provider's page |
 | 3 | Payments | The provider's webhook arrives. Its signature is checked and it is stored |
 | 4 | Payments | The service asks the provider's API to confirm the payment. A browser returning from checkout proves nothing |
 | 5 | Payments | It records the transaction once, using its reference, and publishes `payment.status.changed` with status only |
@@ -264,6 +264,20 @@ On failure, timeout or a switched-off agent, the task goes to the fallback role.
 | 8 | Core | The run moves on as a normal transition |
 
 If no webhook arrives, payments checks open links with the provider on a schedule. A daily reconciliation finds anything still missing.
+
+**A payment made another way.** Finance can record a bank transfer or cash instead of steps 2 to 5, with the method, reference, amount, date and a proof file. The amount, reference and file go to payments. The audit log records who did it and when, without the amount, because events hold no payment details.
+
+### 6.5 Cancelling a record
+
+| # | What happens |
+| --- | --- |
+| 1 | The process owner cancels and gives a reason. Nobody else can, and no agent can |
+| 2 | If no money was received, the core stops the run at once. It cancels open tasks, timers and waits, refuses late agent results and writes the events, in one transaction |
+| 3 | If a payment is confirmed or money has been received, Finance gets an approval task first. The work continues until Finance decides. The owner cannot approve their own request |
+| 4 | After saving, a worker tells payments to cancel open payment requests, so no new checkout link can be made |
+| 5 | Money that still arrives later is recorded, and Finance is told. The record stays cancelled |
+
+People handle any refund, outside Swift Lab. No agent takes part, and no service sends money.
 
 ## 7. Contracts and code generation
 
@@ -290,20 +304,20 @@ If no webhook arrives, payments checks open links with the provider on a schedul
 | --- | --- | --- |
 | `intake.job.requested` | Core | Intelligence |
 | `intake.job.progress`, `intake.job.completed` | Intelligence | Core |
+| `intake.job.cancelled`, `intake.subjob.requested` | Core | Intelligence |
+| `knowledge.article.changed` | Core | Intelligence |
 | `agent.task.requested` | Core | Intelligence |
 | `agent.task.completed` | Intelligence | Core |
 | `events.domain.*` | Core | Core modules, intelligence |
 | `payment.status.changed` | Payments | Core |
 | `notify.user` | Core | Real-time |
 
-`API.md` adds the messages for cancelling a job and re-running a sub-job.
-
 - Every message has the standard envelope: ID, type, schema version, tenant, time, correlation ID and data.
 - Consumers remember processed message IDs, so a repeat has no effect.
 - Order is kept per record. Do not rely on order between records.
 - A message that fails 5 times is set aside, raises an alert and can be replayed.
-- Each service has its own NATS account rights. Intelligence cannot read `payment.*`. Payments can publish only its status and read nothing.
-- Messages carry IDs and references instead of content where possible. They are kept for 7 days at most.
+- Each service has its own NATS account rights. Intelligence cannot read `payment.*` or `events.domain.payment`. Payments can publish only its status and read nothing.
+- Messages carry IDs and references instead of content where possible. They are kept for 7 days at most. Agent messages are deleted once handled, and after 24 hours at most.
 - **Events hold no personal data and no payment details.** They name actors by ID. This matters twice: events can never be deleted, and intelligence can read them.
 
 ## 9. Data access and tenant isolation
@@ -319,24 +333,26 @@ If no webhook arrives, payments checks open links with the provider on a schedul
 
 **File areas**
 
-| Area | Core | Intelligence | Holds | Added |
-| --- | --- | --- | --- | --- |
-| SOP uploads | Read and write | Read | Original SOP files | Now |
-| Attachments | Read and write | No access | Record attachments and proof of delivery | Now |
-| AI input | Write | Read | Copies of attachments that an agent task is allowed to use | Phase 19 |
-| AI output | Read | Write | Large results, such as a draft Blueprint | Phase 10 |
+| Area | Core | Intelligence | Payments | Holds | Added |
+| --- | --- | --- | --- | --- | --- |
+| SOP uploads | Read and write | Read | No access | Original SOP files | Now |
+| Attachments | Read and write | No access | No access | Record attachments and proof of delivery | Now |
+| AI input | Write | Read | No access | Copies of attachments that an agent task is allowed to use | Phase 19 |
+| AI output | Read | Write | No access | Large results, such as a draft Blueprint | Phase 10 |
+| Payment files | No access | No access | Read and write | Proof of payments recorded by Finance | Phase 21 |
 
-**Storage rules** (AD-20)
+**Storage rules** (AD-20, AD-23)
 
 - Each area is a separate bucket, and every file in it sits under a tenant prefix.
 - Each service has its own storage credentials with only the rights in the table. No service uses the administrator credentials, which only create buckets and accounts.
 - Intelligence can only read SOP uploads. It has no rights at all on attachments. The AI output area is the only one it writes to.
-- Payments, real-time and the web app have no storage credentials. Browsers use short-lived signed links from the core.
-- **Payment files, such as proof of payment, are stored only in the attachments area.** They never go into a bucket that intelligence can read.
+- Payments can use only the payment files area. Real-time and the web app have no storage credentials. Browsers use short-lived signed links, which they always get from the core. For payment files, the core passes on a link made by payments.
+- Payments scans its own files with ClamAV before accepting them.
+- **Proof of a payment recorded by Finance is stored only in the payment files area.** Any other file on a payment step, such as one a client uploads, stays in the attachments area. Neither can be read by intelligence.
 - The core copies an attachment to the AI input area only if an agent task was granted that file and the file is known not to be payment-related. If it is not certain, it is treated as payment-related and not copied.
 - Intelligence receives a file reference only after the file passes its scan.
 - Copies in the two AI areas are deleted automatically after 30 days.
-- Tests on every build prove each refusal: intelligence reading attachments, intelligence writing SOP uploads, and a payment file being copied for AI.
+- Tests on every build prove each refusal: intelligence reading attachments, intelligence writing SOP uploads, a payment file being copied for AI, and both the core and intelligence reading the payment files area.
 
 ## 10. Authentication and authorization
 
@@ -373,6 +389,7 @@ A request passes every check in this order:
 - Message consumers check permission as well, not only HTTP endpoints.
 - **Clients and suppliers** use an account or a signed link. A link is a random value stored as a hash. It opens one request, expires and can be revoked.
 - **Swift Lab operators** have separate accounts. Their access to tenant data needs a reason and is recorded.
+- **Workspaces are created only by an operator in the MVP** (AD-22), with a recorded command that invites the first tenant admin by email. The command runs inside the core and has no public endpoint.
 - **Services** use their own credentials for the database, queue, storage and payment API. No credential is shared.
 
 ## 11. AI architecture
@@ -425,14 +442,14 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 
 | Layer | Protection |
 | --- | --- |
-| Network | Payments has its own network. Intelligence, real-time and the web app have no route to it |
+| Network | Payments has its own network, with routes only to its database, NATS, file storage, ClamAV and the providers. Intelligence, real-time and the web app have no route to it |
 | Credentials | Only payments holds provider keys. Only the core holds the service token |
 | Database | Separate schema and users. No other service has any rights to it |
 | Queue | Status only, with no amount, reference or account detail. Intelligence cannot subscribe |
 | Blueprint | Validation refuses an agent on a payment step |
 | Data model | Record fields can be marked as payment data. The core removes them from events, agent tasks and search |
 | Gateway | Redaction as a last check |
-| Files | Payment files stay in the attachments area, which intelligence cannot read |
+| Files | Proof files have their own bucket, which only payments can use. Other files on payment steps stay in the attachments area, which intelligence cannot read |
 | Code | Payment types are not generated for intelligence. CI blocks the import |
 | Tests | A test on every build proves that intelligence cannot reach payments |
 
@@ -504,7 +521,7 @@ Settings come from environment variables, checked at start-up. Each service has 
 | All | Environment name, log level, telemetry address |
 | Core | Listening address, database, NATS, Redis, storage, ClamAV, public address, signing keys, Google and Microsoft sign-in, email, payments address and token |
 | Intelligence | Database, NATS, AI file areas, AI provider keys, approved providers, model preferences, limits |
-| Payments | Two listening addresses, database, NATS, service token, provider keys and webhook secrets |
+| Payments | Two listening addresses, database, NATS, its own storage account, ClamAV, service token, provider keys and webhook secrets |
 | Real-time | Listening address, NATS, public key for tokens |
 | Web app | Core address for server-side use. Nothing secret |
 
@@ -569,6 +586,7 @@ swift-lab/
     tests/e2e/
   services/core/
     cmd/api/              start-up
+    cmd/operator/         recorded commands for Swift Lab operators
     internal/modules/     one folder per module, with handlers, services, domain, repositories
     internal/ports/       interfaces to the outside
     internal/adapters/    postgres, nats, storage, email, payments, scanner
@@ -604,11 +622,11 @@ This follows the existing repository. The web app uses `src/`, where the Fronten
 | Search | pgvector | A dedicated search service, only if pgvector is too slow |
 | Modules | Inside the core | Split out a module only if it needs its own scale or team |
 
-**Not in the MVP:** more services, Kubernetes, a service mesh, an API gateway product, customer API keys, outgoing webhooks, WhatsApp, an operator console and offline use.
+**Not in the MVP:** more services, Kubernetes, a service mesh, an API gateway product, customer API keys, outgoing webhooks, self-service sign-up, WhatsApp, an operator console and offline use.
 
 ## 21. Decisions
 
-AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner approved AD-9 to AD-21 on 25 December 2026.
+AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner approved AD-9 to AD-24 on 25 December 2026.
 
 | # | Decision | Reason |
 | --- | --- | --- |
@@ -633,6 +651,9 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-19 | SeaweedFS for local files, and the cloud provider's object storage elsewhere, behind one storage port and a standard S3 client | It is maintained, and MinIO's community edition is not. No code may use features of one storage product |
 | AD-20 | One bucket per area and separate storage credentials per service | A mistake or break-in at one service cannot expose files it does not need, and payment files stay away from AI |
 | AD-21 | Our own SOP vs reality analysis, not pm4py | The compiled plan already lists every allowed path. pm4py's open-source version is AGPL-3.0, which can require publishing the source of software offered over a network |
+| AD-22 | Only an operator creates workspaces in the MVP, by invitation, on a free `pilot` plan | Pilots are chosen, and there is no billing yet. Self-service sign-up comes later (API-2) |
+| AD-23 | A separate file area for proof of payment, which only payments can use | Payment files stay with the payment data they prove (API-3) |
+| AD-24 | Process owners can cancel a record. Finance must approve if money was received | A cancelled order would otherwise stay open for ever (API-7) |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -673,5 +694,6 @@ The repository already has a skeleton. These points differ from this document an
 | Each service user owns its database schema | Split migration and running users | 2 |
 | Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |
+| Payments has no route to storage or ClamAV, and there is no payment files bucket | Add both routes, the bucket and a limited account | 21 |
 | `services/payments/CLAUDE.md` allows no public route | Add the webhook exception (AD-15) | 0, with the service rules |
 | `services/core/CLAUDE.md` and `services/intelligence/CLAUDE.md` forbid reading another schema | Allow published views only (AD-16) | 0, with the service rules |
