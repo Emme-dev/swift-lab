@@ -689,6 +689,7 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D4 | Events can never be deleted, but people have a legal right to deletion | Keep personal data out of events and use pseudonymous actor IDs. Confirm with a lawyer | `DATABASE.md` |
 | D5 | Retention periods and storing data outside Nigeria need legal confirmation | Use the periods in section 10 until a Nigerian lawyer confirms them | Real pilot data |
 | D6 | The specifications give the same feature different priorities (section 15.2) | Use the stricter priority | `ARCHITECTURE.md` |
+| D30 (**new**) | FE-POR-03 and section 5 of the Frontend SRS let tenants set colours | Use one fixed Swift Lab palette. Tenants set only their logo and company name | Portal |
 
 ### 15.2 Priority differences behind D6
 
@@ -876,7 +877,7 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-WRK-05 | Forms built from definitions, validated before submit | Must | FR-GEN-02 |
 | FE-POR-01 | Requests, documents, quote approval and status for own requests | Must | FR-CHN-02 |
 | FE-POR-02 | Payment only by redirect to hosted checkout | Must | FR-API-03 |
-| FE-POR-03 | Tenant logo and colours | Should | FR-CHN-01 |
+| FE-POR-03 | Tenant logo and company name. Colours are fixed (D30) | Should | FR-CHN-01 |
 | FE-POR-04 | Open a request from an expiring email link | Should | FR-CHN-02 |
 | FE-DSH-01 | KPIs with filters and the records behind each number | Must | FR-KPI-02 |
 | FE-DSH-02 | SOP vs reality drawn on the process map | Must | FR-MIN-01, FR-MIN-02, FR-MIN-03 |

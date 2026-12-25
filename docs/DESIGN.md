@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Draft. The product owner fixed the palette, theme and tenant branding rules on 25 December 2026. The rest awaits approval.
+**Status:** Draft. The product owner approved the palette, theme, tenant branding, AI marking and chart rules on 25 December 2026 (DD-1, DD-3 and DD-9 to DD-12). DD-2, DD-4 to DD-8 and the rest of the document await approval.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -767,7 +767,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Decisions needing approval
 
-The document above already uses each proposal. DD-1 is already decided.
+The document above already uses each proposal. DD-1, DD-3 and DD-9 to DD-12 were approved on 25 December 2026. The others are open.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |

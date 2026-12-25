@@ -892,7 +892,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 3. Render request forms from the published form definitions.
 4. Support document upload, quote approval, payment status and the status timeline.
 5. Show clients only client-safe states and comments. Internal notes stay hidden.
-6. Apply the tenant's logo and primary colour, with a contrast check.
+6. Apply the tenant's logo and company name. Colours come from the fixed Swift Lab theme.
 7. Tune load time and data use for slow connections.
 
 **Services and folders.** `apps/web/app/portal`, `apps/web/features/portal`, `apps/web/lib/theme`, `services/core` (auth, records), `contracts/`.

@@ -138,7 +138,7 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | --- | --- | --- |
 | FE-POR-01 | External parties shall submit requests, upload documents, approve quotes and see a status timeline for their own requests only. | Must |
 | FE-POR-02 | Payment shall happen only by redirect to the provider’s hosted checkout (Paystack or OPay); the portal shall never collect card or bank details. | Must |
-| FE-POR-03 | The portal shall use the tenant’s logo and colours. | Should |
+| FE-POR-03 | The portal shall use the tenant’s logo and company name. Colours are fixed by the Swift Lab theme. | Should |
 | FE-POR-04 | External parties shall be able to open a request from a secure, expiring link sent by email. | Should |
 
 ### 4.6 Dashboards and insights (FE-DSH)
@@ -165,7 +165,7 @@ Astryx is the single source of design truth; anything from another source is res
 
 - Use Astryx components first. Run `npx @astryxdesign/cli init` so Claude Code reads the Astryx guide.
 - Components found through 21st MCP are allowed only to fill gaps, and must be rebuilt with Astryx tokens before merging.
-- Each tenant can set a logo and a primary colour; the app maps these onto Astryx theme variables. Light and dark mode are both supported.
+- Each tenant can set a logo and a company name only. Colours come from the fixed Swift Lab palette, mapped onto Astryx theme variables. Light and dark mode are both required; the default follows the device, with a manual switch.
 - Use one icon set across the app.
 
 **Visual rules**
