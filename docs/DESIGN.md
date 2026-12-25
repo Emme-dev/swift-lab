@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Draft, awaiting approval by the product owner.
+**Status:** Draft. The product owner fixed the palette, theme and tenant branding rules on 25 December 2026. The rest awaits approval.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -30,7 +30,7 @@ This document sets the reusable design rules for the web app. The PRD decides wh
 
 1. **Work first.** The next action is the clearest thing on the screen. Staff finish a routine task in 3 taps or fewer.
 2. **Calm and business-like.** Plain surfaces, clear text and few colours. No gradients, glows, emoji labels or decoration.
-3. **Colour carries meaning.** Colour marks status, AI content or the main action. It is never the only signal.
+3. **Colour carries meaning.** Colour marks status, the current item or the main action. It is never the only signal.
 4. **Show where things came from.** AI content always shows its source, or says that it is a suggestion.
 5. **Built for a mid-range phone.** Every screen works at 360 px on a slow connection. Laptops get more information, not different rules.
 6. **Never lose work.** Input survives errors, dropped connections and accidental navigation.
@@ -52,53 +52,207 @@ There is one theme, named Swift Lab. It extends the Astryx core defaults and is 
 
 | Part | Rule |
 | --- | --- |
-| Base | Astryx core defaults, which need no extra theme package |
+| Base | Astryx core defaults for everything except colour. Section 3 replaces every default colour |
 | Font | The device's system font (section 4) |
 | Radius | Astryx defaults: 4 px inside, 8 px controls, 12 px containers |
-| Shadow | None on page content. Low for menus. Medium for dialogs and sheets |
+| Shadow | None on page content. Low for menus. Medium for dialogs and sheets. In dark mode, a border also marks the edge |
 | Motion | Fast and medium durations with standard easing. No bounce |
 | Touch devices | A theme adaptation for touch input makes controls at least 44 px high and input text 16 px |
-| Colour modes | Light, dark and system. System is the default, and each user can change it |
+| Colour modes | Light and dark, both required. See section 2.3 |
 
 Every theme change is reviewed in light and dark mode, on a phone and a laptop.
 
-### 2.3 Tenant branding
+### 2.3 Light and dark mode
 
-A tenant admin can set two things: a **logo** and a **primary colour**. Fonts, spacing, status colours and AI colours never change per tenant.
+- The first visit follows the device's light or dark setting.
+- A manual switch offers **System**, **Light** and **Dark**. It is in the user menu, and also on the sign-in and portal pages.
+- The choice is remembered on that device. "System" keeps following the device if its setting changes.
+- The right theme is applied before the page first appears, so the other one never flashes.
+- Both modes have the same content, layout and features.
+
+### 2.4 Tenant branding
+
+A tenant admin can set two things: a **logo** and a **company name**. Tenants cannot change any colour, font or spacing.
 
 | Item | Rule |
 | --- | --- |
-| Where it applies | Portal, sign-in for that tenant, and the navigation header. It also sets the main button, link and selected-item colour |
-| Logo | PNG, or an SVG made safe on upload. Shown at most 32 px high and 160 px wide. An optional second logo suits dark mode. Without a logo, show the company name as text |
-| Primary colour | Maps to the Astryx accent tokens only |
-| Text on the primary colour | White or near-black, whichever has more contrast. It must reach 4.5:1 |
-| Primary colour as text or link | Must reach 4.5:1 against the page and card backgrounds, in both modes |
-| Colour that fails | Adjust its lightness until it passes, show the admin the result, and keep the original for reference |
-| Close to a status colour | Warn the admin if the colour could be mistaken for red, amber or green status |
-| Preview | Show a button, link, selected item and portal header in both modes before saving |
+| Where they appear | Portal header, sign-in for that tenant, and the navigation header |
+| Logo | PNG, or an SVG made safe on upload. Shown at most 32 px high and 160 px wide |
+| Behind the logo | A plain plate in the light Surface colour, or the dark Text primary colour in dark mode, so that most logos stay readable |
+| Company name | Shown as text beside the logo, or alone if there is no logo. A long name is shortened on screen, with the full name available |
+| Preview | Show the header in both modes before saving, and warn that a white logo will not be visible |
+| Logo colours | Shown as supplied. They are never copied into the interface |
 
 The portal shows "Powered by Swift Lab" in small secondary text in the footer.
 
 ## 3. Colour
 
-### 3.1 Roles
+### 3.1 Rules
 
-| Use | Astryx token | Light | Dark |
+- The colours in section 3.2 are the only ones allowed. No others may be added, and there are no gradients.
+- This section is the only place hex values are written down. The theme turns them into Astryx tokens, and components use the tokens only.
+- Hover, pressed, selected-row, shadow and dialog-backdrop effects may use a palette colour at reduced opacity, as set in section 3.4. No other tints or shades are allowed.
+- Images keep their own colours: tenant logos, uploaded documents and photos. Nothing else is exempt. Sign-in and payment providers are named in text, without coloured logos.
+- Emails and generated PDFs use the light palette.
+- Avoid Astryx parts that draw a gradient or fade, such as `Carousel`, or turn the effect off in the theme.
+
+### 3.2 Palette
+
+**Light theme**
+
+| Name | Hex | Use |
+| --- | --- | --- |
+| Primary (deep green) | #0E3B2E | App header, sidebar, bottom bar, primary buttons, links and headings |
+| Accent (lime) | #B6F06E | Highlights, active states, key call-to-action fills and focus rings |
+| Background | #F5F5EE | Page |
+| Surface | #FFFFFF | Cards, panels, dialogs, and text on deep green buttons |
+| Text primary | #0B2A21 | Main text, and text on lime |
+| Text secondary | #5F6F68 | Supporting text and the edges of inputs |
+| Border | #E2E5DC | Dividers, card edges and quiet fills |
+
+**Dark theme**
+
+| Name | Hex | Use |
+| --- | --- | --- |
+| Primary (lime) | #B6F06E | Main action, links, active states and focus rings |
+| Background | #0A1F18 | Page, and text on lime |
+| Surface | #102A22 | Cards, panels, header, sidebar and bottom bar |
+| Raised surface | #16362C | Menus, dialogs and sheets |
+| Text primary | #F2F5EF | Main text and headings |
+| Text secondary | #A7B5AE | Supporting text and the edges of inputs |
+| Border | #23443A | Dividers, card edges and quiet fills |
+
+**Status colours**
+
+| Status | Light theme | Dark theme |
+| --- | --- | --- |
+| On track (green) | #1B7A43 | #4FCB86 |
+| At risk (amber) | #8A5A00 | #F2B544 |
+| Breached (red) | #B3261E | #FF8F85 |
+| Neutral (grey) | #5F6F68 | #A7B5AE |
+
+### 3.3 Using the palette
+
+- Use one filled primary button per region: deep green with white text in light mode, and lime with dark text in dark mode. Other actions are secondary or plain.
+- In light mode, a lime button is only for the one key call to action of an area, such as "New request" on the portal home page. It has dark text and a deep green edge, and it replaces the primary button.
+- Lime is never used for text, icons, thin lines or chart lines on a light background. It is too pale to see.
+- The header, sidebar and bottom bar are dark in both modes, so their content uses the dark theme's text, status and lime colours. The current item is filled lime with dark text.
+- Selected tabs, filters and dates are filled lime with dark text. On light backgrounds they also have a deep green edge or underline.
+- Selected table rows use a light lime tint and a ticked box.
+- Links in running text are underlined, because deep green is close to the main text colour.
+- Text on a Border-coloured fill, such as a neutral badge or secondary button, uses Text primary only.
+- Status colours sit only on page, surface and raised backgrounds, or on the dark header and sidebar. Never put them on solid lime.
+- Use the breached colour on a button only for actions that destroy something or cannot be undone.
+
+**Focus ring.** On dark backgrounds the ring is lime. Lime alone cannot be seen on light backgrounds, so there the ring is lime with a deep green line around it.
+
+### 3.4 Astryx token map
+
+Names refer to section 3.2. Astryx uses "accent" for the main action colour, which is not the same as the Swift Lab lime accent in light mode.
+
+| Astryx token | Light | Dark |
+| --- | --- | --- |
+| `--color-background-body` | Background | Background |
+| `--color-background-surface`, `--color-background-card` | Surface | Surface |
+| `--color-background-popover` | Surface | Raised surface |
+| `--color-background-muted` | Background | Raised surface |
+| `--color-background-inverted` | Primary | Raised surface |
+| `--color-background-error-inverted` | Breached | Raised surface |
+| `--color-text-primary`, `--color-icon-primary` | Text primary | Text primary |
+| `--color-text-secondary`, `--color-icon-secondary` | Text secondary | Text secondary |
+| `--color-text-disabled`, `--color-icon-disabled` | Text secondary | Text secondary |
+| `--color-accent`, `--color-text-accent`, `--color-icon-accent` | Primary | Primary |
+| `--color-on-accent` | Surface | Background |
+| `--color-accent-muted` | Lime at 30% | Lime at 10% |
+| `--color-border` | Border | Border |
+| `--color-border-control`, `--color-border-emphasized` | Text secondary | Text secondary |
+| `--color-neutral`, `--color-track`, `--color-skeleton` | Border | Border |
+| `--color-success`, `--color-warning`, `--color-error` | On track, At risk, Breached | On track, At risk, Breached |
+| `--color-info` | Neutral | Neutral |
+| `--color-on-success`, `--color-on-warning`, `--color-on-error`, `--color-on-info` | Surface | Background |
+| `--color-success-muted`, `--color-warning-muted`, `--color-error-muted`, `--color-info-muted` | Surface | Surface |
+| `--color-on-success-muted`, `--color-on-warning-muted`, `--color-on-error-muted`, `--color-on-info-muted` | Text primary | Text primary |
+| `--color-on-dark` | Dark theme Text primary | Text primary |
+| `--color-on-light` | Text primary | Light theme Text primary |
+| `--color-overlay-hover` | Lime at 20% | Text primary at 5% |
+| `--color-overlay-pressed` | Lime at 30% | Text primary at 8% |
+| `--color-tint-hover` | Text primary | Text primary |
+| `--color-overlay` | Dark theme Background at 50% | Background at 50% |
+| `--color-shadow`, `--shadow-low`, `--shadow-med`, `--shadow-high` | Dark theme Background at 10% | Background at 40% |
+| `--focus-outline-color` | Primary, with lime filling the gap inside it | Primary |
+
+Three needs have no core Astryx token. Add them as local tokens of the Swift Lab theme:
+
+| Theme token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Page background | `--color-background-body` | #F1F4F7 | #111112 |
-| Content surface | `--color-background-surface` | #FFFFFF | #1F1F22 |
-| Main text | `--color-text-primary` | #0A1317 | #DFE2E5 |
-| Secondary text | `--color-text-secondary` | #445564 | #B0B5BB |
-| Main action | `--color-accent` | #0064E0 | #0171E3 |
-| Links | `--color-text-accent` | #0064E0 | #3E9EFB |
+| `--swift-lab-navigation` | Primary | Surface | Header, sidebar and bottom bar |
+| `--swift-lab-highlight` | Accent | Primary | Solid lime fills and the lime part of the focus ring |
+| `--swift-lab-on-highlight` | Text primary | Background | Text and icons on lime |
 
-These are the default values for reference. Screens use the token names.
+Astryx also has named-colour tokens. Override all of them, so that no default colour can appear:
 
-- Use one filled primary button per region. Other actions are secondary or plain.
-- Use the error colour on a button only for actions that destroy something or cannot be undone.
-- Never use accent colour as decoration.
+| Token family | Maps to |
+| --- | --- |
+| Green, and `success` text, icons and borders | On track, on a Surface fill |
+| Yellow and orange, and `warning` text, icons and borders | At risk, on a Surface fill |
+| Red, and `error` text, icons and borders | Breached, on a Surface fill |
+| Blue, cyan, teal, purple, pink and gray, and `info` | Text primary for text, Neutral for icons and borders, Border for fills |
+| `--shadow-inset-*` | The matching status colour. Text secondary for hover and Primary for selected |
+| `--color-syntax-*` | Text primary, with Text secondary for comments and punctuation |
+| `--color-data-*` | Section 3.7 |
 
-### 3.2 Status
+**Theme settings that are easy to miss**
+
+- Headings use the Primary colour in light mode and Text primary in dark mode.
+- The header, sidebar and bottom bar use Astryx's dark-surface context (`MediaTheme`). Its default main action colour is the light text colour, so the theme must set it to lime.
+- Selected tabs, dates and navigation items need a component rule in the theme to use the highlight token.
+- Status banners have a plain fill, so the theme gives them an edge in their status colour.
+- A switch that is off, and any other control with a Border fill, needs an edge in the control border colour.
+
+### 3.5 Contrast
+
+Calculated from the hex values above. Text needs 4.5:1. Icons with meaning, control edges and focus rings need 3:1.
+
+| Light theme pair | On Background | On Surface |
+| --- | --- | --- |
+| Text primary | 14.03 | 15.36 |
+| Text secondary, and Neutral | 4.84 | 5.30 |
+| Primary, for headings and links | 11.39 | 12.47 |
+| On track | 4.90 | 5.37 |
+| At risk | 5.41 | 5.93 |
+| Breached | 5.97 | 6.54 |
+
+| Dark colours | On Background | On Surface | On Raised surface | On deep green |
+| --- | --- | --- | --- | --- |
+| Text primary | 15.61 | 13.87 | 11.94 | 11.33 |
+| Text secondary, and Neutral | 8.07 | 7.17 | 6.17 | 5.86 |
+| Lime | 12.83 | 11.39 | 9.81 | 9.31 |
+| On track | 8.36 | 7.42 | 6.39 | 6.07 |
+| At risk | 9.38 | 8.33 | 7.18 | 6.81 |
+| Breached | 7.79 | 6.92 | 5.96 | 5.65 |
+
+| Text on a fill | Ratio |
+| --- | --- |
+| White on deep green | 12.47 |
+| Light Text primary on lime | 11.47 |
+| Dark Background on lime | 12.83 |
+| Text primary on Border | 12.05 light, 9.74 dark |
+| White on a light status fill | 5.30 or more |
+| Dark Background on a dark status fill | 7.79 or more |
+
+**Pairs that fail and must not be used**
+
+| Pair | Ratio | Use instead |
+| --- | --- | --- |
+| Lime on white or the light background | 1.34 and 1.22 | Deep green. Lime may only be a fill behind dark text |
+| Border colour as the edge of an input | 1.27 light, 1.42 dark | The control border token |
+| Light Text secondary on lime | 3.96 | Text primary |
+| Light Text secondary on a Border fill | 4.16 | Text primary |
+| Light status colours on lime | 4.01 to 4.88 | Put the status on a surface |
+
+Text secondary and the status colours also stay at 4.5:1 or above with the hover, pressed and selected-row tints. The lowest result is 4.52. Do not stack two tints. Repeat these checks whenever a value changes.
+
+### 3.6 Status and AI
 
 The four status meanings are the same in every list, page, chart and message.
 
@@ -112,17 +266,26 @@ The four status meanings are the same in every list, page, chart and message.
 - Show colour, a differently shaped icon **and** text together.
 - In a dense list, use the icon and text. Reserve filled badges for one important state on a record page.
 - Workflow states, such as "Quoted", are names and not judgements. Show them in neutral style.
-- Blue `info` is for helpful notices only. It is not a fifth status.
+- Astryx `info` is for helpful notices only. It uses the neutral colour with an "i" icon, and is not a fifth status.
 
-### 3.3 AI colour
+**AI content has no colour of its own.** It is marked by an AI icon, a label that includes the word "AI" or the agent's name, and a dashed edge in the control border colour. Use the dashed edge for nothing else. Never use lime or a status colour to mean "made by AI".
 
-Purple means "made by AI" and nothing else. Use the Astryx purple tokens for AI labels, icons and thin borders. Never fill a large area with purple. The label always includes the word "AI" or the agent's name.
+### 3.7 Charts
 
-### 3.4 Charts
+A chart has at most three series, because the palette has only three suitable colours in each mode.
 
-- Use the Astryx data colours for series and its neutral data colour for targets and reference lines.
+| Series | Token | Light | Dark | Line or fill |
+| --- | --- | --- | --- | --- |
+| 1 | `--color-data-categorical-blue` | Primary | Primary | Solid |
+| 2 | `--color-data-categorical-orange` | Text secondary | Text secondary | Dashed, or striped with flat lines |
+| 3 | `--color-data-categorical-teal` | Accent, with a deep green edge | Text primary | Dotted, or a plain fill |
+
+- In light mode, a third line is a dotted deep green line, because a lime line cannot be seen.
+- Neighbouring series do not always differ by 3:1, so always add the line style or pattern and a direct label.
+- For more than three series, use small separate charts or a table.
+- Targets and reference lines use `--color-data-neutral`, which is Text secondary, as a thin line with a label.
+- All other data tokens map to Text secondary and are not used. Do not build heat maps from shades. Show the numbers.
 - Use status colours in a chart only to show status.
-- Label lines and bars directly where there is room. Show no more than five series, then group the rest as "Other".
 - Every chart has a text summary and can be viewed as a table.
 - The charting library is chosen later (`docs/PLAN.md` section 5, item 12).
 
@@ -176,7 +339,7 @@ The container sets the padding. Children do not add outer margins.
 | Region | Rule |
 | --- | --- |
 | App frame | `AppShell` with `SideNav`, 256 px wide |
-| Page header | Title, one line of context, status if there is one, and one primary action |
+| Page header | On the page background. Title, one line of context, status if there is one, and one primary action |
 | Reading and form column | At most 640 px wide |
 | Mixed content | At most 960 px wide |
 | Tables, dashboards and the editor | Full width of the region |
@@ -228,7 +391,7 @@ One item of work in the inbox. It is a row in a list on every screen size, so ma
 | Astryx parts | `List` and `ListItem` |
 | First line | What to do, starting with a verb: "Approve quote" |
 | Second line | Record name, client and process |
-| Status | Icon and due time (section 3.2) |
+| Status | Icon and due time (section 3.6) |
 | Action | The whole row opens the task in one tap |
 | Order | Breached, then at risk, then by due time. Tasks without a due date come last |
 | Marks | "AI draft" when an agent's work is waiting. "Reassigned" when it came from someone else |
@@ -244,7 +407,7 @@ The full history of a record, from newest to oldest.
 | Astryx parts | An ordered `List` with `Avatar`, `Icon`, `Text` and `Timestamp` |
 | Each entry | Who, what they did, when, and any comment or document |
 | People | Round avatar with initials |
-| Agents | Square purple AI icon, the agent's name and an "AI agent" label |
+| Agents | Square AI icon with a dashed edge, the agent's name and an "AI agent" label |
 | System rules | Neutral icon and the name "Swift Lab" |
 | State changes | "Moved from Quoted to Quote Approved" |
 | Agent details | Reasoning summary, sources and approver, collapsed by default |
@@ -277,7 +440,7 @@ On phones, the actions stay visible at the bottom of the screen. Approving is on
 
 ### 7.5 AI-suggestion badge
 
-A small purple `Token` with an icon and one of these labels.
+A small neutral `Token` with the AI icon, a dashed edge and one of these labels.
 
 | Label | Use |
 | --- | --- |
@@ -315,7 +478,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 
 | Part | Built from | Rule |
 | --- | --- | --- |
-| Status label | `Icon` and `Text`, or `Badge` | The four statuses in section 3.2 only |
+| Status label | `Icon` and `Text`, or `Badge` | The four statuses in section 3.6 only |
 | Bottom bar | Custom, from tokens | Phones only. 56 px high, plus the device's safe area |
 | Confirm dialog | `AlertDialog` | Only for actions that destroy something or cannot be undone. The button repeats the verb: "Cancel job" |
 | Message after an action | `Toast` | For success only. Errors stay on the page |
@@ -370,7 +533,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 | start | Start | Rounded pill |
 | task | Task | Rectangle |
 | approval | Approval | Rectangle with a check icon |
-| agent_task | Agent task | Rectangle with a purple edge and AI label |
+| agent_task | Agent task | Rectangle with a dashed edge and AI label |
 | decision | Decision | Diamond |
 | parallel_split | Split | Narrow bar, one to many |
 | parallel_join | Join | Narrow bar, many to one |
@@ -381,7 +544,8 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 - Connections show their condition as a short label, such as "Total above ₦5,000,000". Default paths say "Otherwise".
 - A loop shows its limit: "Up to 3 times".
 - Payment steps show a lock and the words "Payment, no AI". They never offer an agent option, and the panel explains why.
-- Selected, focused, problem and AI-suggested steps each look different without relying on colour alone.
+- Selected, focused, problem and AI-suggested steps each look different without relying on colour alone. A selected step has a thick Primary edge, a problem step has the breached icon, and a suggested step has the AI badge.
+- Connections use the Text secondary colour. The selected connection is thicker and uses Primary.
 
 ### 9.3 Interactions
 
@@ -487,7 +651,7 @@ Payment sections say "Set up manually, no AI" with a lock icon.
 | --- | --- |
 | Element taken from an SOP | "AI extracted" badge, source chip and confidence in the details |
 | Element with no source | "AI suggestion" badge and the words "Not in your SOP" |
-| Agent draft | "AI draft" heading, a purple edge, and Approve, Edit and Reject |
+| Agent draft | "AI draft" heading, a dashed edge, and Approve, Edit and Reject |
 | Agent reasoning | "Why" section with a short summary and sources, collapsed by default |
 | Agent acted on its own | Timeline entry with the agent's name, and a notification to the owner |
 | Answer to a question | "AI answer" label with numbered sources. If none is found, say so and do not guess |
@@ -538,9 +702,9 @@ The target is WCAG 2.1 AA, with no serious problems in the automated checks.
 
 | Topic | Rule |
 | --- | --- |
-| Contrast | 4.5:1 for text. 3:1 for large text, icons that carry meaning, and control edges |
+| Contrast | 4.5:1 for text. 3:1 for large text, icons that carry meaning, and control edges. Section 3.5 lists the checked pairs |
 | Keyboard | Everything works without a mouse, in a logical order, with no traps |
-| Focus | Always visible, using the Astryx focus ring. After a dialog closes, focus returns to where it was |
+| Focus | Always visible, using the focus ring in section 3.3. After a dialog closes, focus returns to where it was |
 | Skip link | "Skip to content" on every page, provided by `AppShell` |
 | Names | Every control, icon button and chart has a clear accessible name |
 | Live changes | Announce save results, errors and job stages politely. Do not announce every small update |
@@ -593,25 +757,29 @@ Check each finished screen against this list, and run an unslop audit.
 - [ ] The main action is obvious, and there is only one
 - [ ] It works at 360 px, on a laptop, and in light and dark mode
 - [ ] Loading, empty, success and error states all exist
-- [ ] It uses Astryx components and tokens, with no raw values
+- [ ] It uses Astryx components and tokens, with no raw values, no colours outside section 3.2 and no gradients
 - [ ] Status uses the four meanings, with an icon and text
 - [ ] AI content is labelled, with its source or "Not in your SOP"
 - [ ] No payment details appear beyond the rules in section 13
 - [ ] It works with a keyboard, and axe reports no serious problems
 - [ ] Text is plain and comes from the message files
-- [ ] It still looks right with a tenant's logo and colour
+- [ ] It still looks right with a tenant's logo and a long company name
 
 ## 18. Decisions needing approval
 
-The sources do not settle these points. The document above already uses each proposal.
+The document above already uses each proposal. DD-1 is already decided.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
-| DD-1 | Swift Lab's own primary colour | Astryx blue, #0064E0 | No brand colour exists in the sources. It can change later in the theme alone |
+| DD-1 | Palette and tenant branding | **Decided:** the fixed palette in section 3.2, with tenant logo and name only | Set by the product owner on 25 December 2026 |
 | DD-2 | Font | The device's system font | Fast, free of data cost, and supported everywhere |
-| DD-3 | Colour for AI content | Purple, used for nothing else | Separate from the action and status colours |
+| DD-3 | How to mark AI content | AI icon, label and dashed edge, with no colour of its own | The fixed palette has no colour to spare |
 | DD-4 | Confidence | High, Medium or Low, not a percentage | A percentage suggests more precision than the AI has |
 | DD-5 | Clock | 24-hour | Avoids confusion between morning and afternoon in deadlines |
 | DD-6 | Tablet editing | Read-only below 1024 px | Follows D27 in the PRD |
 | DD-7 | "Powered by Swift Lab" in the portal | Shown in small text in the footer | Tells clients who runs the page. This is a business choice |
 | DD-8 | Phone navigation | A custom bottom bar | The Frontend SRS asks for one. Astryx only provides a slide-out menu |
+| DD-9 | Status hex values | The values in section 3.2 | They pass WCAG AA on every background where status is allowed |
+| DD-10 | Focus ring on light backgrounds | Lime with a deep green line around it | Lime alone reaches only 1.34:1, and 3:1 is needed |
+| DD-11 | Reduced opacity | Palette colours only, for hover, pressed, selected rows, shadows and backdrops | These effects need a tint, and this adds no new base colour |
+| DD-12 | Charts | At most three series | The palette has only three suitable colours in each mode |
