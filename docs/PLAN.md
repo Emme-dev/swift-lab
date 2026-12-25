@@ -115,7 +115,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Settle the Blueprint schema questions on money units and condition syntax (section 5, items 2 and 3).
 5. Set up code generation for Go, Python and TypeScript, with one command to regenerate everything.
 6. Add skeletons for the core, intelligence, payments and real-time services and the web app, each with a health check, structured logs and correlation IDs.
-7. Add Docker Compose for the services, PostgreSQL with pgvector, NATS JetStream, MinIO, Redis and ClamAV.
+7. Add Docker Compose for the services, PostgreSQL with pgvector, NATS JetStream, SeaweedFS, Redis and ClamAV.
 8. Place payments on its own network that only the core can reach.
 9. Add pull-request checks: lint, types, unit tests, generated-code check, secret scan and dependency scan.
 
@@ -209,7 +209,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Goal.** A process owner uploads an SOP and a job request reaches the queue exactly as intended.
 
 **Tasks**
-1. Define the storage port with a MinIO adapter, tenant prefixes and short-lived signed URLs.
+1. Define the storage port with one S3 adapter, tenant prefixes and short-lived signed URLs. It uses SeaweedFS locally and the cloud provider's object storage in staging and production, changed by configuration only.
 2. Accept PDF, Word and pasted text. Check the real file type and size; phase 5 checks the page limit during conversion.
 3. Support resumable or retried upload after a dropped connection.
 4. Scan each file with ClamAV before it can be processed, and reject infected files with a clear message.

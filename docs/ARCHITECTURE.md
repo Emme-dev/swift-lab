@@ -75,7 +75,7 @@ They share PostgreSQL, NATS JetStream, object storage and Redis, each with separ
 | Web app | Next.js, Astryx, TanStack Query, React Flow | Set by the Frontend SRS |
 | Database | PostgreSQL with pgvector | One store for transactions, row-level security and search vectors |
 | Messaging | NATS JetStream | Durable queues in one small server, with rights per subject (AD-9) |
-| Files | Object storage through the S3 interface | The same code works locally and in the cloud |
+| Files | SeaweedFS on a laptop. The cloud provider's object storage in staging and production | Both use the S3 interface, so only configuration changes (AD-19) |
 | Cache and rate limits | Redis | Holds only data that can be lost |
 | Virus scan | ClamAV | Runs as its own container |
 | Local and packaged running | Docker Compose, containers | The same containers run everywhere |
@@ -210,7 +210,7 @@ Each provider sits behind one interface. Section 12 describes the isolation.
 | # | Where | What happens |
 | --- | --- | --- |
 | 1 | Browser, core | The owner uploads a file through a signed link. The core checks its real type and size, then scans it |
-| 2 | Core | A clean file is copied to the AI input area. In one transaction, the core saves the job, its event and an outbox message |
+| 2 | Core | A file that fails is deleted. For a clean file, in one transaction, the core saves the job, its event and an outbox message |
 | 3 | Core | The relay publishes `intake.job.requested` with a file reference, never the content |
 | 4 | Intelligence | The sandbox converts the file to text with source anchors. No AI is used |
 | 5 | Intelligence | Rules split and label the sections. Payment sections, and any that might be, are marked "no AI" |
@@ -319,11 +319,14 @@ If no webhook arrives, payments checks open links with the provider on a schedul
 
 **File areas**
 
-| Area | Core | Intelligence | Holds |
-| --- | --- | --- | --- |
-| Files | Read and write | No access | Originals, attachments and proof of delivery |
-| AI input | Write | Read | Scanned copies that a job or agent task is allowed to use |
-| AI output | Read | Write | Large results, such as a draft Blueprint |
+| Area | Core | Intelligence | Holds | Added |
+| --- | --- | --- | --- | --- |
+| SOP uploads | Read and write | Read | Original SOP files | Now |
+| Attachments | Read and write | No access | Record attachments and proof of delivery | Now |
+| AI input | Write | Read | Copies of attachments that an agent task is allowed to use | Phase 19 |
+| AI output | Read | Write | Large results, such as a draft Blueprint | Phase 10 |
+
+Each area is a separate bucket. Intelligence receives a file reference only after the file passes its scan.
 
 A file attached to a payment step is never copied to the AI input area. Copies in the AI areas are deleted automatically after 30 days.
 
@@ -527,7 +530,7 @@ Settings come from environment variables, checked at start-up. Each service has 
 
 | Environment | Where | Data | Keys |
 | --- | --- | --- | --- |
-| Development | Laptop, Docker Compose | Test or anonymised | Test keys in `.env` |
+| Development | Laptop, Docker Compose, with SeaweedFS for files | Test or anonymised | Test keys in `.env` |
 | Staging | Cloud | Test and rehearsal | Test keys in a secrets manager |
 | Production | Same cloud provider | Real tenant data | Live keys in a secrets manager |
 
@@ -595,7 +598,7 @@ This follows the existing repository. The web app uses `src/`, where the Fronten
 
 ## 21. Decisions
 
-AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need approval.
+AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need approval. The product owner decided AD-19 on 25 December 2026.
 
 | # | Decision | Reason |
 | --- | --- | --- |
@@ -617,6 +620,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need app
 | AD-16 | Services read each other's data only through published views | Allows the read access in the Backend SRS without depending on private tables |
 | AD-17 | Separate database users for migrations and for running | A table's owner can switch off its protection, so the running service must not be the owner |
 | AD-18 | The core alone sends browser updates, through `notify.user` | Only the core knows who may see a job or record |
+| AD-19 | SeaweedFS for local files, and the cloud provider's object storage elsewhere, behind one storage port and a standard S3 client | It is maintained, and MinIO's community edition is not. No code may use features of one storage product |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -637,12 +641,11 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need app
 | # | Item | Proposal | Decide before |
 | --- | --- | --- | --- |
 | O-1 | **pm4py licence.** BE-ANL-03 names pm4py for SOP vs reality. Its open-source version is AGPL-3.0, which can require publishing the source of software offered over a network | Do not add it. Compare events with the compiled plan using our own code, which already knows every allowed path. Buy the commercial licence only if that is not enough. This changes the wording of BE-ANL-03 | Phase 24 |
-| O-2 | **MinIO.** Its community edition is no longer maintained and has no official images. The repository uses an old community image | Accept it for laptop use only, with test data. Choose a maintained S3-compatible replacement | Phase 4 |
-| O-3 | PDF conversion tool | Test Docling and MarkItDown on about five real SOPs | Phase 5 |
-| O-4 | Email provider (D26) | Compare cost, delivery in Nigeria and inbound support | Phase 18 |
-| O-5 | Charting library | The smallest stable one that meets the accessibility and palette rules in `DESIGN.md` | Phase 23 |
-| O-6 | OPay access (D24) and Subquadratic access (D19) | Apply early | Phases 22 and 27 |
-| O-7 | Cloud provider and region (D25) | Compare against the list in section 18 | Phase 27 |
+| O-2 | PDF conversion tool | Test Docling and MarkItDown on about five real SOPs | Phase 5 |
+| O-3 | Email provider (D26) | Compare cost, delivery in Nigeria and inbound support | Phase 18 |
+| O-4 | Charting library | The smallest stable one that meets the accessibility and palette rules in `DESIGN.md` | Phase 23 |
+| O-5 | OPay access (D24) and Subquadratic access (D19) | Apply early | Phases 22 and 27 |
+| O-6 | Cloud provider and region (D25) | Compare against the list in section 18 | Phase 27 |
 
 ## 23. Changes needed in the current code
 
