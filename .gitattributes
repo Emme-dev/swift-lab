@@ -1,0 +1,2 @@
+# Keep LF in every checkout so formatters and generated-code checks agree across systems.
+* text=auto eol=lf
