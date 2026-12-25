@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Draft, awaiting approval by the product owner. No migrations are written until it is approved.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -24,7 +24,7 @@ This document defines what Swift Lab stores, who can read it and how it is prote
 15. Migrations
 16. Seed data
 17. Backup and recovery
-18. Decisions needing approval
+18. Approved decisions
 
 ## 1. Overview
 
@@ -1562,12 +1562,12 @@ The periods come from PRD section 10 and still need a lawyer's confirmation (D5)
 
 On a laptop there are no backups. Test data can be created again from the seeds.
 
-## 18. Decisions needing approval
+## 18. Approved decisions
 
 | # | Decision | Reason |
 | --- | --- | --- |
-| DB-1 | **Payment amounts are stored only in `payments`.** The core keeps the status and an ID | `docs/ARCHITECTURE.md` section 12 now says that the core also stores the amount it asked for. This is stricter, and matches your rule and the PRD. If approved, I will correct that line |
-| DB-2 | Attachments are blocked from AI until known to be safe | Applies your rule that payment files must never reach a bucket that intelligence can read |
+| DB-1 | **Payment amounts are stored only in `payments`.** The core keeps the status and an ID | Matches the PRD, which says that payment data is held only by the payment service. `docs/ARCHITECTURE.md` section 12 says the same |
+| DB-2 | Attachments are blocked from AI until known to be safe | Applies the rule that payment files must never reach a bucket that intelligence can read |
 | DB-3 | An email address is unique within a tenant, not across Swift Lab | A client may deal with two companies that both use Swift Lab. If a password matches several accounts, the person chooses the workspace |
 | DB-4 | Foreign keys always include the tenant | Stops a link into another tenant, which row-level security does not catch |
 | DB-5 | No GIN indexes for search | They have no effect with row-level security. See section 12 |
@@ -1575,6 +1575,6 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-7 | A `branches` table | FR-KPI-02 filters by branch and the permission table limits managers by branch, but no source defines one |
 | DB-8 | Foreign keys are allowed between modules inside `core` | They protect the data. Modules still never read each other's tables |
 
-**One question for you**
+**Open question**
 
 **DB-Q1. Whose Paystack and OPay account receives the money?** The sources do not say. The proposal is that each tenant uses its own merchant account, so that client money never passes through Swift Lab. `payments.provider_accounts` is designed this way. One shared Swift Lab account would mean holding customers' money, which may need a licence and legal advice. Decide before phase 21.

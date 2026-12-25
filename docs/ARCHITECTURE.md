@@ -436,7 +436,7 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 | Code | Payment types are not generated for intelligence. CI blocks the import |
 | Tests | A test on every build proves that intelligence cannot reach payments |
 
-- The core stores the payment status and the amount it asked for. It does not copy provider references or responses.
+- The core stores only the payment status and the ID of the payment request. Amounts, references and provider responses stay in payments (DB-1).
 - Swift Lab never receives card or bank details. They are entered on the provider's page.
 - Payment reminders and escalations come from fixed rules, never from an agent.
 - A blocked attempt to reach payments is logged and alerts the operator.
