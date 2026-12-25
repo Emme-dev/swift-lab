@@ -858,7 +858,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Goal.** An owner sees where real work differs from the approved process.
 
 **Tasks**
-1. Prepare event data per Blueprint version for pm4py.
+1. Build our own analysis that compares each run's events with the plan of its own Blueprint version. Use no process mining library.
 2. Calculate conformance, skipped steps, out-of-order steps and rework loops, with counts and example records.
 3. Calculate waiting time by step, role and person.
 4. Draw the results on the process map in the insights screen.

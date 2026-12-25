@@ -61,11 +61,11 @@ Four deployable services, each in the language that suits its job best.
 | Service | Language | Responsibilities |
 | --- | --- | --- |
 | Core | Go | Public REST API; authentication and sessions; tenants, users, roles; Blueprint storage, validation and versions; workflow runtime engine; rules (CEL); SLA timers; tasks and approvals; records; events and outbox; notifications; audit log; integrations (email, webhooks) |
-| Intelligence | Python | SOP intake pipeline (conversion, splitting, planning, sub-jobs, merging, gap check); model gateway; agent reasoning; embeddings and knowledge search; ML predictions; process mining; KPI calculations |
+| Intelligence | Python | SOP intake pipeline (conversion, splitting, planning, sub-jobs, merging, gap check); model gateway; agent reasoning; embeddings and knowledge search; ML predictions; conformance and bottleneck analysis; KPI calculations |
 | Payments | Go | Paystack and OPay integration; payment links; webhook verification; reconciliation; payment status for the core |
 | Real-time | Bun (TypeScript) | Server-sent events and WebSocket connections to browsers; fans out events from the queue to the right users |
 
-**Shared infrastructure:** PostgreSQL (with pgvector), object storage (MinIO locally, cloud storage in production), NATS JetStream as the message queue, and Redis for caching and rate limits.
+**Shared infrastructure:** PostgreSQL (with pgvector), S3-compatible object storage (SeaweedFS on the laptop; the cloud provider's object storage in staging and production; MinIO is not used because its free edition is no longer maintained), NATS JetStream as the message queue, and Redis for caching and rate limits.
 
 ### 3.1 Technology stack
 
@@ -75,7 +75,7 @@ Four deployable services, each in the language that suits its job best.
 | Database | pgx, sqlc, golang-migrate | SQLAlchemy 2 (own schema only) | None |
 | Messaging | NATS Go client | NATS Python client | NATS client |
 | Validation | Generated types from contracts; cel-go for rules | Pydantic models generated from contracts | Zod |
-| Special libraries | — | Docling or MarkItDown, Pandoc, LiteLLM, pgvector, scikit-learn, LightGBM, pm4py | — |
+| Special libraries | — | Docling or MarkItDown, Pandoc, LiteLLM, pgvector, scikit-learn, LightGBM | — |
 | Observability | OpenTelemetry, structured logs, Sentry | OpenTelemetry, structured logs, Sentry | OpenTelemetry |
 | Testing | Go test, testcontainers | pytest, testcontainers | bun test |
 
@@ -165,7 +165,7 @@ Implements SRS section 4.2.1 (FR-PIP-01 to 15).
 | --- | --- | --- |
 | BE-ANL-01 | Agent tasks requested by the core shall run with only the tools and data the task grants, and return a draft or proposed action with a reasoning summary; the core decides and applies it. | Must |
 | BE-ANL-02 | Knowledge search shall use pgvector embeddings over SOP sections and knowledge articles, filtered by tenant and the requesting user’s permissions. | Should |
-| BE-ANL-03 | The service shall compute KPIs and SOP vs reality analysis (conformance, bottlenecks, rework) from the event log, using pm4py, and write results to analytics tables. | Should |
+| BE-ANL-03 | The service shall compute KPIs and SOP vs reality analysis from the event log and write results to analytics tables. SOP vs reality shall use Swift Lab’s own conformance and bottleneck analysis, which compares each run’s events with its Blueprint version to find skipped steps, out-of-order steps, rework loops and waiting time per step. | Should |
 | BE-ANL-04 | Predictions (SLA breach, late delivery) shall use small ML models (scikit-learn, LightGBM) trained per tenant, with the reasons for each prediction. | Could |
 | BE-ANL-05 | Rules and small models shall handle routine tasks first; a large LLM is used only when a cheaper method is not confident enough. | Should |
 

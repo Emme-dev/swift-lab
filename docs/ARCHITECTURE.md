@@ -1,6 +1,6 @@
 # Swift Lab: Architecture
 
-**Status:** Draft, awaiting approval by the product owner.
+**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21.
 **Based on:** `docs/PRD.md` and `docs/DESIGN.md` (both approved), and the Backend and Frontend SRS in `docs/source/`.
 
 This document says how Swift Lab is built: which services exist, what each one owns and how they work together. Tables and columns belong in `DATABASE.md`. Endpoints and message fields belong in `API.md`. If this document conflicts with the PRD, the PRD wins.
@@ -326,9 +326,17 @@ If no webhook arrives, payments checks open links with the provider on a schedul
 | AI input | Write | Read | Copies of attachments that an agent task is allowed to use | Phase 19 |
 | AI output | Read | Write | Large results, such as a draft Blueprint | Phase 10 |
 
-Each area is a separate bucket. Intelligence receives a file reference only after the file passes its scan.
+**Storage rules** (AD-20)
 
-A file attached to a payment step is never copied to the AI input area. Copies in the AI areas are deleted automatically after 30 days.
+- Each area is a separate bucket, and every file in it sits under a tenant prefix.
+- Each service has its own storage credentials with only the rights in the table. No service uses the administrator credentials, which only create buckets and accounts.
+- Intelligence can only read SOP uploads. It has no rights at all on attachments. The AI output area is the only one it writes to.
+- Payments, real-time and the web app have no storage credentials. Browsers use short-lived signed links from the core.
+- **Payment files, such as proof of payment, are stored only in the attachments area.** They never go into a bucket that intelligence can read.
+- The core copies an attachment to the AI input area only if an agent task was granted that file and the file is known not to be payment-related. If it is not certain, it is treated as payment-related and not copied.
+- Intelligence receives a file reference only after the file passes its scan.
+- Copies in the two AI areas are deleted automatically after 30 days.
+- Tests on every build prove each refusal: intelligence reading attachments, intelligence writing SOP uploads, and a payment file being copied for AI.
 
 ## 10. Authentication and authorization
 
@@ -408,6 +416,7 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 - Knowledge search filters by tenant **and** the user's permissions before anything reaches a model. Answers cite sources or say that none was found.
 - Questions about debt or money received are answered by rule-based reports, never by AI (D7).
 - KPIs are calculated by code from events. AI may explain a result but does not calculate it.
+- **SOP vs reality is our own code** (AD-21). It compares each run's events with the plan of its own Blueprint version and finds skipped steps, out-of-order steps, rework loops and waiting time per step. It uses no AI.
 - Predictions use small models trained on one tenant's data. Payment data is never an input.
 
 ## 12. Payment isolation
@@ -423,6 +432,7 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 | Blueprint | Validation refuses an agent on a payment step |
 | Data model | Record fields can be marked as payment data. The core removes them from events, agent tasks and search |
 | Gateway | Redaction as a last check |
+| Files | Payment files stay in the attachments area, which intelligence cannot read |
 | Code | Payment types are not generated for intelligence. CI blocks the import |
 | Tests | A test on every build proves that intelligence cannot reach payments |
 
@@ -598,7 +608,7 @@ This follows the existing repository. The web app uses `src/`, where the Fronten
 
 ## 21. Decisions
 
-AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need approval. The product owner decided AD-19 on 25 December 2026.
+AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner approved AD-9 to AD-21 on 25 December 2026.
 
 | # | Decision | Reason |
 | --- | --- | --- |
@@ -621,6 +631,8 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need app
 | AD-17 | Separate database users for migrations and for running | A table's owner can switch off its protection, so the running service must not be the owner |
 | AD-18 | The core alone sends browser updates, through `notify.user` | Only the core knows who may see a job or record |
 | AD-19 | SeaweedFS for local files, and the cloud provider's object storage elsewhere, behind one storage port and a standard S3 client | It is maintained, and MinIO's community edition is not. No code may use features of one storage product |
+| AD-20 | One bucket per area and separate storage credentials per service | A mistake or break-in at one service cannot expose files it does not need, and payment files stay away from AI |
+| AD-21 | Our own SOP vs reality analysis, not pm4py | The compiled plan already lists every allowed path. pm4py's open-source version is AGPL-3.0, which can require publishing the source of software offered over a network |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -640,12 +652,11 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. AD-9 to AD-18 need app
 
 | # | Item | Proposal | Decide before |
 | --- | --- | --- | --- |
-| O-1 | **pm4py licence.** BE-ANL-03 names pm4py for SOP vs reality. Its open-source version is AGPL-3.0, which can require publishing the source of software offered over a network | Do not add it. Compare events with the compiled plan using our own code, which already knows every allowed path. Buy the commercial licence only if that is not enough. This changes the wording of BE-ANL-03 | Phase 24 |
-| O-2 | PDF conversion tool | Test Docling and MarkItDown on about five real SOPs | Phase 5 |
-| O-3 | Email provider (D26) | Compare cost, delivery in Nigeria and inbound support | Phase 18 |
-| O-4 | Charting library | The smallest stable one that meets the accessibility and palette rules in `DESIGN.md` | Phase 23 |
-| O-5 | OPay access (D24) and Subquadratic access (D19) | Apply early | Phases 22 and 27 |
-| O-6 | Cloud provider and region (D25) | Compare against the list in section 18 | Phase 27 |
+| O-1 | PDF conversion tool | Test Docling and MarkItDown on about five real SOPs | Phase 5 |
+| O-2 | Email provider (D26) | Compare cost, delivery in Nigeria and inbound support | Phase 18 |
+| O-3 | Charting library | The smallest stable one that meets the accessibility and palette rules in `DESIGN.md` | Phase 23 |
+| O-4 | OPay access (D24) and Subquadratic access (D19) | Apply early | Phases 22 and 27 |
+| O-5 | Cloud provider and region (D25) | Compare against the list in section 18 | Phase 27 |
 
 ## 23. Changes needed in the current code
 
@@ -660,6 +671,7 @@ The repository already has a skeleton. These points differ from this document an
 | CI has a secret scan but no dependency scan | Add it | 1 |
 | Payments has no connection to NATS | Join NATS to the payments network, with rights per service | 1 |
 | Each service user owns its database schema | Split migration and running users | 2 |
+| Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |
 | `services/payments/CLAUDE.md` allows no public route | Add the webhook exception (AD-15) | 0, with the service rules |
 | `services/core/CLAUDE.md` and `services/intelligence/CLAUDE.md` forbid reading another schema | Allow published views only (AD-16) | 0, with the service rules |
