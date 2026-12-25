@@ -1,0 +1,301 @@
+{
+  "schemaVersion": "1.0",
+  "process": {
+    "id": "order_to_cash",
+    "name": "Order to cash",
+    "department": "Sales",
+    "version": 3
+  },
+  "roles": [
+    {
+      "id": "client",
+      "name": "Client",
+      "external": true,
+      "source": "SOP 1.2"
+    },
+    {
+      "id": "inside_sales",
+      "name": "Inside Sales",
+      "source": "SOP 2.1"
+    },
+    {
+      "id": "sales_manager",
+      "name": "Sales Manager",
+      "source": "SOP 2.3"
+    },
+    {
+      "id": "fulfilment",
+      "name": "Fulfilment",
+      "source": "SOP 4.1"
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "source": "SOP 5.1"
+    },
+    {
+      "id": "logistics",
+      "name": "Logistics",
+      "source": "SOP 6.1"
+    }
+  ],
+  "recordTypes": [
+    {
+      "id": "order",
+      "graphEntity": "Order",
+      "fields": [
+        {
+          "id": "client",
+          "type": "ref:Organisation",
+          "required": true
+        },
+        {
+          "id": "items",
+          "type": "list:line_item",
+          "required": true
+        },
+        {
+          "id": "quote_total",
+          "type": "money:NGN"
+        },
+        {
+          "id": "discount_pct",
+          "type": "percent"
+        },
+        {
+          "id": "po_file",
+          "type": "file"
+        },
+        {
+          "id": "payment_terms",
+          "type": "enum",
+          "options": [
+            "full_upfront",
+            "instalments"
+          ]
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rfq_in",
+      "type": "start",
+      "trigger": [
+        "portal_form",
+        "email"
+      ],
+      "state": "rfq_received"
+    },
+    {
+      "id": "draft_quote",
+      "type": "agent_task",
+      "agent": "quotation",
+      "autonomy": 1,
+      "fallbackRole": "inside_sales",
+      "sla": "PT24H",
+      "source": "SOP 3.2"
+    },
+    {
+      "id": "quote_check",
+      "type": "decision"
+    },
+    {
+      "id": "manager_approval",
+      "type": "approval",
+      "role": "sales_manager",
+      "sla": "PT8H",
+      "source": "SOP 3.4"
+    },
+    {
+      "id": "client_review",
+      "type": "task",
+      "role": "client",
+      "form": [
+        "approve_quote",
+        "po_file"
+      ],
+      "state": "quoted",
+      "sla": "P7D"
+    },
+    {
+      "id": "validate_po",
+      "type": "agent_task",
+      "agent": "po_validation",
+      "autonomy": 0,
+      "fallbackRole": "fulfilment"
+    },
+    {
+      "id": "po_ok",
+      "type": "decision"
+    },
+    {
+      "id": "prepare",
+      "type": "parallel_split"
+    },
+    {
+      "id": "confirm_payment",
+      "type": "task",
+      "role": "finance",
+      "payment": true,
+      "state": "payment_confirmed"
+    },
+    {
+      "id": "check_stock",
+      "type": "task",
+      "role": "fulfilment"
+    },
+    {
+      "id": "ready",
+      "type": "parallel_join",
+      "mode": "all",
+      "state": "ready_for_dispatch"
+    },
+    {
+      "id": "deliver",
+      "type": "task",
+      "role": "logistics",
+      "form": [
+        "proof_of_delivery"
+      ],
+      "state": "delivered"
+    },
+    {
+      "id": "instalments",
+      "type": "subprocess",
+      "blueprint": "instalment_collection"
+    },
+    {
+      "id": "closed",
+      "type": "end",
+      "state": "closed"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "rfq_in",
+      "to": "draft_quote"
+    },
+    {
+      "from": "draft_quote",
+      "to": "quote_check"
+    },
+    {
+      "from": "quote_check",
+      "to": "manager_approval",
+      "when": "order.quote_total > 5000000 or order.discount_pct > 5"
+    },
+    {
+      "from": "quote_check",
+      "to": "client_review",
+      "default": true
+    },
+    {
+      "from": "manager_approval",
+      "to": "client_review",
+      "when": "approved"
+    },
+    {
+      "from": "manager_approval",
+      "to": "draft_quote",
+      "when": "rejected",
+      "loop": {
+        "max": 3,
+        "onExceed": "escalate:sales_manager"
+      }
+    },
+    {
+      "from": "client_review",
+      "to": "validate_po"
+    },
+    {
+      "from": "validate_po",
+      "to": "po_ok"
+    },
+    {
+      "from": "po_ok",
+      "to": "prepare",
+      "when": "po.matches_quote"
+    },
+    {
+      "from": "po_ok",
+      "to": "client_review",
+      "default": true,
+      "label": "PO mismatch",
+      "loop": {
+        "max": 2,
+        "onExceed": "case:inside_sales"
+      }
+    },
+    {
+      "from": "prepare",
+      "to": "confirm_payment"
+    },
+    {
+      "from": "prepare",
+      "to": "check_stock"
+    },
+    {
+      "from": "confirm_payment",
+      "to": "ready"
+    },
+    {
+      "from": "check_stock",
+      "to": "ready"
+    },
+    {
+      "from": "ready",
+      "to": "deliver"
+    },
+    {
+      "from": "deliver",
+      "to": "instalments",
+      "when": "order.payment_terms == 'instalments'"
+    },
+    {
+      "from": "deliver",
+      "to": "closed",
+      "default": true
+    },
+    {
+      "from": "instalments",
+      "to": "closed"
+    }
+  ],
+  "rules": [
+    {
+      "id": "sod_quote",
+      "type": "segregation",
+      "text": "The quote author cannot approve the same quote"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "payment_overdue",
+      "at": "confirm_payment",
+      "after": "P7D",
+      "routeTo": "fulfilment"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "quote_time",
+      "from": "rfq_in",
+      "to": "client_review",
+      "target": "PT24H",
+      "source": "SOP 3.2"
+    },
+    {
+      "id": "payment_to_release",
+      "from": "confirm_payment",
+      "to": "ready",
+      "target": "PT48H"
+    }
+  ],
+  "sources": [
+    {
+      "file": "Sales_SOP_v2.pdf",
+      "uploadedAt": "2027-01-10"
+    }
+  ]
+}
