@@ -1040,7 +1040,7 @@ Bring these forward only if a pilot needs them and the current phase is complete
 
 ## 5. Conflicts and decisions
 
-Each item has a proposed answer. An unapproved proposal is not a decision.
+Each item has a proposed answer. An unapproved proposal is not a decision. The product items (1 to 6, 8, 14, 17 and 18) were approved with `docs/PRD.md` section 15 on 25 December 2026. Item 4 still needs legal confirmation. The technical items are settled in `docs/ARCHITECTURE.md`.
 
 | # | Issue | Proposed answer | Decide before |
 | --- | --- | --- | --- |

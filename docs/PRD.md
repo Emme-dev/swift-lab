@@ -1,9 +1,9 @@
 # Swift Lab: Product Requirements Document
 
-**Status:** Draft, awaiting approval by the product owner.
+**Status:** Approved by the product owner on 25 December 2026, including the proposals in sections 15.1 to 15.4.
 **Sources:** the four specifications and the example Blueprint in `docs/source/`.
 
-This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. A proposal marked **pending** is not a decision.
+This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. An approved decision in section 15 overrides the source wording it refers to.
 
 ## Contents
 
@@ -21,7 +21,7 @@ This document is the source of truth for what the Swift Lab MVP must do. It adds
 12. Loading, empty and error states
 13. MVP scope and acceptance
 14. Assumptions
-15. Decisions needing approval
+15. Decisions
 16. Appendix: backend and frontend traceability
 
 ## 1. Product summary
@@ -675,13 +675,13 @@ These are proposed values from the main specification. The pilot company must co
 | A6 | Payments made outside hosted checkout can be recorded and confirmed by Finance | Interpretation of UC-03 |
 | A7 | An automatic acknowledgement that an RFQ was received is not a client commitment | Interpretation of FR-AGT-04 |
 
-## 15. Decisions needing approval
+## 15. Decisions
 
-Please approve, change or reject each proposal. Items marked **new** are not in section 5 of `docs/PLAN.md`.
+The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmation, D19 still depends on Subquadratic access, and the choices in 15.5 are still open unless a proposal is given. Items marked **new** are not in section 5 of `docs/PLAN.md`.
 
 ### 15.1 Product rules
 
-| # | Issue | Proposal (pending) | Needed before |
+| # | Issue | Decision | Needed before |
 | --- | --- | --- | --- |
 | D1 | FR-GEN-01 and BE-BPS-06 speak of generating tables, but the Backend SRS forbids new database tables per customer | Generate record type definitions and store the data in one general records model | `DATABASE.md` |
 | D2 | The example limit `5000000` means naira, but money is stored in kobo, where it would mean ₦50,000 | Give every money value in a Blueprint an explicit unit | Blueprint contract |
@@ -713,11 +713,11 @@ Rows marked **new** are not named in `docs/PLAN.md` section 5, item 6.
 | Sub-job details on screen (**new**) | FR-PIP-14 Must | FE-INT-04 Should |
 | Small models first (**new**) | FR-LLM-03 Must | BE-ANL-05 Should |
 
-For webhooks, the proposal is to keep them out of the MVP, because no pilot needs them.
+For webhooks, the decision is to keep them out of the MVP, because no pilot needs them.
 
 ### 15.3 AI, payments and channels
 
-| # | Issue | Proposal (pending) | Needed before |
+| # | Issue | Decision | Needed before |
 | --- | --- | --- | --- |
 | D7 (**new**) | The Platform Structure lets managers ask AI "Which client owes us the most?", and FR-ANL-03 predicts late payments. AI may not see payment data | Answer debt questions with rule-based reports. Leave payment data out of AI answers and predictions | FR-ANL-01 work |
 | D8 | AI may not see payment amounts, but the Quotation Agent works with prices | Treat item prices and quote totals as quote data. Treat everything from an invoice or payment request onwards as payment data | Model gateway |
@@ -728,7 +728,7 @@ For webhooks, the proposal is to keep them out of the MVP, because no pilot need
 
 ### 15.4 Pilots, access and scope
 
-| # | Issue | Proposal (pending) | Needed before |
+| # | Issue | Decision | Needed before |
 | --- | --- | --- | --- |
 | D13 (**partly new**) | The example Blueprint differs from the pilot rules. It lacks the Managing Director, some form fields and the instalment process. It escalates overdue payment after 7 days, not 3. It uses Fulfilment as the fallback for PO validation, while UC-03 sends a mismatch to Inside Sales | Keep the example as a format test and write a separate pilot Blueprint from section 13.3. Send mismatches to Inside Sales. Fulfilment takes over only when the agent fails | Procurement pilot |
 | D14 (**new**) | The pricing table lists audit exports only in the Business plan, but FR-EVT-04 is Must for every tenant | Include audit export in every plan | Audit export |
