@@ -1,0 +1,1334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swiftlab.example/contracts/json-schema/blueprint.json",
+  "title": "Blueprint",
+  "description": "Blueprint schema 1.0. It checks structure only, so an unfinished draft can be saved. The rules in PRD section 5.5, such as one start and a default path, are checked by the core before approval.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "process",
+    "roles",
+    "states",
+    "recordTypes",
+    "agents",
+    "nodes",
+    "transitions",
+    "rules",
+    "exceptions",
+    "metrics",
+    "sources"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "process": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "department"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "department": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/role"
+      }
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/state"
+      }
+    },
+    "recordTypes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recordType"
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/agent"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/transition"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/exception"
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "documentId",
+          "name",
+          "uploadedAt"
+        ],
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$"
+    },
+    "origin": {
+      "type": "object",
+      "required": [
+        "isSuggestion"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/sourceAnchor"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "isSuggestion": {
+          "type": "boolean",
+          "description": "True when it is not in the SOP."
+        },
+        "isUnresolved": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Where the element came from. Missing for elements a person added."
+    },
+    "sourceAnchor": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "firstBlock",
+        "lastBlock"
+      ],
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "firstBlock": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastBlock": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "money": {
+      "type": "object",
+      "required": [
+        "amountKobo",
+        "currency"
+      ],
+      "properties": {
+        "amountKobo": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Whole kobo, never naira. 5 million naira is 500000000."
+    },
+    "role": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "isExternal"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "isExternal": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "isClientVisible"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "isClientVisible": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "isRequired"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "long_text",
+            "number",
+            "percent",
+            "money",
+            "date",
+            "date_time",
+            "boolean",
+            "enum",
+            "file",
+            "reference",
+            "list"
+          ]
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "refEntity": {
+          "type": "string",
+          "enum": [
+            "Person",
+            "Organisation",
+            "Order",
+            "Case",
+            "Document"
+          ]
+        },
+        "itemFields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "minItems": 1
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "helpText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "isFilterable": {
+          "type": "boolean"
+        },
+        "isClientVisible": {
+          "type": "boolean"
+        },
+        "hiddenFromRoleIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "isPayment": {
+          "type": "boolean",
+          "description": "Payment data is never stored in a record or sent to AI."
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "options"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "money"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "currency"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "reference"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "refEntity"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "list"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "itemFields"
+            ]
+          }
+        }
+      ]
+    },
+    "recordType": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "fields"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "graphEntity": {
+          "type": "string",
+          "enum": [
+            "Person",
+            "Organisation",
+            "Order",
+            "Case",
+            "Document"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "agent": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "goal",
+        "isLead",
+        "tools",
+        "fallbackRoleId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "isLead": {
+          "type": "boolean"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fallbackRoleId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "formField": {
+      "type": "object",
+      "required": [
+        "fieldId"
+      ],
+      "properties": {
+        "fieldId": {
+          "$ref": "#/$defs/id"
+        },
+        "isRequired": {
+          "type": "boolean"
+        },
+        "isReadOnly": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "value": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/money"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "comparison": {
+      "type": "object",
+      "required": [
+        "field",
+        "operator"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "A record field, or an output of an earlier step. No other value can be used.",
+          "pattern": "^(record\\.[a-z][a-z0-9_]*|step\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)$"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equals",
+            "not_equals",
+            "greater_than",
+            "at_least",
+            "less_than",
+            "at_most",
+            "is_one_of",
+            "is_empty",
+            "is_not_empty"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "operator": {
+            "enum": [
+              "is_empty",
+              "is_not_empty"
+            ]
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "value"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "value"
+        ]
+      }
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/comparison"
+        },
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "trigger": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "form",
+            "portal_form",
+            "email",
+            "api",
+            "schedule"
+          ]
+        },
+        "schedule": {
+          "type": "object",
+          "required": [
+            "rule",
+            "timeZone"
+          ],
+          "properties": {
+            "rule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "type": {
+            "const": "schedule"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "schedule"
+        ]
+      }
+    },
+    "startNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "triggers"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "start"
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trigger"
+          },
+          "minItems": 1
+        },
+        "form": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/formField"
+          }
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "taskNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "form"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "task"
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        },
+        "form": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/formField"
+          }
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/duration"
+        },
+        "isPayment": {
+          "type": "boolean"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "approvalNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "approval"
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/duration"
+        },
+        "delegateRoleId": {
+          "$ref": "#/$defs/id"
+        },
+        "isPayment": {
+          "type": "boolean"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "agentTaskNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "action",
+        "autonomyLevel",
+        "grantedFieldIds",
+        "isPayment"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "agent_task"
+        },
+        "agentId": {
+          "$ref": "#/$defs/id"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "autonomyLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "fallbackRoleId": {
+          "$ref": "#/$defs/id"
+        },
+        "timeLimit": {
+          "$ref": "#/$defs/duration"
+        },
+        "grantedFieldIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "isPayment": {
+          "const": false,
+          "description": "An agent can never work on a payment step."
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisionNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "decision"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "parallelSplitNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "parallel_split"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "parallelJoinNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "splitNodeId",
+        "mode"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "parallel_join"
+        },
+        "splitNodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any",
+            "count"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "waitNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "wait"
+        },
+        "duration": {
+          "$ref": "#/$defs/duration"
+        },
+        "dateFieldId": {
+          "$ref": "#/$defs/id"
+        },
+        "eventName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "duration"
+          ]
+        },
+        {
+          "required": [
+            "dateFieldId"
+          ]
+        },
+        {
+          "required": [
+            "eventName"
+          ]
+        }
+      ]
+    },
+    "subprocessNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "processKey",
+        "inputMapping",
+        "outputMapping"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "subprocess"
+        },
+        "processKey": {
+          "$ref": "#/$defs/id"
+        },
+        "inputMapping": {
+          "$ref": "#/$defs/mapping"
+        },
+        "outputMapping": {
+          "$ref": "#/$defs/mapping"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "endNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "stateId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "end"
+        },
+        "stateId": {
+          "$ref": "#/$defs/id"
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "mapping": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/id"
+          },
+          "to": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/startNode"
+        },
+        {
+          "$ref": "#/$defs/taskNode"
+        },
+        {
+          "$ref": "#/$defs/approvalNode"
+        },
+        {
+          "$ref": "#/$defs/agentTaskNode"
+        },
+        {
+          "$ref": "#/$defs/decisionNode"
+        },
+        {
+          "$ref": "#/$defs/parallelSplitNode"
+        },
+        {
+          "$ref": "#/$defs/parallelJoinNode"
+        },
+        {
+          "$ref": "#/$defs/waitNode"
+        },
+        {
+          "$ref": "#/$defs/subprocessNode"
+        },
+        {
+          "$ref": "#/$defs/endNode"
+        }
+      ]
+    },
+    "loop": {
+      "type": "object",
+      "required": [
+        "limit",
+        "onLimit"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "onLimit": {
+          "type": "object",
+          "required": [
+            "action",
+            "roleId"
+          ],
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "escalate",
+                "open_case"
+              ]
+            },
+            "roleId": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "transition": {
+      "type": "object",
+      "required": [
+        "id",
+        "fromNodeId",
+        "toNodeId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "fromNodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "toNodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "condition": {
+          "$ref": "#/$defs/condition"
+        },
+        "approvalResult": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "label": {
+          "$ref": "#/$defs/name"
+        },
+        "loop": {
+          "$ref": "#/$defs/loop"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "nodeIds"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "type": {
+          "const": "segregation"
+        },
+        "nodeIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "uniqueItems": true,
+          "description": "No person may act on more than one of these steps for the same record."
+        }
+      },
+      "additionalProperties": false
+    },
+    "exception": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "nodeId",
+        "after",
+        "roleId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "nodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "after": {
+          "$ref": "#/$defs/duration"
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "unit",
+        "fromNodeId",
+        "lowerIsBetter"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "duration",
+            "percent",
+            "count"
+          ]
+        },
+        "fromNodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "toNodeId": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/duration"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "lowerIsBetter": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

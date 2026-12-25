@@ -1,0 +1,573 @@
+{
+  "schemaVersion": "1.0",
+  "process": {
+    "id": "order_to_cash",
+    "name": "Order to cash",
+    "department": "Sales"
+  },
+  "roles": [
+    {
+      "id": "client",
+      "name": "Client",
+      "isExternal": true,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 1.2"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "inside_sales",
+      "name": "Inside Sales",
+      "isExternal": false,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 2.1"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "sales_manager",
+      "name": "Sales Manager",
+      "isExternal": false,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 2.3"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "fulfilment",
+      "name": "Fulfilment",
+      "isExternal": false,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 4.1"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "isExternal": false,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 5.1"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "logistics",
+      "name": "Logistics",
+      "isExternal": false,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 6.1"
+        },
+        "isSuggestion": false
+      }
+    }
+  ],
+  "states": [
+    {
+      "id": "rfq_received",
+      "name": "Rfq received",
+      "isClientVisible": true
+    },
+    {
+      "id": "quoted",
+      "name": "Quoted",
+      "isClientVisible": true
+    },
+    {
+      "id": "payment_confirmed",
+      "name": "Payment confirmed",
+      "isClientVisible": true
+    },
+    {
+      "id": "ready_for_dispatch",
+      "name": "Ready for dispatch",
+      "isClientVisible": true
+    },
+    {
+      "id": "delivered",
+      "name": "Delivered",
+      "isClientVisible": true
+    },
+    {
+      "id": "closed",
+      "name": "Closed",
+      "isClientVisible": true
+    }
+  ],
+  "recordTypes": [
+    {
+      "id": "order",
+      "name": "Order",
+      "graphEntity": "Order",
+      "fields": [
+        {
+          "id": "client",
+          "name": "Client",
+          "type": "reference",
+          "refEntity": "Organisation",
+          "isRequired": true
+        },
+        {
+          "id": "items",
+          "name": "Items",
+          "type": "list",
+          "itemFields": [
+            {
+              "id": "description",
+              "name": "Description",
+              "type": "text",
+              "isRequired": true
+            },
+            {
+              "id": "quantity",
+              "name": "Quantity",
+              "type": "number",
+              "isRequired": true
+            }
+          ],
+          "isRequired": true
+        },
+        {
+          "id": "quote_total",
+          "name": "Quote total",
+          "type": "money",
+          "currency": "NGN",
+          "isRequired": false
+        },
+        {
+          "id": "discount_pct",
+          "name": "Discount pct",
+          "type": "percent",
+          "isRequired": false
+        },
+        {
+          "id": "po_file",
+          "name": "Po file",
+          "type": "file",
+          "isRequired": false
+        },
+        {
+          "id": "payment_terms",
+          "name": "Payment terms",
+          "type": "enum",
+          "options": [
+            {
+              "id": "full_upfront",
+              "name": "Full upfront"
+            },
+            {
+              "id": "instalments",
+              "name": "Instalments"
+            }
+          ],
+          "isRequired": false
+        },
+        {
+          "id": "approve_quote",
+          "name": "Approve quote",
+          "type": "boolean",
+          "isRequired": false
+        },
+        {
+          "id": "proof_of_delivery",
+          "name": "Proof of delivery",
+          "type": "file",
+          "isRequired": false
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "id": "quotation",
+      "name": "Quotation",
+      "goal": "Drafts quotes",
+      "isLead": false,
+      "tools": [],
+      "fallbackRoleId": "inside_sales"
+    },
+    {
+      "id": "po_validation",
+      "name": "Po validation",
+      "goal": "Compares the PO with the quote",
+      "isLead": false,
+      "tools": [],
+      "fallbackRoleId": "fulfilment"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rfq_in",
+      "name": "Rfq in",
+      "type": "start",
+      "stateId": "rfq_received",
+      "triggers": [
+        {
+          "type": "portal_form"
+        },
+        {
+          "type": "email"
+        }
+      ]
+    },
+    {
+      "id": "draft_quote",
+      "name": "Draft quote",
+      "type": "agent_task",
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 3.2"
+        },
+        "isSuggestion": false
+      },
+      "timeLimit": "PT24H",
+      "agentId": "quotation",
+      "action": "draft_quote",
+      "autonomyLevel": 1,
+      "fallbackRoleId": "inside_sales",
+      "grantedFieldIds": [
+        "client",
+        "items"
+      ],
+      "isPayment": false
+    },
+    {
+      "id": "quote_check",
+      "name": "Quote check",
+      "type": "decision"
+    },
+    {
+      "id": "manager_approval",
+      "name": "Manager approval",
+      "type": "approval",
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "timeLimit": "PT8H",
+      "roleId": "sales_manager"
+    },
+    {
+      "id": "client_review",
+      "name": "Client review",
+      "type": "task",
+      "stateId": "quoted",
+      "timeLimit": "P7D",
+      "roleId": "client",
+      "form": [
+        {
+          "fieldId": "approve_quote"
+        },
+        {
+          "fieldId": "po_file"
+        }
+      ]
+    },
+    {
+      "id": "validate_po",
+      "name": "Validate po",
+      "type": "agent_task",
+      "agentId": "po_validation",
+      "action": "validate_po",
+      "autonomyLevel": 0,
+      "fallbackRoleId": "fulfilment",
+      "grantedFieldIds": [
+        "client",
+        "items"
+      ],
+      "isPayment": false
+    },
+    {
+      "id": "po_ok",
+      "name": "Po ok",
+      "type": "decision"
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare",
+      "type": "parallel_split"
+    },
+    {
+      "id": "confirm_payment",
+      "name": "Confirm payment",
+      "type": "task",
+      "stateId": "payment_confirmed",
+      "roleId": "finance",
+      "form": [],
+      "isPayment": true
+    },
+    {
+      "id": "check_stock",
+      "name": "Check stock",
+      "type": "task",
+      "roleId": "fulfilment",
+      "form": []
+    },
+    {
+      "id": "ready",
+      "name": "Ready",
+      "type": "parallel_join",
+      "stateId": "ready_for_dispatch",
+      "mode": "all",
+      "splitNodeId": "prepare"
+    },
+    {
+      "id": "deliver",
+      "name": "Deliver",
+      "type": "task",
+      "stateId": "delivered",
+      "roleId": "logistics",
+      "form": [
+        {
+          "fieldId": "proof_of_delivery"
+        }
+      ]
+    },
+    {
+      "id": "instalments",
+      "name": "Instalments",
+      "type": "subprocess",
+      "processKey": "instalment_collection",
+      "inputMapping": [],
+      "outputMapping": []
+    },
+    {
+      "id": "closed",
+      "name": "Closed",
+      "type": "end",
+      "stateId": "closed"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t1",
+      "fromNodeId": "rfq_in",
+      "toNodeId": "draft_quote"
+    },
+    {
+      "id": "t2",
+      "fromNodeId": "draft_quote",
+      "toNodeId": "quote_check"
+    },
+    {
+      "id": "t3",
+      "fromNodeId": "quote_check",
+      "toNodeId": "manager_approval",
+      "condition": {
+        "any": [
+          {
+            "field": "record.quote_total",
+            "operator": "greater_than",
+            "value": {
+              "amountKobo": 500000000,
+              "currency": "NGN"
+            }
+          },
+          {
+            "field": "record.discount_pct",
+            "operator": "greater_than",
+            "value": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "t4",
+      "fromNodeId": "quote_check",
+      "toNodeId": "client_review",
+      "isDefault": true
+    },
+    {
+      "id": "t5",
+      "fromNodeId": "manager_approval",
+      "toNodeId": "client_review",
+      "approvalResult": "approved"
+    },
+    {
+      "id": "t6",
+      "fromNodeId": "manager_approval",
+      "toNodeId": "draft_quote",
+      "approvalResult": "rejected",
+      "loop": {
+        "limit": 3,
+        "onLimit": {
+          "action": "escalate",
+          "roleId": "sales_manager"
+        }
+      }
+    },
+    {
+      "id": "t7",
+      "fromNodeId": "client_review",
+      "toNodeId": "validate_po"
+    },
+    {
+      "id": "t8",
+      "fromNodeId": "validate_po",
+      "toNodeId": "po_ok"
+    },
+    {
+      "id": "t9",
+      "fromNodeId": "po_ok",
+      "toNodeId": "prepare",
+      "condition": {
+        "field": "step.validate_po.matches_quote",
+        "operator": "equals",
+        "value": true
+      }
+    },
+    {
+      "id": "t10",
+      "fromNodeId": "po_ok",
+      "toNodeId": "client_review",
+      "isDefault": true,
+      "label": "PO mismatch",
+      "loop": {
+        "limit": 2,
+        "onLimit": {
+          "action": "open_case",
+          "roleId": "inside_sales"
+        }
+      }
+    },
+    {
+      "id": "t11",
+      "fromNodeId": "prepare",
+      "toNodeId": "confirm_payment"
+    },
+    {
+      "id": "t12",
+      "fromNodeId": "prepare",
+      "toNodeId": "check_stock"
+    },
+    {
+      "id": "t13",
+      "fromNodeId": "confirm_payment",
+      "toNodeId": "ready"
+    },
+    {
+      "id": "t14",
+      "fromNodeId": "check_stock",
+      "toNodeId": "ready"
+    },
+    {
+      "id": "t15",
+      "fromNodeId": "ready",
+      "toNodeId": "deliver"
+    },
+    {
+      "id": "t16",
+      "fromNodeId": "deliver",
+      "toNodeId": "instalments",
+      "condition": {
+        "field": "record.payment_terms",
+        "operator": "equals",
+        "value": "instalments"
+      }
+    },
+    {
+      "id": "t17",
+      "fromNodeId": "deliver",
+      "toNodeId": "closed",
+      "isDefault": true
+    },
+    {
+      "id": "t18",
+      "fromNodeId": "instalments",
+      "toNodeId": "closed"
+    }
+  ],
+  "rules": [
+    {
+      "id": "sod_quote",
+      "name": "The quote author cannot approve the same quote",
+      "type": "segregation",
+      "nodeIds": [
+        "draft_quote",
+        "manager_approval"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "payment_overdue",
+      "name": "Payment overdue",
+      "nodeId": "confirm_payment",
+      "after": "P7D",
+      "roleId": "fulfilment"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "quote_time",
+      "name": "Quote time",
+      "unit": "duration",
+      "fromNodeId": "rfq_in",
+      "toNodeId": "client_review",
+      "target": "PT24H",
+      "lowerIsBetter": true,
+      "origin": {
+        "source": {
+          "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+          "firstBlock": 0,
+          "lastBlock": 0,
+          "label": "SOP 3.2"
+        },
+        "isSuggestion": false
+      }
+    },
+    {
+      "id": "payment_to_release",
+      "name": "Payment to release",
+      "unit": "duration",
+      "fromNodeId": "confirm_payment",
+      "toNodeId": "ready",
+      "target": "PT48H",
+      "lowerIsBetter": true
+    }
+  ],
+  "sources": [
+    {
+      "documentId": "7d1c0a52-3f0e-4c1b-8a55-0c4b1f7f2a10",
+      "name": "Sales_SOP_v2.pdf",
+      "uploadedAt": "2027-01-10T00:00:00Z"
+    }
+  ]
+}

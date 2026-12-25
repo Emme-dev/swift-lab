@@ -1048,11 +1048,13 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | `openapi/payments-internal.yaml` | Section 16 | Core, payments **only** |
 | `json-schema/envelope.json` | Section 19.1 | Every service on the queue |
 | `json-schema/messages/<type>.json` | One per message in section 19.3 | Its publisher and its readers |
-| `json-schema/blueprint.json` | The Blueprint | Core, intelligence, web app |
+| `json-schema/blueprint.json` | The Blueprint, schema 1.0 | Core, intelligence, web app |
+| `json-schema/intake-result.json` | The file with a draft Blueprint and its questions | Core, intelligence |
+| `samples/` | Examples that must stay valid. `blueprint-order-to-cash.json` is the example from the SRS in the approved format | Tests |
 
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
-- The generator scripts must first be able to choose targets per file (`ARCHITECTURE.md`, section 23). **Until then, everything that describes payment data is held back:** `payments-internal.yaml`, the message `payment.status.changed`, and the public operations that carry amounts, references, checkout addresses or proof files. Their types would otherwise reach intelligence and the web app. Afterwards, payment data in the public API still reaches the web app where a person must see an amount, but never intelligence.
+- The generator scripts must first be able to choose targets per file (`ARCHITECTURE.md`, section 23). **Until then, everything that describes payment data is held back:** `payments-internal.yaml`, the messages `payment.status.changed` and `events.domain.payment`, the `paymentStatus` and `payment` values on records, tasks and portal requests, and these 11 public operations: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, both for `/payment-mismatches`, and portal `checkout`. Their types would otherwise reach intelligence and the web app. Afterwards, payment data in the public API still reaches the web app where a person must see an amount, but never intelligence.
 
 ## 25. Not in the MVP
 

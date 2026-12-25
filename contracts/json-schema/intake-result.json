@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swiftlab.example/contracts/json-schema/intake-result.json",
+  "title": "Intake result",
+  "description": "The file that intake.job.completed refers to.",
+  "type": "object",
+  "required": [
+    "blueprint",
+    "questions"
+  ],
+  "properties": {
+    "blueprint": {
+      "$ref": "blueprint.json"
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "elementId",
+          "question",
+          "gapKind",
+          "answerType",
+          "impactRank"
+        ],
+        "properties": {
+          "elementId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "gapKind": {
+            "type": "string",
+            "enum": [
+              "missing_approver",
+              "missing_exception",
+              "missing_end",
+              "missing_time_limit",
+              "conflict"
+            ]
+          },
+          "answerType": {
+            "type": "string",
+            "enum": [
+              "role",
+              "step",
+              "duration",
+              "choice",
+              "yes_no"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2
+          },
+          "impactRank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sourceAnchor": {
+            "$ref": "blueprint.json#/$defs/sourceAnchor"
+          }
+        },
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "answerType": {
+              "const": "choice"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "options"
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

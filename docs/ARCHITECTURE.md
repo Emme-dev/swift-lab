@@ -687,6 +687,10 @@ The repository already has a skeleton. These points differ from this document an
 | --- | --- | --- |
 | Both Go services use Go 1.24, which no longer receives security fixes | Move to a supported version | 1 |
 | Go contract types are generated only for the core, and every contract is generated for every language | Choose the targets per contract. Keep payment types out of intelligence and the web app | 1 |
+| The generator needs Go and Python on the computer that runs the check | Run each tool in a container with a pinned version | 1 |
+| The Go generator does not support OpenAPI 3.1, and fails on the 5 fields that can be cleared with `null` | Use a version or tool that does | 1 |
+| Generated Python has the time in its header and does not match our formatter, so the "is it current" check always fails | Turn the time off and format the output | 1 |
+| The generator ignores schemas in subfolders, so it skips the queue messages | Include `json-schema/messages/` | 1 |
 | The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
 | Python dependencies have version ranges and no lock file | Add a lock file with hashes | 1 |
 | CI has a secret scan but no dependency scan | Add it | 1 |
