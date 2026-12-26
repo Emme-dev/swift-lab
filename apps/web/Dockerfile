@@ -7,6 +7,7 @@ FROM deps AS dev
 COPY apps/web/ ./
 COPY scripts/ /workspace/scripts/
 COPY contracts/scripts/ /workspace/contracts/scripts/
+COPY contracts/generator/ /workspace/contracts/generator/
 
 FROM deps AS build
 COPY apps/web/ ./

@@ -1,26 +1,10 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+// Checks payment isolation, then that the committed types match the contracts.
 import { spawnSync } from "node:child_process";
-
-const sourceDirectories = ["contracts/openapi", "contracts/json-schema"];
-const hasSources = sourceDirectories.some((directory) =>
-  readdirSync(directory).some((file) => /\.(json|ya?ml)$/i.test(file)),
-);
-if (!hasSources) {
-  console.log(
-    "No API or JSON Schema contracts yet; generation check is clean.",
-  );
-  process.exit(0);
-}
-
-const generatedDirectories = [
-  "services/core/internal/generated",
-  "services/intelligence/src/swift_lab_intelligence/generated",
-  "apps/web/src/generated/contracts",
-];
-const repoRoot = process.cwd();
-const tempRoot = mkdtempSync(join(tmpdir(), "swift-lab-contracts-"));
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { repoRoot, withGenerated } from "./generate.mjs";
+import { checkIsolation } from "./isolation.mjs";
+import { loadTargets } from "./targets.mjs";
 
 function readTree(root, base = root) {
   try {
@@ -36,35 +20,47 @@ function readTree(root, base = root) {
   }
 }
 
-function toMap(entries) {
-  return new Map(entries.map(([path, content]) => [path, content]));
+function check() {
+  const { files, names } = checkIsolation(
+    repoRoot,
+    loadTargets(join(repoRoot, "contracts")),
+  );
+  console.log(
+    `Payment isolation: ${files} files checked against ${names} payment type names.`,
+  );
+
+  const stale = withGenerated((targets, directory) =>
+    Object.values(targets.services).flatMap(({ output }) => {
+      const committed = new Map(readTree(join(repoRoot, output)));
+      const expected = new Map(readTree(join(directory, output)));
+      return [...new Set([...committed.keys(), ...expected.keys()])]
+        .filter(
+          (path) =>
+            !committed.has(path) ||
+            !expected.has(path) ||
+            !committed.get(path).equals(expected.get(path)),
+        )
+        .map((path) => `${output}/${path.replaceAll("\\", "/")}`);
+    }),
+  );
+  if (stale.length > 0)
+    throw new Error(
+      `Generated types are out of date: ${stale.join(", ")}. Run npm run contracts:generate.`,
+    );
+  console.log("Generated types match the contracts.");
 }
 
-try {
-  const result = spawnSync("node", ["contracts/scripts/generate.mjs"], {
-    env: { ...process.env, CONTRACTS_OUTPUT_ROOT: tempRoot },
-    stdio: "inherit",
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0)
-    throw new Error(`Contract generator exited with status ${result.status}.`);
+const tests = spawnSync(
+  process.execPath,
+  ["--test", "contracts/scripts/isolation.test.mjs"],
+  { cwd: repoRoot, stdio: "inherit" },
+);
+if (tests.error) throw tests.error;
+if (tests.status !== 0) process.exit(tests.status ?? 1);
 
-  for (const directory of generatedDirectories) {
-    const expected = toMap(readTree(join(repoRoot, directory)));
-    const generated = toMap(readTree(join(tempRoot, directory)));
-    const paths = new Set([...expected.keys(), ...generated.keys()]);
-    const mismatches = [...paths].filter(
-      (path) =>
-        !expected.has(path) ||
-        !generated.has(path) ||
-        !expected.get(path).equals(generated.get(path)),
-    );
-    if (mismatches.length > 0) {
-      throw new Error(
-        `Generated contract output is stale: ${mismatches.join(", ")}. Run npm run contracts:generate.`,
-      );
-    }
-  }
-} finally {
-  rmSync(tempRoot, { recursive: true, force: true });
+try {
+  check();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
 }

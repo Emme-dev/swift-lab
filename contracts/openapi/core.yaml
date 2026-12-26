@@ -911,10 +911,14 @@ paths:
                   anyOf:
                     - $ref: "#/components/schemas/Uuid"
                     - type: "null"
+                  x-go-type: Nullable[string]
+                  x-go-type-skip-optional-pointer: true
                 branchId:
                   anyOf:
                     - $ref: "#/components/schemas/Uuid"
                     - type: "null"
+                  x-go-type: Nullable[string]
+                  x-go-type-skip-optional-pointer: true
               additionalProperties: false
               minProperties: 1
       responses:
@@ -1276,6 +1280,8 @@ paths:
                   anyOf:
                     - $ref: "#/components/schemas/Uuid"
                     - type: "null"
+                  x-go-type: Nullable[string]
+                  x-go-type-skip-optional-pointer: true
               additionalProperties: false
               minProperties: 1
       responses:
@@ -6270,6 +6276,7 @@ paths:
                     - count
                 target:
                   type: number
+                  format: double
                 lowerIsBetter:
                   type: boolean
                 alertAfterDays:
@@ -6334,10 +6341,15 @@ paths:
                   type:
                     - number
                     - "null"
+                  format: double
+                  x-go-type: Nullable[float64]
+                  x-go-type-skip-optional-pointer: true
                 alertAfterDays:
                   type:
                     - integer
                     - "null"
+                  x-go-type: Nullable[int]
+                  x-go-type-skip-optional-pointer: true
                 isActive:
                   type: boolean
               additionalProperties: false
@@ -8691,8 +8703,10 @@ components:
             $ref: "#/components/schemas/Field"
         min:
           type: number
+          format: double
         max:
           type: number
+          format: double
         helpText:
           type: string
         isPayment:
@@ -9263,6 +9277,7 @@ components:
             - count
         target:
           type: number
+          format: double
         lowerIsBetter:
           type: boolean
         alertAfterDays:
@@ -9291,8 +9306,10 @@ components:
           properties:
             value:
               type: number
+              format: double
             previousValue:
               type: number
+              format: double
             status:
               type: string
               enum:
@@ -9310,6 +9327,7 @@ components:
                     $ref: "#/components/schemas/Date"
                   value:
                     type: number
+                    format: double
     Dashboard:
       type: object
       required:
@@ -9336,6 +9354,7 @@ components:
           properties:
             value:
               type: number
+              format: double
     Insights:
       type: object
       required:

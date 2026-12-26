@@ -1,0 +1,57 @@
+{
+  "services": {
+    "core": { "language": "go", "output": "services/core/internal/generated" },
+    "payments": {
+      "language": "go",
+      "output": "services/payments/internal/generated"
+    },
+    "intelligence": {
+      "language": "python",
+      "output": "services/intelligence/src/swift_lab_intelligence/generated"
+    },
+    "realtime": {
+      "language": "typescript",
+      "output": "services/realtime/src/generated"
+    },
+    "web": {
+      "language": "typescript",
+      "output": "apps/web/src/generated/contracts"
+    }
+  },
+  "contracts": {
+    "openapi/core.yaml": { "name": "api", "for": ["core", "web"] },
+    "json-schema/envelope.json": {
+      "for": ["core", "intelligence", "payments", "realtime"]
+    },
+    "json-schema/blueprint.json": { "for": ["core", "intelligence", "web"] },
+    "json-schema/intake-result.json": { "for": ["core", "intelligence"] },
+    "json-schema/messages/agent.task.completed.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/agent.task.requested.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/events.domain.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/intake.job.cancelled.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/intake.job.completed.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/intake.job.progress.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/intake.job.requested.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/intake.subjob.requested.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/knowledge.article.changed.json": {
+      "for": ["core", "intelligence"]
+    },
+    "json-schema/messages/notify.user.json": { "for": ["core", "realtime"] }
+  }
+}

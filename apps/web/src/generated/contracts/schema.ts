@@ -1,0 +1,259 @@
+// Code generated from contracts/ by contracts/generator. DO NOT EDIT.
+
+/**
+ * Blueprint schema 1.0. It checks structure only, so an unfinished draft can be saved. The
+ * rules in PRD section 5.5, such as one start and a default path, are checked by the core
+ * before approval.
+ */
+export interface Blueprint {
+    agents:        AgentElement[];
+    exceptions:    ExceptionElement[];
+    metrics:       MetricElement[];
+    nodes:         NodeElement[];
+    process:       Process;
+    recordTypes:   RecordTypeElement[];
+    roles:         RoleElement[];
+    rules:         RuleElement[];
+    schemaVersion: SchemaVersion;
+    sources:       SourceElement[];
+    states:        StateElement[];
+    transitions:   TransitionElement[];
+}
+
+export interface AgentElement {
+    fallbackRoleId: string;
+    goal:           string;
+    id:             string;
+    isLead:         boolean;
+    name:           string;
+    origin?:        Origin;
+    tools:          string[];
+}
+
+/**
+ * Where the element came from. Missing for elements a person added.
+ */
+export interface Origin {
+    confidence?: number;
+    /**
+     * True when it is not in the SOP.
+     */
+    isSuggestion:  boolean;
+    isUnresolved?: boolean;
+    source?:       OriginSource;
+}
+
+export interface OriginSource {
+    documentId: string;
+    firstBlock: number;
+    label?:     string;
+    lastBlock:  number;
+    page?:      number;
+}
+
+export interface ExceptionElement {
+    after:   string;
+    id:      string;
+    name:    string;
+    nodeId:  string;
+    origin?: Origin;
+    roleId:  string;
+}
+
+export interface MetricElement {
+    fromNodeId:    string;
+    id:            string;
+    lowerIsBetter: boolean;
+    name:          string;
+    origin?:       Origin;
+    target?:       number | string;
+    toNodeId?:     string;
+    unit:          Unit;
+}
+
+export type Unit = "duration" | "percent" | "count";
+
+export interface NodeElement {
+    form?:     FormElement[];
+    id:        string;
+    name:      string;
+    origin?:   Origin;
+    stateId?:  string;
+    triggers?: TriggerElement[];
+    type:      NodeType;
+    /**
+     * An agent can never work on a payment step.
+     */
+    isPayment?:       boolean;
+    roleId?:          string;
+    timeLimit?:       string;
+    delegateRoleId?:  string;
+    action?:          string;
+    agentId?:         string;
+    autonomyLevel?:   number;
+    fallbackRoleId?:  string;
+    grantedFieldIds?: string[];
+    count?:           number;
+    mode?:            Mode;
+    splitNodeId?:     string;
+    dateFieldId?:     string;
+    duration?:        string;
+    eventName?:       string;
+    inputMapping?:    InputMappingElement[];
+    outputMapping?:   InputMappingElement[];
+    processKey?:      string;
+    outcome?:         string;
+}
+
+export interface FormElement {
+    fieldId:     string;
+    isReadOnly?: boolean;
+    isRequired?: boolean;
+}
+
+export interface InputMappingElement {
+    from: string;
+    to:   string;
+}
+
+export type Mode = "all" | "any" | "count";
+
+export interface TriggerElement {
+    schedule?: Schedule;
+    type:      TriggerType;
+}
+
+export interface Schedule {
+    rule:     string;
+    timeZone: string;
+}
+
+export type TriggerType = "form" | "portal_form" | "email" | "api" | "schedule";
+
+export type NodeType = "start" | "task" | "approval" | "agent_task" | "decision" | "parallel_split" | "parallel_join" | "wait" | "subprocess" | "end";
+
+export interface Process {
+    department: string;
+    id:         string;
+    name:       string;
+}
+
+export interface RecordTypeElement {
+    fields:       FieldElement[];
+    graphEntity?: Entity;
+    id:           string;
+    name:         string;
+    origin?:      Origin;
+}
+
+export interface FieldElement {
+    currency?:          string;
+    helpText?:          string;
+    hiddenFromRoleIds?: string[];
+    id:                 string;
+    isClientVisible?:   boolean;
+    isFilterable?:      boolean;
+    /**
+     * Payment data is never stored in a record or sent to AI.
+     */
+    isPayment?:  boolean;
+    isRequired:  boolean;
+    itemFields?: FieldElement[];
+    max?:        number;
+    min?:        number;
+    name:        string;
+    options?:    Option[];
+    origin?:     Origin;
+    refEntity?:  Entity;
+    type:        FieldType;
+}
+
+export interface Option {
+    id:   string;
+    name: string;
+}
+
+export type Entity = "Person" | "Organisation" | "Order" | "Case" | "Document";
+
+export type FieldType = "text" | "long_text" | "number" | "percent" | "money" | "date" | "date_time" | "boolean" | "enum" | "file" | "reference" | "list";
+
+export interface RoleElement {
+    id:         string;
+    isExternal: boolean;
+    name:       string;
+    origin?:    Origin;
+}
+
+export interface RuleElement {
+    id:   string;
+    name: string;
+    /**
+     * No person may act on more than one of these steps for the same record.
+     */
+    nodeIds: string[];
+    origin?: Origin;
+    type:    RuleType;
+}
+
+export type RuleType = "segregation";
+
+export type SchemaVersion = "1.0";
+
+export interface SourceElement {
+    documentId: string;
+    name:       string;
+    uploadedAt: string;
+}
+
+export interface StateElement {
+    id:              string;
+    isClientVisible: boolean;
+    name:            string;
+}
+
+export interface TransitionElement {
+    approvalResult?: ApprovalResult;
+    condition?:      Condition;
+    fromNodeId:      string;
+    id:              string;
+    isDefault?:      boolean;
+    label?:          string;
+    loop?:           Loop;
+    origin?:         Origin;
+    toNodeId:        string;
+}
+
+export type ApprovalResult = "approved" | "rejected";
+
+export interface Condition {
+    /**
+     * A record field, or an output of an earlier step. No other value can be used.
+     */
+    field?:    string;
+    operator?: Operator;
+    value?:    string[] | boolean | ValueClass | number | string;
+    all?:      Condition[];
+    any?:      Condition[];
+}
+
+export type Operator = "equals" | "not_equals" | "greater_than" | "at_least" | "less_than" | "at_most" | "is_one_of" | "is_empty" | "is_not_empty";
+
+/**
+ * Whole kobo, never naira. 5 million naira is 500000000.
+ */
+export interface ValueClass {
+    amountKobo: number;
+    currency:   string;
+}
+
+export interface Loop {
+    limit:   number;
+    onLimit: OnLimit;
+}
+
+export interface OnLimit {
+    action: Action;
+    roleId: string;
+}
+
+export type Action = "escalate" | "open_case";

@@ -5,10 +5,10 @@ const scriptFiles = [
   "scripts/check.mjs",
   "contracts/scripts/check.mjs",
   "contracts/scripts/generate.mjs",
-  "contracts/scripts/generate-go.mjs",
-  "contracts/scripts/generate-python.mjs",
-  "contracts/scripts/generate-typescript.mjs",
-  "contracts/scripts/paths.mjs",
+  "contracts/scripts/isolation.mjs",
+  "contracts/scripts/isolation.test.mjs",
+  "contracts/scripts/targets.mjs",
+  "contracts/generator/run.mjs",
 ];
 for (const file of scriptFiles) {
   const result = spawnSync(process.execPath, ["--check", file], {

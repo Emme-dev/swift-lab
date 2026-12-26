@@ -1,0 +1,11 @@
+{
+  "name": "@swift-lab/contract-generator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "openapi-typescript": "7.9.1",
+    "quicktype": "23.2.6",
+    "typescript": "5.9.2"
+  }
+}
