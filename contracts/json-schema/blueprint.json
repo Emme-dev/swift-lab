@@ -95,7 +95,7 @@
     "exceptions": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/exception"
+        "$ref": "#/$defs/processException"
       }
     },
     "metrics": {
@@ -1300,7 +1300,7 @@
       },
       "additionalProperties": false
     },
-    "exception": {
+    "processException": {
       "type": "object",
       "required": [
         "id",

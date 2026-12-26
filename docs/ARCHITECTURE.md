@@ -627,6 +627,7 @@ swift-lab/
     targets.json          which service gets which contract
     generator/            the container with the pinned generators
     scripts/              generate and check
+  tests/fixtures/sops/    synthetic SOPs, each with its hand-made Blueprint
   deploy/                 Compose files, database set-up, cloud configuration
   docs/
 ```

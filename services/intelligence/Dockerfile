@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir .
 FROM base AS dev
 RUN pip install --no-cache-dir '.[dev]'
 COPY services/intelligence/tests ./tests
+COPY tests/fixtures/sops ./fixtures/sops
 
 FROM base AS runtime
 USER 10001:10001

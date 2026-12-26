@@ -50,7 +50,11 @@ function check() {
 
 const tests = spawnSync(
   process.execPath,
-  ["--test", "contracts/scripts/isolation.test.mjs"],
+  [
+    "--test",
+    "contracts/scripts/isolation.test.mjs",
+    "contracts/scripts/fixtures.test.mjs",
+  ],
   { cwd: repoRoot, stdio: "inherit" },
 );
 if (tests.error) throw tests.error;

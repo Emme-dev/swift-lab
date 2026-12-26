@@ -5,6 +5,7 @@ const scriptFiles = [
   "scripts/check.mjs",
   "scripts/scan-staged.mjs",
   "contracts/scripts/check.mjs",
+  "contracts/scripts/fixtures.test.mjs",
   "contracts/scripts/generate.mjs",
   "contracts/scripts/isolation.mjs",
   "contracts/scripts/isolation.test.mjs",

@@ -1,0 +1,1977 @@
+{
+  "schemaVersion": "1.0",
+  "process": {
+    "id": "synthetic_procurement_sales",
+    "name": "SYNTHETIC: Procurement and sales",
+    "department": "Sales",
+    "cancellationEscalationRoleId": "sales_manager",
+    "cancellationFinalEscalationRoleId": "managing_director"
+  },
+  "roles": [
+    {
+      "id": "client",
+      "name": "Client",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 6,
+          "lastBlock": 6,
+          "label": "SOP 2.1"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": true
+    },
+    {
+      "id": "inside_sales",
+      "name": "Inside Sales",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 7,
+          "lastBlock": 7,
+          "label": "SOP 2.2"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "sales_manager",
+      "name": "Sales Manager",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 8,
+          "lastBlock": 8,
+          "label": "SOP 2.3"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "managing_director",
+      "name": "Managing Director",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 9,
+          "lastBlock": 9,
+          "label": "SOP 2.4"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "fulfilment",
+      "name": "Fulfilment",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 10,
+          "lastBlock": 10,
+          "label": "SOP 2.5"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "finance",
+      "name": "Finance",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 11,
+          "lastBlock": 11,
+          "label": "SOP 2.6"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "finance_manager",
+      "name": "Finance Manager",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 12,
+          "lastBlock": 12,
+          "label": "SOP 2.7"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false,
+      "canSeeAmounts": true
+    },
+    {
+      "id": "logistics",
+      "name": "Logistics",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 13,
+          "lastBlock": 13,
+          "label": "SOP 2.8"
+        },
+        "isSuggestion": false
+      },
+      "isExternal": false
+    }
+  ],
+  "states": [
+    {
+      "id": "rfq_received",
+      "name": "RFQ received",
+      "isClientVisible": true
+    },
+    {
+      "id": "acknowledged",
+      "name": "Acknowledged",
+      "isClientVisible": true
+    },
+    {
+      "id": "quoted",
+      "name": "Quoted",
+      "isClientVisible": true
+    },
+    {
+      "id": "quote_approved",
+      "name": "Quote approved",
+      "isClientVisible": true
+    },
+    {
+      "id": "po_received",
+      "name": "PO received",
+      "isClientVisible": true
+    },
+    {
+      "id": "po_validated",
+      "name": "PO validated",
+      "isClientVisible": true
+    },
+    {
+      "id": "payment_confirmed",
+      "name": "Payment confirmed",
+      "isClientVisible": true
+    },
+    {
+      "id": "ready_for_dispatch",
+      "name": "Ready for dispatch",
+      "isClientVisible": true
+    },
+    {
+      "id": "in_delivery",
+      "name": "In delivery",
+      "isClientVisible": true
+    },
+    {
+      "id": "delivered",
+      "name": "Delivered",
+      "isClientVisible": true
+    },
+    {
+      "id": "instalments_pending",
+      "name": "Instalments pending",
+      "isClientVisible": true
+    },
+    {
+      "id": "closed",
+      "name": "Closed",
+      "isClientVisible": true
+    },
+    {
+      "id": "lost",
+      "name": "Lost",
+      "isClientVisible": true
+    }
+  ],
+  "recordTypes": [
+    {
+      "id": "order",
+      "name": "Order",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 3,
+          "lastBlock": 3,
+          "label": "SOP 1.1"
+        },
+        "isSuggestion": false
+      },
+      "graphEntity": "Order",
+      "fields": [
+        {
+          "id": "client",
+          "name": "Client",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 15,
+              "lastBlock": 15,
+              "label": "SOP 3.1"
+            },
+            "isSuggestion": false
+          },
+          "type": "reference",
+          "isRequired": true,
+          "refEntity": "Organisation",
+          "isFilterable": true
+        },
+        {
+          "id": "items",
+          "name": "Items",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 15,
+              "lastBlock": 15,
+              "label": "SOP 3.1"
+            },
+            "isSuggestion": false
+          },
+          "type": "list",
+          "isRequired": false,
+          "itemFields": [
+            {
+              "id": "product",
+              "name": "Product",
+              "type": "text",
+              "isRequired": true
+            },
+            {
+              "id": "quantity",
+              "name": "Quantity",
+              "type": "number",
+              "isRequired": true,
+              "min": 1
+            }
+          ]
+        },
+        {
+          "id": "delivery_address",
+          "name": "Delivery address",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 15,
+              "lastBlock": 15,
+              "label": "SOP 3.1"
+            },
+            "isSuggestion": false
+          },
+          "type": "long_text",
+          "isRequired": false
+        },
+        {
+          "id": "quote_lines",
+          "name": "Prices",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 17,
+              "lastBlock": 17,
+              "label": "SOP 3.3"
+            },
+            "isSuggestion": false
+          },
+          "type": "list",
+          "isRequired": false,
+          "hiddenFromRoleIds": [
+            "logistics"
+          ],
+          "itemFields": [
+            {
+              "id": "product",
+              "name": "Product",
+              "type": "text",
+              "isRequired": true
+            },
+            {
+              "id": "unit_price",
+              "name": "Unit price",
+              "type": "money",
+              "currency": "NGN",
+              "isRequired": true
+            }
+          ]
+        },
+        {
+          "id": "quote_total",
+          "name": "Quote total",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 18,
+              "lastBlock": 18,
+              "label": "SOP 3.4"
+            },
+            "isSuggestion": false
+          },
+          "type": "money",
+          "isRequired": false,
+          "currency": "NGN",
+          "amountKind": "quote",
+          "isClientVisible": true
+        },
+        {
+          "id": "discount_pct",
+          "name": "Discount",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 19,
+              "lastBlock": 19,
+              "label": "SOP 3.5"
+            },
+            "isSuggestion": false
+          },
+          "type": "percent",
+          "isRequired": false,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "id": "margin_pct",
+          "name": "Margin",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 20,
+              "lastBlock": 20,
+              "label": "SOP 3.6"
+            },
+            "isSuggestion": false
+          },
+          "type": "percent",
+          "isRequired": false,
+          "hiddenFromRoleIds": [
+            "client",
+            "logistics"
+          ]
+        },
+        {
+          "id": "payment_terms",
+          "name": "Payment terms",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 25,
+              "lastBlock": 25,
+              "label": "SOP 4.2"
+            },
+            "isSuggestion": false
+          },
+          "type": "enum",
+          "isRequired": false,
+          "options": [
+            {
+              "id": "full",
+              "name": "Full payment"
+            },
+            {
+              "id": "instalments",
+              "name": "Instalments"
+            }
+          ],
+          "isClientVisible": true
+        },
+        {
+          "id": "is_first_order",
+          "name": "First order from this client",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 30,
+              "lastBlock": 30,
+              "label": "SOP 5.2"
+            },
+            "isSuggestion": false
+          },
+          "type": "boolean",
+          "isRequired": false
+        },
+        {
+          "id": "quote_answer",
+          "name": "Client's answer",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 22,
+              "lastBlock": 22,
+              "label": "SOP 3.8"
+            },
+            "isSuggestion": false
+          },
+          "type": "enum",
+          "isRequired": false,
+          "options": [
+            {
+              "id": "accept",
+              "name": "Accept"
+            },
+            {
+              "id": "change",
+              "name": "Ask for changes"
+            },
+            {
+              "id": "decline",
+              "name": "Decline"
+            }
+          ],
+          "isClientVisible": true
+        },
+        {
+          "id": "po_number",
+          "name": "PO number",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 24,
+              "lastBlock": 24,
+              "label": "SOP 4.1"
+            },
+            "isSuggestion": false
+          },
+          "type": "text",
+          "isRequired": false,
+          "isClientVisible": true
+        },
+        {
+          "id": "po_file",
+          "name": "PO file",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 24,
+              "lastBlock": 24,
+              "label": "SOP 4.1"
+            },
+            "isSuggestion": false
+          },
+          "type": "file",
+          "isRequired": false,
+          "isClientVisible": true
+        },
+        {
+          "id": "po_items",
+          "name": "PO items",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 25,
+              "lastBlock": 25,
+              "label": "SOP 4.2"
+            },
+            "isSuggestion": false
+          },
+          "type": "list",
+          "isRequired": false,
+          "itemFields": [
+            {
+              "id": "product",
+              "name": "Product",
+              "type": "text",
+              "isRequired": true
+            },
+            {
+              "id": "quantity",
+              "name": "Quantity",
+              "type": "number",
+              "isRequired": true,
+              "min": 1
+            }
+          ]
+        },
+        {
+          "id": "po_total",
+          "name": "PO total",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 25,
+              "lastBlock": 25,
+              "label": "SOP 4.2"
+            },
+            "isSuggestion": false
+          },
+          "type": "money",
+          "isRequired": false,
+          "currency": "NGN",
+          "hiddenFromRoleIds": [
+            "logistics"
+          ],
+          "isClientVisible": true
+        },
+        {
+          "id": "po_matches",
+          "name": "PO matches the quote",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 25,
+              "lastBlock": 25,
+              "label": "SOP 4.2"
+            },
+            "isSuggestion": false
+          },
+          "type": "boolean",
+          "isRequired": false
+        },
+        {
+          "id": "po_difference",
+          "name": "What differs",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 26,
+              "lastBlock": 26,
+              "label": "SOP 4.3"
+            },
+            "isSuggestion": false
+          },
+          "type": "long_text",
+          "isRequired": false
+        },
+        {
+          "id": "in_stock",
+          "name": "Everything is in stock",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 27,
+              "lastBlock": 27,
+              "label": "SOP 4.4"
+            },
+            "isSuggestion": false
+          },
+          "type": "boolean",
+          "isRequired": false
+        },
+        {
+          "id": "promised_date",
+          "name": "New date agreed with the client",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 27,
+              "lastBlock": 27,
+              "label": "SOP 4.4"
+            },
+            "isSuggestion": false
+          },
+          "type": "date",
+          "isRequired": false,
+          "isClientVisible": true
+        },
+        {
+          "id": "delivery_date",
+          "name": "Delivery date",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 38,
+              "lastBlock": 38,
+              "label": "SOP 6.4"
+            },
+            "isSuggestion": false
+          },
+          "type": "date",
+          "isRequired": false,
+          "isClientVisible": true
+        },
+        {
+          "id": "delivery_result",
+          "name": "Delivery result",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 38,
+              "lastBlock": 38,
+              "label": "SOP 6.4"
+            },
+            "isSuggestion": false
+          },
+          "type": "enum",
+          "isRequired": false,
+          "options": [
+            {
+              "id": "delivered",
+              "name": "Delivered"
+            },
+            {
+              "id": "failed",
+              "name": "Failed"
+            }
+          ]
+        },
+        {
+          "id": "proof_of_delivery",
+          "name": "Signed proof of delivery",
+          "origin": {
+            "source": {
+              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+              "firstBlock": 37,
+              "lastBlock": 37,
+              "label": "SOP 6.3"
+            },
+            "isSuggestion": false
+          },
+          "type": "file",
+          "isRequired": false,
+          "isClientVisible": true
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "id": "rfq_intake",
+      "name": "RFQ Intake",
+      "origin": {
+        "isSuggestion": true
+      },
+      "goal": "Acknowledges new requests and records the items",
+      "isLead": false,
+      "tools": [],
+      "fallbackRoleId": "inside_sales"
+    },
+    {
+      "id": "quotation",
+      "name": "Quotation",
+      "origin": {
+        "isSuggestion": true
+      },
+      "goal": "Proposes the items and quantities for a quote. It never sees prices",
+      "isLead": false,
+      "tools": [],
+      "fallbackRoleId": "inside_sales"
+    },
+    {
+      "id": "po_validation",
+      "name": "PO Validation",
+      "origin": {
+        "isSuggestion": true
+      },
+      "goal": "Flags items and quantities that differ from the quote. It never sees prices",
+      "isLead": false,
+      "tools": [],
+      "fallbackRoleId": "fulfilment"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rfq_in",
+      "name": "RFQ received",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 15,
+          "lastBlock": 15,
+          "label": "SOP 3.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "start",
+      "triggers": [
+        {
+          "type": "portal_form"
+        },
+        {
+          "type": "email"
+        }
+      ],
+      "form": [
+        {
+          "fieldId": "client",
+          "isRequired": true
+        },
+        {
+          "fieldId": "items",
+          "isRequired": true
+        },
+        {
+          "fieldId": "delivery_address",
+          "isRequired": true
+        }
+      ],
+      "stateId": "rfq_received"
+    },
+    {
+      "id": "acknowledge_rfq",
+      "name": "Acknowledge the RFQ",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 16,
+          "lastBlock": 16,
+          "label": "SOP 3.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "agent_task",
+      "agentId": "rfq_intake",
+      "action": "acknowledge_rfq",
+      "autonomyLevel": 2,
+      "fallbackRoleId": "inside_sales",
+      "timeLimit": "PT4H",
+      "grantedFieldIds": [
+        "client",
+        "items"
+      ],
+      "isPayment": false
+    },
+    {
+      "id": "draft_quote",
+      "name": "Draft the quote lines",
+      "origin": {
+        "isSuggestion": true
+      },
+      "type": "agent_task",
+      "agentId": "quotation",
+      "action": "draft_quote",
+      "autonomyLevel": 1,
+      "fallbackRoleId": "inside_sales",
+      "grantedFieldIds": [
+        "client",
+        "items"
+      ],
+      "isPayment": false,
+      "stateId": "acknowledged"
+    },
+    {
+      "id": "prepare_quote",
+      "name": "Prepare and check the quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 17,
+          "lastBlock": 17,
+          "label": "SOP 3.3"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "inside_sales",
+      "form": [
+        {
+          "fieldId": "items",
+          "isRequired": true
+        },
+        {
+          "fieldId": "quote_lines",
+          "isRequired": true
+        },
+        {
+          "fieldId": "quote_total",
+          "isRequired": true
+        },
+        {
+          "fieldId": "discount_pct",
+          "isRequired": true
+        },
+        {
+          "fieldId": "margin_pct",
+          "isRequired": true
+        },
+        {
+          "fieldId": "payment_terms",
+          "isRequired": true
+        },
+        {
+          "fieldId": "is_first_order",
+          "isRequired": true
+        }
+      ],
+      "timeLimit": "PT20H"
+    },
+    {
+      "id": "quote_level",
+      "name": "Who approves the quote?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 18,
+          "lastBlock": 18,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "manager_approval",
+      "name": "Sales Manager approves the quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 18,
+          "lastBlock": 18,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "approval",
+      "roleId": "sales_manager"
+    },
+    {
+      "id": "director_approval",
+      "name": "Managing Director approves the quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 18,
+          "lastBlock": 18,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "approval",
+      "roleId": "managing_director"
+    },
+    {
+      "id": "client_review",
+      "name": "Client answers the quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 22,
+          "lastBlock": 22,
+          "label": "SOP 3.8"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "client",
+      "form": [
+        {
+          "fieldId": "quote_total",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "quote_answer",
+          "isRequired": true
+        }
+      ],
+      "timeLimit": "P7D",
+      "stateId": "quoted"
+    },
+    {
+      "id": "quote_answered",
+      "name": "What did the client answer?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 22,
+          "lastBlock": 22,
+          "label": "SOP 3.8"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "send_po",
+      "name": "Client sends the PO",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 24,
+          "lastBlock": 24,
+          "label": "SOP 4.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "client",
+      "form": [
+        {
+          "fieldId": "po_number",
+          "isRequired": true
+        },
+        {
+          "fieldId": "po_file",
+          "isRequired": true
+        },
+        {
+          "fieldId": "po_items",
+          "isRequired": true
+        },
+        {
+          "fieldId": "po_total",
+          "isRequired": true
+        }
+      ],
+      "stateId": "quote_approved"
+    },
+    {
+      "id": "check_po_items",
+      "name": "Check the PO items and quantities",
+      "origin": {
+        "isSuggestion": true
+      },
+      "type": "agent_task",
+      "agentId": "po_validation",
+      "action": "compare_po_items",
+      "autonomyLevel": 0,
+      "fallbackRoleId": "fulfilment",
+      "grantedFieldIds": [
+        "items",
+        "po_items"
+      ],
+      "isPayment": false,
+      "stateId": "po_received"
+    },
+    {
+      "id": "compare_po",
+      "name": "Compare the PO with the quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 25,
+          "lastBlock": 25,
+          "label": "SOP 4.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "fulfilment",
+      "form": [
+        {
+          "fieldId": "items",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "po_items",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "quote_total",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "po_total",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "payment_terms",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "po_file",
+          "isReadOnly": true
+        },
+        {
+          "fieldId": "po_matches",
+          "isRequired": true
+        }
+      ],
+      "timeLimit": "PT8H"
+    },
+    {
+      "id": "po_ok",
+      "name": "Does the PO match?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 25,
+          "lastBlock": 25,
+          "label": "SOP 4.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "settle_po",
+      "name": "Settle the difference with the client",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 26,
+          "lastBlock": 26,
+          "label": "SOP 4.3"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "inside_sales",
+      "form": [
+        {
+          "fieldId": "po_difference",
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "id": "check_stock",
+      "name": "Confirm the stock",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 27,
+          "lastBlock": 27,
+          "label": "SOP 4.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "fulfilment",
+      "form": [
+        {
+          "fieldId": "in_stock",
+          "isRequired": true
+        }
+      ],
+      "stateId": "po_validated"
+    },
+    {
+      "id": "stock_ok",
+      "name": "Is everything in stock?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 27,
+          "lastBlock": 27,
+          "label": "SOP 4.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "agree_date",
+      "name": "Agree a new date with the client",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 27,
+          "lastBlock": 27,
+          "label": "SOP 4.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "inside_sales",
+      "form": [
+        {
+          "fieldId": "promised_date",
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "id": "payment_route",
+      "name": "Full payment or instalments?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 30,
+          "lastBlock": 30,
+          "label": "SOP 5.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "approve_instalments",
+      "name": "Finance Manager approves instalments",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 31,
+          "lastBlock": 31,
+          "label": "SOP 5.3"
+        },
+        "isSuggestion": false
+      },
+      "type": "approval",
+      "roleId": "finance_manager"
+    },
+    {
+      "id": "confirm_full_payment",
+      "name": "Confirm the full payment",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 32,
+          "lastBlock": 32,
+          "label": "SOP 5.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "finance",
+      "form": [],
+      "isPayment": true
+    },
+    {
+      "id": "confirm_down_payment",
+      "name": "Confirm the 50% down payment",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 31,
+          "lastBlock": 31,
+          "label": "SOP 5.3"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "finance",
+      "form": [],
+      "isPayment": true
+    },
+    {
+      "id": "prepare_delivery",
+      "name": "Pack and book at the same time",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 35,
+          "lastBlock": 35,
+          "label": "SOP 6.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "parallel_split",
+      "stateId": "payment_confirmed"
+    },
+    {
+      "id": "pack_goods",
+      "name": "Pack the goods",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 35,
+          "lastBlock": 35,
+          "label": "SOP 6.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "fulfilment",
+      "form": []
+    },
+    {
+      "id": "book_vehicle",
+      "name": "Book a vehicle",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 35,
+          "lastBlock": 35,
+          "label": "SOP 6.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "logistics",
+      "form": [
+        {
+          "fieldId": "delivery_date",
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "id": "ready",
+      "name": "Packed and booked",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 35,
+          "lastBlock": 35,
+          "label": "SOP 6.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "parallel_join",
+      "splitNodeId": "prepare_delivery",
+      "mode": "all",
+      "stateId": "ready_for_dispatch"
+    },
+    {
+      "id": "release_goods",
+      "name": "Release the goods",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 36,
+          "lastBlock": 36,
+          "label": "SOP 6.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "isIrreversible": true,
+      "roleId": "fulfilment",
+      "form": [],
+      "timeLimit": "PT48H"
+    },
+    {
+      "id": "deliver",
+      "name": "Deliver the goods",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 37,
+          "lastBlock": 37,
+          "label": "SOP 6.3"
+        },
+        "isSuggestion": false,
+        "isUnresolved": true
+      },
+      "type": "task",
+      "isIrreversible": true,
+      "roleId": "logistics",
+      "form": [
+        {
+          "fieldId": "delivery_result",
+          "isRequired": true
+        },
+        {
+          "fieldId": "proof_of_delivery"
+        }
+      ],
+      "stateId": "in_delivery"
+    },
+    {
+      "id": "delivery_ok",
+      "name": "Was it delivered?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 38,
+          "lastBlock": 38,
+          "label": "SOP 6.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision"
+    },
+    {
+      "id": "rebook_delivery",
+      "name": "Agree a new delivery date",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 38,
+          "lastBlock": 38,
+          "label": "SOP 6.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "task",
+      "roleId": "fulfilment",
+      "form": [
+        {
+          "fieldId": "delivery_date",
+          "isRequired": true
+        }
+      ]
+    },
+    {
+      "id": "instalments_left",
+      "name": "Are instalments left?",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 40,
+          "lastBlock": 40,
+          "label": "SOP 7.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "decision",
+      "stateId": "delivered"
+    },
+    {
+      "id": "collect_instalments",
+      "name": "Collect the remaining instalments",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 41,
+          "lastBlock": 41,
+          "label": "SOP 7.2"
+        },
+        "isSuggestion": false
+      },
+      "type": "subprocess",
+      "processKey": "instalment_collection",
+      "inputMapping": [],
+      "outputMapping": [],
+      "stateId": "instalments_pending"
+    },
+    {
+      "id": "closed",
+      "name": "Order closed",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 40,
+          "lastBlock": 40,
+          "label": "SOP 7.1"
+        },
+        "isSuggestion": false
+      },
+      "type": "end",
+      "stateId": "closed",
+      "outcome": "completed"
+    },
+    {
+      "id": "lost",
+      "name": "Quote declined",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 22,
+          "lastBlock": 22,
+          "label": "SOP 3.8"
+        },
+        "isSuggestion": false
+      },
+      "type": "end",
+      "stateId": "lost",
+      "outcome": "declined"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t1",
+      "fromNodeId": "rfq_in",
+      "toNodeId": "acknowledge_rfq"
+    },
+    {
+      "id": "t2",
+      "fromNodeId": "acknowledge_rfq",
+      "toNodeId": "draft_quote"
+    },
+    {
+      "id": "t3",
+      "fromNodeId": "draft_quote",
+      "toNodeId": "prepare_quote"
+    },
+    {
+      "id": "t4",
+      "fromNodeId": "prepare_quote",
+      "toNodeId": "quote_level"
+    },
+    {
+      "id": "t5",
+      "fromNodeId": "quote_level",
+      "toNodeId": "director_approval",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 18,
+          "lastBlock": 18,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "label": "Above ₦20m or 10%",
+      "condition": {
+        "any": [
+          {
+            "field": "record.quote_total",
+            "operator": "greater_than",
+            "value": {
+              "amountKobo": 2000000000,
+              "currency": "NGN"
+            }
+          },
+          {
+            "field": "record.discount_pct",
+            "operator": "greater_than",
+            "value": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "t6",
+      "fromNodeId": "quote_level",
+      "toNodeId": "manager_approval",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 18,
+          "lastBlock": 18,
+          "label": "SOP 3.4"
+        },
+        "isSuggestion": false
+      },
+      "label": "Above ₦5m or 5%, or low margin",
+      "condition": {
+        "all": [
+          {
+            "field": "record.quote_total",
+            "operator": "at_most",
+            "value": {
+              "amountKobo": 2000000000,
+              "currency": "NGN"
+            }
+          },
+          {
+            "field": "record.discount_pct",
+            "operator": "at_most",
+            "value": 10
+          },
+          {
+            "any": [
+              {
+                "field": "record.quote_total",
+                "operator": "greater_than",
+                "value": {
+                  "amountKobo": 500000000,
+                  "currency": "NGN"
+                }
+              },
+              {
+                "field": "record.discount_pct",
+                "operator": "greater_than",
+                "value": 5
+              },
+              {
+                "field": "record.margin_pct",
+                "operator": "less_than",
+                "value": 15
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "t7",
+      "fromNodeId": "quote_level",
+      "toNodeId": "client_review",
+      "isDefault": true,
+      "label": "Within Inside Sales limits"
+    },
+    {
+      "id": "t8",
+      "fromNodeId": "manager_approval",
+      "toNodeId": "client_review",
+      "approvalResult": "approved"
+    },
+    {
+      "id": "t9",
+      "fromNodeId": "manager_approval",
+      "toNodeId": "prepare_quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 21,
+          "lastBlock": 21,
+          "label": "SOP 3.7"
+        },
+        "isSuggestion": false
+      },
+      "approvalResult": "rejected",
+      "loop": {
+        "limit": 3,
+        "onLimit": {
+          "action": "escalate",
+          "roleId": "sales_manager"
+        }
+      }
+    },
+    {
+      "id": "t10",
+      "fromNodeId": "director_approval",
+      "toNodeId": "client_review",
+      "approvalResult": "approved"
+    },
+    {
+      "id": "t11",
+      "fromNodeId": "director_approval",
+      "toNodeId": "prepare_quote",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 21,
+          "lastBlock": 21,
+          "label": "SOP 3.7"
+        },
+        "isSuggestion": false
+      },
+      "approvalResult": "rejected",
+      "loop": {
+        "limit": 3,
+        "onLimit": {
+          "action": "escalate",
+          "roleId": "sales_manager"
+        }
+      }
+    },
+    {
+      "id": "t12",
+      "fromNodeId": "client_review",
+      "toNodeId": "quote_answered"
+    },
+    {
+      "id": "t13",
+      "fromNodeId": "quote_answered",
+      "toNodeId": "send_po",
+      "label": "Accepted",
+      "condition": {
+        "field": "record.quote_answer",
+        "operator": "equals",
+        "value": "accept"
+      }
+    },
+    {
+      "id": "t14",
+      "fromNodeId": "quote_answered",
+      "toNodeId": "prepare_quote",
+      "origin": {
+        "isSuggestion": true
+      },
+      "label": "Changes wanted",
+      "condition": {
+        "field": "record.quote_answer",
+        "operator": "equals",
+        "value": "change"
+      },
+      "loop": {
+        "limit": 5,
+        "onLimit": {
+          "action": "escalate",
+          "roleId": "sales_manager"
+        }
+      }
+    },
+    {
+      "id": "t15",
+      "fromNodeId": "quote_answered",
+      "toNodeId": "lost",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 22,
+          "lastBlock": 22,
+          "label": "SOP 3.8"
+        },
+        "isSuggestion": false
+      },
+      "isDefault": true,
+      "label": "Declined"
+    },
+    {
+      "id": "t16",
+      "fromNodeId": "send_po",
+      "toNodeId": "check_po_items"
+    },
+    {
+      "id": "t17",
+      "fromNodeId": "check_po_items",
+      "toNodeId": "compare_po"
+    },
+    {
+      "id": "t18",
+      "fromNodeId": "compare_po",
+      "toNodeId": "po_ok"
+    },
+    {
+      "id": "t19",
+      "fromNodeId": "po_ok",
+      "toNodeId": "check_stock",
+      "condition": {
+        "field": "record.po_matches",
+        "operator": "equals",
+        "value": true
+      }
+    },
+    {
+      "id": "t20",
+      "fromNodeId": "po_ok",
+      "toNodeId": "settle_po",
+      "isDefault": true,
+      "label": "PO mismatch"
+    },
+    {
+      "id": "t21",
+      "fromNodeId": "settle_po",
+      "toNodeId": "send_po",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 26,
+          "lastBlock": 26,
+          "label": "SOP 4.3"
+        },
+        "isSuggestion": false
+      },
+      "loop": {
+        "limit": 2,
+        "onLimit": {
+          "action": "open_case",
+          "roleId": "inside_sales"
+        }
+      }
+    },
+    {
+      "id": "t22",
+      "fromNodeId": "check_stock",
+      "toNodeId": "stock_ok"
+    },
+    {
+      "id": "t23",
+      "fromNodeId": "stock_ok",
+      "toNodeId": "payment_route",
+      "condition": {
+        "field": "record.in_stock",
+        "operator": "equals",
+        "value": true
+      }
+    },
+    {
+      "id": "t24",
+      "fromNodeId": "stock_ok",
+      "toNodeId": "agree_date",
+      "isDefault": true,
+      "label": "Not in stock"
+    },
+    {
+      "id": "t25",
+      "fromNodeId": "agree_date",
+      "toNodeId": "check_stock",
+      "origin": {
+        "isSuggestion": true
+      },
+      "loop": {
+        "limit": 3,
+        "onLimit": {
+          "action": "escalate",
+          "roleId": "sales_manager"
+        }
+      }
+    },
+    {
+      "id": "t26",
+      "fromNodeId": "payment_route",
+      "toNodeId": "approve_instalments",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 31,
+          "lastBlock": 31,
+          "label": "SOP 5.3"
+        },
+        "isSuggestion": false
+      },
+      "label": "Instalments, not a first order",
+      "condition": {
+        "all": [
+          {
+            "field": "record.payment_terms",
+            "operator": "equals",
+            "value": "instalments"
+          },
+          {
+            "field": "record.is_first_order",
+            "operator": "equals",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "t27",
+      "fromNodeId": "payment_route",
+      "toNodeId": "confirm_full_payment",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 29,
+          "lastBlock": 29,
+          "label": "SOP 5.1"
+        },
+        "isSuggestion": false
+      },
+      "isDefault": true
+    },
+    {
+      "id": "t28",
+      "fromNodeId": "approve_instalments",
+      "toNodeId": "confirm_down_payment",
+      "approvalResult": "approved"
+    },
+    {
+      "id": "t29",
+      "fromNodeId": "approve_instalments",
+      "toNodeId": "confirm_full_payment",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 29,
+          "lastBlock": 29,
+          "label": "SOP 5.1"
+        },
+        "isSuggestion": false
+      },
+      "approvalResult": "rejected"
+    },
+    {
+      "id": "t30",
+      "fromNodeId": "confirm_full_payment",
+      "toNodeId": "prepare_delivery"
+    },
+    {
+      "id": "t31",
+      "fromNodeId": "confirm_down_payment",
+      "toNodeId": "prepare_delivery"
+    },
+    {
+      "id": "t32",
+      "fromNodeId": "prepare_delivery",
+      "toNodeId": "pack_goods"
+    },
+    {
+      "id": "t33",
+      "fromNodeId": "prepare_delivery",
+      "toNodeId": "book_vehicle"
+    },
+    {
+      "id": "t34",
+      "fromNodeId": "pack_goods",
+      "toNodeId": "ready"
+    },
+    {
+      "id": "t35",
+      "fromNodeId": "book_vehicle",
+      "toNodeId": "ready"
+    },
+    {
+      "id": "t36",
+      "fromNodeId": "ready",
+      "toNodeId": "release_goods"
+    },
+    {
+      "id": "t37",
+      "fromNodeId": "release_goods",
+      "toNodeId": "deliver"
+    },
+    {
+      "id": "t38",
+      "fromNodeId": "deliver",
+      "toNodeId": "delivery_ok"
+    },
+    {
+      "id": "t39",
+      "fromNodeId": "delivery_ok",
+      "toNodeId": "instalments_left",
+      "condition": {
+        "field": "record.delivery_result",
+        "operator": "equals",
+        "value": "delivered"
+      }
+    },
+    {
+      "id": "t40",
+      "fromNodeId": "delivery_ok",
+      "toNodeId": "rebook_delivery",
+      "isDefault": true,
+      "label": "Delivery failed"
+    },
+    {
+      "id": "t41",
+      "fromNodeId": "rebook_delivery",
+      "toNodeId": "deliver",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 38,
+          "lastBlock": 38,
+          "label": "SOP 6.4"
+        },
+        "isSuggestion": false
+      },
+      "loop": {
+        "limit": 2,
+        "onLimit": {
+          "action": "open_case",
+          "roleId": "fulfilment"
+        }
+      }
+    },
+    {
+      "id": "t42",
+      "fromNodeId": "instalments_left",
+      "toNodeId": "collect_instalments",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 41,
+          "lastBlock": 41,
+          "label": "SOP 7.2"
+        },
+        "isSuggestion": false
+      },
+      "condition": {
+        "field": "step.approve_instalments.outcome",
+        "operator": "equals",
+        "value": "approved"
+      }
+    },
+    {
+      "id": "t43",
+      "fromNodeId": "instalments_left",
+      "toNodeId": "closed",
+      "isDefault": true
+    },
+    {
+      "id": "t44",
+      "fromNodeId": "collect_instalments",
+      "toNodeId": "closed"
+    }
+  ],
+  "rules": [
+    {
+      "id": "sod_quote",
+      "name": "Nobody approves a quote that they prepared",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 21,
+          "lastBlock": 21,
+          "label": "SOP 3.7"
+        },
+        "isSuggestion": false
+      },
+      "type": "segregation",
+      "nodeIds": [
+        "prepare_quote",
+        "manager_approval",
+        "director_approval"
+      ]
+    },
+    {
+      "id": "sod_full_payment",
+      "name": "Nobody confirms the payment of a quote that they prepared",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 32,
+          "lastBlock": 32,
+          "label": "SOP 5.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "segregation",
+      "nodeIds": [
+        "prepare_quote",
+        "confirm_full_payment"
+      ]
+    },
+    {
+      "id": "sod_down_payment",
+      "name": "Nobody confirms the down payment of a quote that they prepared",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 32,
+          "lastBlock": 32,
+          "label": "SOP 5.4"
+        },
+        "isSuggestion": false
+      },
+      "type": "segregation",
+      "nodeIds": [
+        "prepare_quote",
+        "confirm_down_payment"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "full_payment_late",
+      "name": "Full payment is late",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 33,
+          "lastBlock": 33,
+          "label": "SOP 5.5"
+        },
+        "isSuggestion": false
+      },
+      "nodeId": "confirm_full_payment",
+      "after": "P7D",
+      "roleId": "fulfilment"
+    },
+    {
+      "id": "down_payment_late",
+      "name": "Down payment is late",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 33,
+          "lastBlock": 33,
+          "label": "SOP 5.5"
+        },
+        "isSuggestion": false
+      },
+      "nodeId": "confirm_down_payment",
+      "after": "P7D",
+      "roleId": "fulfilment"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "quote_time",
+      "name": "RFQ to quote time",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 45,
+          "lastBlock": 45,
+          "label": "SOP 9.1"
+        },
+        "isSuggestion": false
+      },
+      "unit": "duration",
+      "fromNodeId": "rfq_in",
+      "toNodeId": "client_review",
+      "target": "PT24H",
+      "lowerIsBetter": true
+    },
+    {
+      "id": "release_time",
+      "name": "Payment to release time",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 46,
+          "lastBlock": 46,
+          "label": "SOP 9.2"
+        },
+        "isSuggestion": false
+      },
+      "unit": "duration",
+      "fromNodeId": "prepare_delivery",
+      "toNodeId": "deliver",
+      "target": "PT48H",
+      "lowerIsBetter": true
+    }
+  ],
+  "sources": [
+    {
+      "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+      "name": "SYNTHETIC procurement and sales procedure (synthetic-procurement-sales.md)",
+      "uploadedAt": "2026-12-26T00:00:00Z"
+    }
+  ]
+}

@@ -81,7 +81,7 @@ class Blueprint(BaseModel):
     nodes: list[Node]
     transitions: list[Transition]
     rules: list[Rule]
-    exceptions: list[Exception]
+    exceptions: list[ProcessException]
     metrics: list[Metric]
     sources: list[Source]
 
@@ -157,18 +157,6 @@ class EndNode(BaseModel):
     type: Literal["end"]
     stateId: Id
     outcome: Annotated[str | None, Field(min_length=1)] = None
-
-
-class Exception(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    id: Id
-    name: Name
-    origin: Origin | None = None
-    nodeId: Id
-    after: Duration
-    roleId: Id
 
 
 class FieldModel(BaseModel):
@@ -344,6 +332,18 @@ class Process(BaseModel):
             description="Role told when Finance has not decided within 48 business hours. Needed when the process has a payment step."
         ),
     ] = None
+
+
+class ProcessException(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: Id
+    name: Name
+    origin: Origin | None = None
+    nodeId: Id
+    after: Duration
+    roleId: Id
 
 
 class RecordType(BaseModel):
@@ -600,7 +600,6 @@ Condition2.model_rebuild()
 Condition.model_rebuild()
 DecisionNode.model_rebuild()
 EndNode.model_rebuild()
-Exception.model_rebuild()
 FieldModel.model_rebuild()
 FormField.model_rebuild()
 Loop.model_rebuild()
@@ -608,6 +607,7 @@ Metric.model_rebuild()
 Origin.model_rebuild()
 ParallelJoinNode.model_rebuild()
 ParallelSplitNode.model_rebuild()
+ProcessException.model_rebuild()
 RecordType.model_rebuild()
 Role.model_rebuild()
 Rule.model_rebuild()
