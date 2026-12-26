@@ -64,6 +64,9 @@ function simplifyForQuicktype(value) {
   return rest;
 }
 
+const allowsNull = (file) =>
+  readFileSync(join("/contracts", file), "utf8").includes('"null"');
+
 // JSON carries dates as text, so TypeScript must not claim to receive Date objects.
 function simplifyForTypeScript(value) {
   const simple = simplifyForQuicktype(value);
@@ -124,11 +127,17 @@ const generate = {
       const code = quicktype(schemas, "go", simplifyForQuicktype, [
         "--package",
         "schema",
-        "--just-types-and-package",
       ]);
+      // quicktype writes an unset choice of types as null, which no schema allows.
+      if (schemas.some(allowsNull))
+        throw new Error("The Go types cannot tell null from not sent.");
+      const omitEmpty = code.replace(
+        /(\*\S+\s+`json:"[^",]+)"`/g,
+        '$1,omitempty"`',
+      );
       write(
         join(output, "schema", "schema.gen.go"),
-        `// ${HEADER}\n\n${code.replace(/^[\s\S]*?(?=^package )/m, "")}`,
+        `// ${HEADER}\n\n${omitEmpty.replace(/^[\s\S]*?(?=^package )/m, "")}`,
       );
     }
     run("gofmt", ["-w", output]);

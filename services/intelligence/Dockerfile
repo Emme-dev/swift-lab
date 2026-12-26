@@ -1,11 +1,14 @@
 FROM python:3.12-slim AS base
 WORKDIR /workspace/services/intelligence
+ENV PYTHONPATH=/workspace/services/intelligence/src
+COPY services/intelligence/requirements.txt ./
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements.txt && pip check
 COPY services/intelligence/pyproject.toml ./
 COPY services/intelligence/src ./src
-RUN pip install --no-cache-dir .
 
 FROM base AS dev
-RUN pip install --no-cache-dir '.[dev]'
+COPY services/intelligence/requirements-dev.txt ./
+RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements-dev.txt && pip check
 COPY services/intelligence/tests ./tests
 COPY tests/fixtures/sops ./fixtures/sops
 

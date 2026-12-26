@@ -5,6 +5,7 @@ RUN go mod download
 RUN go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 \
     && go install github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3
 COPY services/core/ ./
+COPY contracts/samples/ /workspace/contracts/samples/
 
 FROM dev AS build
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/core ./cmd/api

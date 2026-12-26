@@ -83,6 +83,7 @@ They share PostgreSQL, NATS JetStream, object storage and Redis, each with separ
 **Rules for dependencies**
 
 - Pin exact versions with lock files. Python packages are also pinned by hash.
+- CI looks up every lock file in the public OSV database with osv-scanner, and fails on any known vulnerability. A new report can therefore fail a build without a code change. Upgrade the package. An exception needs the product owner's approval.
 - Check the licence and support status before adding or upgrading anything.
 - Use supported language versions only.
 - The web app uses ESLint 10. Three plugins inside the Next.js rules (`eslint-plugin-react`, `eslint-plugin-import` and `eslint-plugin-jsx-a11y`) do not list it as supported yet, so npm prints warnings. Check this again at each Next.js upgrade.
@@ -716,8 +717,6 @@ The repository already has a skeleton. These points differ from this document an
 | Item now | Change | Phase |
 | --- | --- | --- |
 | The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
-| Python dependencies have version ranges and no lock file | Add a lock file with hashes | 1 |
-| CI has a secret scan but no dependency scan | Add it | 1 |
 | Payments has no connection to NATS | Join NATS to the payments network, with rights per service | 1 |
 | Each service user owns its database schema | Split migration and running users | 2 |
 | Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |

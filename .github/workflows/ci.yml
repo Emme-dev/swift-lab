@@ -21,6 +21,17 @@ jobs:
       - run: npm ci
       - run: npm run check
 
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # osv-scanner 2.8.1 looks up every lock file in the public OSV database.
+      - run: >
+          docker run --rm --volume "$PWD:/src:ro"
+          ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
+          scan source --recursive /src
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

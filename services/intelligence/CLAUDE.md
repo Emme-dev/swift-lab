@@ -25,6 +25,20 @@ This service processes SOPs, runs agents and calculates KPIs. Read `docs/ARCHITE
 - Cache keys and searches always include the tenant.
 - Never log prompts, model replies or document text.
 
+## Dependencies
+
+`pyproject.toml` lists the allowed ranges. `requirements.txt` and `requirements-dev.txt` hold the exact versions with hashes, and images install only from them. After changing `pyproject.toml`, run this in Git Bash from the repository root:
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo/services/intelligence \
+  -e CUSTOM_COMPILE_COMMAND="see services/intelligence/CLAUDE.md" python:3.12-slim sh -c '
+    pip install -q pip-tools==7.7.0
+    pip-compile -q --generate-hashes --no-emit-index-url --strip-extras -o requirements.txt pyproject.toml
+    pip-compile -q --generate-hashes --no-emit-index-url --strip-extras --extra dev -c requirements.txt -o requirements-dev.txt pyproject.toml'
+```
+
+It keeps the versions already in the files. Add `--upgrade` to both commands to move to newer ones.
+
 ## Code and tests
 
 - Code lives in `src/swift_lab_intelligence/`: `intake`, `gateway`, `agents`, `analytics` and `generated`.

@@ -46,7 +46,6 @@ func main() {
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
-	router.Use(middleware.RealIP)
 	router.Use(middleware.Recoverer)
 	router.Use(requestLogger(logger))
 	router.Mount("/", healthhttp.NewRouter(pool, nc, logger))

@@ -23,14 +23,22 @@ export interface BrowserUpdate {
     type:          Type;
 }
 
-export interface Data {
-    event:             Event;
-    recipientUserIds?: string[];
-    subjectId?:        string;
-    subjectType?:      string;
-    sessionIds?:       string[];
+export type Data = RecipientUserIDSData | SessionIDSData;
+
+export interface RecipientUserIDSData {
+    event:            RecipientUserIDSDataEvent;
+    recipientUserIds: [string, ...string[]];
+    subjectId:        string;
+    subjectType:      string;
 }
 
-export type Event = "intake_job.updated" | "draft.updated" | "task.updated" | "record.updated" | "notification.created" | "session.ended";
+export type RecipientUserIDSDataEvent = "intake_job.updated" | "draft.updated" | "task.updated" | "record.updated" | "notification.created";
+
+export interface SessionIDSData {
+    event:      SessionIDSDataEvent;
+    sessionIds: [string, ...string[]];
+}
+
+export type SessionIDSDataEvent = "session.ended";
 
 export type Type = "notify.user";

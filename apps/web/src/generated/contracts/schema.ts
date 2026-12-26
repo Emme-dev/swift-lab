@@ -6,21 +6,21 @@
  * before approval.
  */
 export interface Blueprint {
-    agents:        AgentElement[];
-    exceptions:    ExceptionElement[];
-    metrics:       MetricElement[];
-    nodes:         NodeElement[];
+    agents:        Agent[];
+    exceptions:    ProcessException[];
+    metrics:       Metric[];
+    nodes:         Node[];
     process:       Process;
-    recordTypes:   RecordTypeElement[];
-    roles:         RoleElement[];
-    rules:         RuleElement[];
+    recordTypes:   RecordType[];
+    roles:         Role[];
+    rules:         Rule[];
     schemaVersion: SchemaVersion;
-    sources:       SourceElement[];
-    states:        StateElement[];
-    transitions:   TransitionElement[];
+    sources:       Source[];
+    states:        State[];
+    transitions:   Transition[];
 }
 
-export interface AgentElement {
+export interface Agent {
     fallbackRoleId: string;
     goal:           string;
     id:             string;
@@ -40,10 +40,10 @@ export interface Origin {
      */
     isSuggestion:  boolean;
     isUnresolved?: boolean;
-    source?:       OriginSource;
+    source?:       SourceAnchor;
 }
 
-export interface OriginSource {
+export interface SourceAnchor {
     documentId: string;
     firstBlock: number;
     label?:     string;
@@ -54,26 +54,26 @@ export interface OriginSource {
 /**
  * What happens when a step is still open after a time. The step stays open.
  */
-export interface ExceptionElement {
+export interface ProcessException {
     after:   string;
     id:      string;
     name:    string;
     nodeId:  string;
-    onLate:  OnLate;
+    onLate:  Escalation;
     origin?: Origin;
 }
 
 /**
  * Tells the role, or opens a case for it.
  */
-export interface OnLate {
+export interface Escalation {
     action: OnLateAction;
     roleId: string;
 }
 
 export type OnLateAction = "escalate" | "open_case";
 
-export interface MetricElement {
+export interface Metric {
     fromNodeId:    string;
     id:            string;
     lowerIsBetter: boolean;
@@ -90,57 +90,25 @@ export type Unit = "duration" | "percent" | "count";
  * A step. When the record reaches it and it starts, the record takes the state in stateId.
  * Without stateId the state stays as it is.
  */
-export interface NodeElement {
-    form?:     FormElement[];
-    id:        string;
-    name:      string;
-    origin?:   Origin;
-    stateId?:  string;
-    triggers?: TriggerElement[];
-    type:      NodeType;
-    /**
-     * The step cannot be undone, such as a delivery. If it has not started, it is held while
-     * Finance decides on a cancellation.
-     */
-    isIrreversible?: boolean;
-    /**
-     * An agent can never work on a payment step.
-     */
-    isPayment?:       boolean;
-    roleId?:          string;
-    timeLimit?:       string;
-    delegateRoleId?:  string;
-    action?:          string;
-    agentId?:         string;
-    autonomyLevel?:   number;
-    fallbackRoleId?:  string;
-    grantedFieldIds?: string[];
-    count?:           number;
-    mode?:            Mode;
-    splitNodeId?:     string;
-    dateFieldId?:     string;
-    duration?:        string;
-    eventName?:       string;
-    inputMapping?:    InputMappingElement[];
-    outputMapping?:   InputMappingElement[];
-    processKey?:      string;
-    outcome?:         string;
+export type Node = StartNode | TaskNode | ApprovalNode | AgentTaskNode | DecisionNode | ParallelSplitNode | ParallelJoinNode | WaitNode | SubprocessNode | EndNode;
+
+export interface StartNode {
+    form?:    FormField[];
+    id:       string;
+    name:     string;
+    origin?:  Origin;
+    stateId?: string;
+    triggers: [Trigger, ...Trigger[]];
+    type:     "start";
 }
 
-export interface FormElement {
+export interface FormField {
     fieldId:     string;
     isReadOnly?: boolean;
     isRequired?: boolean;
 }
 
-export interface InputMappingElement {
-    from: string;
-    to:   string;
-}
-
-export type Mode = "all" | "any" | "count";
-
-export interface TriggerElement {
+export interface Trigger {
     schedule?: Schedule;
     type:      TriggerType;
 }
@@ -152,7 +120,132 @@ export interface Schedule {
 
 export type TriggerType = "form" | "portal_form" | "email" | "api" | "schedule";
 
-export type NodeType = "start" | "task" | "approval" | "agent_task" | "decision" | "parallel_split" | "parallel_join" | "wait" | "subprocess" | "end";
+export interface TaskNode {
+    form: FormField[];
+    id:   string;
+    /**
+     * The step cannot be undone, such as a delivery. If it has not started, it is held while
+     * Finance decides on a cancellation.
+     */
+    isIrreversible?: boolean;
+    isPayment?:      boolean;
+    name:            string;
+    origin?:         Origin;
+    roleId?:         string;
+    stateId?:        string;
+    timeLimit?:      string;
+    type:            "task";
+}
+
+export interface ApprovalNode {
+    delegateRoleId?: string;
+    id:              string;
+    /**
+     * The step cannot be undone, such as a delivery. If it has not started, it is held while
+     * Finance decides on a cancellation.
+     */
+    isIrreversible?: boolean;
+    isPayment?:      boolean;
+    name:            string;
+    origin?:         Origin;
+    roleId?:         string;
+    stateId?:        string;
+    timeLimit?:      string;
+    type:            "approval";
+}
+
+export interface AgentTaskNode {
+    action:          string;
+    agentId?:        string;
+    autonomyLevel:   number;
+    fallbackRoleId?: string;
+    grantedFieldIds: string[];
+    id:              string;
+    /**
+     * The step cannot be undone, such as a delivery. If it has not started, it is held while
+     * Finance decides on a cancellation.
+     */
+    isIrreversible?: boolean;
+    /**
+     * An agent can never work on a payment step.
+     */
+    isPayment:  boolean;
+    name:       string;
+    origin?:    Origin;
+    stateId?:   string;
+    timeLimit?: string;
+    type:       "agent_task";
+}
+
+export interface DecisionNode {
+    id:       string;
+    name:     string;
+    origin?:  Origin;
+    stateId?: string;
+    type:     "decision";
+}
+
+export interface ParallelSplitNode {
+    id:       string;
+    name:     string;
+    origin?:  Origin;
+    stateId?: string;
+    type:     "parallel_split";
+}
+
+export interface ParallelJoinNode {
+    count?:      number;
+    id:          string;
+    mode:        Mode;
+    name:        string;
+    origin?:     Origin;
+    splitNodeId: string;
+    stateId?:    string;
+    type:        "parallel_join";
+}
+
+export type Mode = "all" | "any" | "count";
+
+export interface WaitNode {
+    dateFieldId?: string;
+    duration?:    string;
+    eventName?:   string;
+    id:           string;
+    name:         string;
+    origin?:      Origin;
+    stateId?:     string;
+    type:         "wait";
+}
+
+export interface SubprocessNode {
+    id:           string;
+    inputMapping: Mapping[];
+    /**
+     * The step cannot be undone, such as a delivery. If it has not started, it is held while
+     * Finance decides on a cancellation.
+     */
+    isIrreversible?: boolean;
+    name:            string;
+    origin?:         Origin;
+    outputMapping:   Mapping[];
+    processKey:      string;
+    stateId?:        string;
+    type:            "subprocess";
+}
+
+export interface Mapping {
+    from: string;
+    to:   string;
+}
+
+export interface EndNode {
+    id:       string;
+    name:     string;
+    origin?:  Origin;
+    outcome?: string;
+    stateId:  string;
+    type:     "end";
+}
 
 export interface Process {
     /**
@@ -170,15 +263,15 @@ export interface Process {
     name:                               string;
 }
 
-export interface RecordTypeElement {
-    fields:       FieldElement[];
+export interface RecordType {
+    fields:       Field[];
     graphEntity?: Entity;
     id:           string;
     name:         string;
     origin?:      Origin;
 }
 
-export interface FieldElement {
+export interface Field {
     /**
      * This field holds the quote or invoice amount. Only a money field can have it.
      */
@@ -194,11 +287,11 @@ export interface FieldElement {
      */
     isPayment?:  boolean;
     isRequired:  boolean;
-    itemFields?: FieldElement[];
+    itemFields?: [Field, ...Field[]];
     max?:        number;
     min?:        number;
     name:        string;
-    options?:    Option[];
+    options?:    [Option, ...Option[]];
     origin?:     Origin;
     refEntity?:  Entity;
     type:        FieldType;
@@ -218,7 +311,7 @@ export type Entity = "Person" | "Organisation" | "Order" | "Case" | "Document";
 
 export type FieldType = "text" | "long_text" | "number" | "percent" | "money" | "date" | "date_time" | "boolean" | "enum" | "file" | "reference" | "list";
 
-export interface RoleElement {
+export interface Role {
     /**
      * People with this role see business amounts and the payment status. Missing means no.
      */
@@ -229,13 +322,13 @@ export interface RoleElement {
     origin?:        Origin;
 }
 
-export interface RuleElement {
+export interface Rule {
     id:   string;
     name: string;
     /**
      * No person may act on more than one of these steps for the same record.
      */
-    nodeIds: string[];
+    nodeIds: [string, string, ...string[]];
     origin?: Origin;
     type:    RuleType;
 }
@@ -244,13 +337,13 @@ export type RuleType = "segregation";
 
 export type SchemaVersion = "1.0";
 
-export interface SourceElement {
+export interface Source {
     documentId: string;
     name:       string;
     uploadedAt: string;
 }
 
-export interface StateElement {
+export interface State {
     id:              string;
     isClientVisible: boolean;
     name:            string;
@@ -259,7 +352,7 @@ export interface StateElement {
 /**
  * A path between two steps. Only a path that leaves a decision may have onTaken.
  */
-export interface TransitionElement {
+export interface Transition {
     approvalResult?: ApprovalResult;
     condition?:      Condition;
     fromNodeId:      string;
@@ -267,30 +360,42 @@ export interface TransitionElement {
     isDefault?:      boolean;
     label?:          string;
     loop?:           Loop;
-    onTaken?:        OnTaken;
+    onTaken?:        OpenCase;
     origin?:         Origin;
     toNodeId:        string;
 }
 
 export type ApprovalResult = "approved" | "rejected";
 
+export interface AnyCondition {
+    any: [Condition, ...Condition[]];
+}
+
+export interface AllCondition {
+    all: [Condition, ...Condition[]];
+}
+
 /**
  * Compares a field with a fixed value or with another field. The core checks that both
  * sides have the same type. Money is compared in whole kobo and in the same currency.
  */
-export interface Condition {
+export type Condition = Comparison | AllCondition | AnyCondition;
+
+/**
+ * Compares a field with a fixed value or with another field. The core checks that both
+ * sides have the same type. Money is compared in whole kobo and in the same currency.
+ */
+export interface Comparison {
     /**
      * A record field, or an output of an earlier step. No other value can be used.
      */
-    field?:    string;
-    operator?: Operator;
+    field:    string;
+    operator: Operator;
     /**
      * The field to compare with, instead of a fixed value.
      */
     otherField?: string;
-    value?:      string[] | boolean | ValueClass | number | string;
-    all?:        Condition[];
-    any?:        Condition[];
+    value?:      [string, ...string[]] | boolean | Money | number | string;
 }
 
 export type Operator = "equals" | "not_equals" | "greater_than" | "at_least" | "less_than" | "at_most" | "is_one_of" | "is_empty" | "is_not_empty";
@@ -298,20 +403,20 @@ export type Operator = "equals" | "not_equals" | "greater_than" | "at_least" | "
 /**
  * Whole kobo, never naira. 5 million naira is 500000000.
  */
-export interface ValueClass {
+export interface Money {
     amountKobo: number;
     currency:   string;
 }
 
 export interface Loop {
     limit:   number;
-    onLimit: OnLate;
+    onLimit: Escalation;
 }
 
 /**
  * Opens a case for the role. The record moves on along this path when the case is resolved.
  */
-export interface OnTaken {
+export interface OpenCase {
     action: OnTakenAction;
     roleId: string;
 }
