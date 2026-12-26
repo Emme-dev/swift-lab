@@ -291,7 +291,10 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 
 - Change the contract first, regenerate, then change the services.
 - Generated files are committed and never edited by hand. CI regenerates them and fails if they differ.
-- Each contract is generated only where it is used. Payment types never appear in intelligence or the web app.
+- One command, `npm run contracts:generate`, runs every generator in one Docker container with pinned versions and no network. Only Node and Docker are needed. The same input always gives the same files.
+- `contracts/targets.json` lists the services that get each contract. A contract without an entry fails the build.
+- **Payment isolation is part of the build.** Payment types are generated only for the core and payments. The check fails if a payment contract is given to another service, if an ordinary contract contains payment data, or if a payment type appears in the code of intelligence, real-time or the web app.
+- Fields that a request can clear use a type with three states: not sent, `null` and a value.
 - Generated types do not replace checking. Incoming API data and messages are validated when they arrive.
 - The public API is `/api/v1`. New optional fields are allowed. A breaking change needs `/api/v2`.
 - Messages and Blueprints carry a schema version. Consumers support the current and previous versions during a release.
@@ -603,7 +606,10 @@ swift-lab/
   services/realtime/
     src/  tests/
   contracts/
-    openapi/  json-schema/  scripts/
+    openapi/  json-schema/  samples/
+    targets.json          which service gets which contract
+    generator/            the container with the pinned generators
+    scripts/              generate and check
   deploy/                 Compose files, database set-up, cloud configuration
   docs/
 ```
@@ -686,11 +692,7 @@ The repository already has a skeleton. These points differ from this document an
 | Item now | Change | Phase |
 | --- | --- | --- |
 | Both Go services use Go 1.24, which no longer receives security fixes | Move to a supported version | 1 |
-| Go contract types are generated only for the core, and every contract is generated for every language | Choose the targets per contract. Keep payment types out of intelligence and the web app | 1 |
-| The generator needs Go and Python on the computer that runs the check | Run each tool in a container with a pinned version | 1 |
-| The Go generator does not support OpenAPI 3.1, and fails on the 5 fields that can be cleared with `null` | Use a version or tool that does | 1 |
-| Generated Python has the time in its header and does not match our formatter, so the "is it current" check always fails | Turn the time off and format the output | 1 |
-| The generator ignores schemas in subfolders, so it skips the queue messages | Include `json-schema/messages/` | 1 |
+| The Go generator, oapi-codegen 2.4.1, warns that it does not fully support OpenAPI 3.1. The 5 clearable fields carry a marker (`x-go-type`) so that they work | Keep it, or choose an upgrade. The markers can go after an upgrade | Open |
 | The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
 | Python dependencies have version ranges and no lock file | Add a lock file with hashes | 1 |
 | CI has a secret scan but no dependency scan | Add it | 1 |
