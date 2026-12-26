@@ -100,13 +100,16 @@ const generate = {
     const imports = openapi
       .map(({ file, name }) => `  ./${basename(file)}: ${goPackage(name)}\n`)
       .join("");
+    const unions = JSON.stringify(
+      readFileSync("/generator/templates/union.tmpl", "utf8"),
+    );
     for (const { file, name } of openapi) {
       const path = join(output, name, `${name}.gen.go`);
       mkdirSync(dirname(path), { recursive: true });
       const config = join(work, `${name}.yaml`);
       writeFileSync(
         config,
-        `package: ${name}\ngenerate:\n  models: true\noutput: ${path}\noutput-options:\n  skip-prune: true\nimport-mapping:\n${imports}`,
+        `package: ${name}\ngenerate:\n  models: true\noutput: ${path}\noutput-options:\n  skip-prune: true\n  user-templates:\n    union.tmpl: ${unions}\nimport-mapping:\n${imports}`,
       );
       run("oapi-codegen", ["-config", config, join("/contracts", file)]);
       if (readFileSync(path, "utf8").includes("Nullable[")) {

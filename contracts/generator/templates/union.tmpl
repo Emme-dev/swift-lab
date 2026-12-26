@@ -1,0 +1,32 @@
+{{/* Bodies that may have one of several shapes, using only the standard library. The tool's own
+template needs the package github.com/oapi-codegen/runtime. A union with a discriminator, or with
+fields of its own, is not handled: the line below is not valid Go, so generation stops. */ -}}
+{{range .Types}}
+{{$typeName := .TypeName -}}
+{{if or .Schema.Discriminator (ne 0 (len .Schema.Properties)) .Schema.HasAdditionalProperties}}
+contracts/generator/templates/union.tmpl does not support {{$typeName}}
+{{end}}
+{{range .Schema.UnionElements}}
+// As{{.Method}} reads the body as {{.}}. It does not check the contract's rules.
+func (t {{$typeName}}) As{{.Method}}() ({{.}}, error) {
+	var body {{.}}
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// From{{.Method}} replaces the body with v.
+func (t *{{$typeName}}) From{{.Method}}(v {{.}}) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+{{end}}
+// MarshalJSON writes the body as it was read or set.
+func (t {{$typeName}}) MarshalJSON() ([]byte, error) { return t.union.MarshalJSON() }
+
+// UnmarshalJSON keeps the body until one of the As functions reads it.
+func (t *{{$typeName}}) UnmarshalJSON(b []byte) error { return t.union.UnmarshalJSON(b) }
+{{end}}

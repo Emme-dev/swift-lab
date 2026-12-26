@@ -120,8 +120,8 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Add Docker Compose for the services, PostgreSQL with pgvector, NATS JetStream, SeaweedFS, Redis and ClamAV.
 8. Place payments on its own network that only the core can reach.
 9. Add pull-request checks: lint, types, unit tests, generated-code check, secret scan and dependency scan.
-10. Move both Go services to Go 1.27 and upgrade oapi-codegen from 2.4.1 to 2.9.0 in the same task. Remove the field markers (`x-go-type`) if they are no longer needed, and run all checks again.
-11. In the same phase, update the CI actions that still use Node.js 20 (`actions/checkout`, `actions/setup-node` and `gitleaks/gitleaks-action`) and move the web app from ESLint 9 to the current version. Check first that the Next.js rules support it.
+10. Move both Go services to Go 1.27 and upgrade oapi-codegen from 2.4.1 to 2.9.0 in the same task. Remove the field markers (`x-go-type`) if they are no longer needed, and run all checks again. Done. The markers are still needed (`ARCHITECTURE.md` section 7).
+11. In the same phase, update the CI actions that still use Node.js 20 (`actions/checkout`, `actions/setup-node` and `gitleaks/gitleaks-action`) and move the web app from ESLint 9 to the current version. Check first that the Next.js rules support it. Done.
 
 **Services and folders.** All of `services/`, `apps/web`, `contracts/`, `deploy/` and the CI configuration.
 

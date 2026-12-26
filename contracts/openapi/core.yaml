@@ -913,12 +913,14 @@ paths:
                     - type: "null"
                   x-go-type: Nullable[string]
                   x-go-type-skip-optional-pointer: true
+                  x-omitempty: true
                 branchId:
                   anyOf:
                     - $ref: "#/components/schemas/Uuid"
                     - type: "null"
                   x-go-type: Nullable[string]
                   x-go-type-skip-optional-pointer: true
+                  x-omitempty: true
               additionalProperties: false
               minProperties: 1
       responses:
@@ -1282,6 +1284,7 @@ paths:
                     - type: "null"
                   x-go-type: Nullable[string]
                   x-go-type-skip-optional-pointer: true
+                  x-omitempty: true
               additionalProperties: false
               minProperties: 1
       responses:
@@ -6474,12 +6477,14 @@ paths:
                   format: double
                   x-go-type: Nullable[float64]
                   x-go-type-skip-optional-pointer: true
+                  x-omitempty: true
                 alertAfterDays:
                   type:
                     - integer
                     - "null"
                   x-go-type: Nullable[int]
                   x-go-type-skip-optional-pointer: true
+                  x-omitempty: true
                 isActive:
                   type: boolean
               additionalProperties: false
@@ -7817,7 +7822,7 @@ components:
     Uuid:
       type: string
       pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
-      example: 0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11
+      example: 00000000-0000-4000-8000-000000000001
       x-go-type: string
     Date:
       type: string

@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine AS dev
+FROM golang:1.27.5-alpine AS dev
 WORKDIR /workspace/services/payments
 RUN apk add --no-cache git
 COPY services/payments/go.mod services/payments/go.sum ./

@@ -85,6 +85,7 @@ They share PostgreSQL, NATS JetStream, object storage and Redis, each with separ
 - Pin exact versions with lock files. Python packages are also pinned by hash.
 - Check the licence and support status before adding or upgrading anything.
 - Use supported language versions only.
+- The web app uses ESLint 10. Three plugins inside the Next.js rules (`eslint-plugin-react`, `eslint-plugin-import` and `eslint-plugin-jsx-a11y`) do not list it as supported yet, so npm prints warnings. Check this again at each Next.js upgrade.
 - Prefer the standard library when the extra code is small.
 
 ## 3. Services and ownership
@@ -300,6 +301,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 | AI task inputs and results | `contracts/json-schema/` | Intelligence, and the core where it stores the result |
 
 - Change the contract first, regenerate, then change the services.
+- The Go generator (oapi-codegen 2.9.0) still needs the marker `x-go-type: Nullable` on a field that a request can clear with null. Without it, "not sent" and "cleared" look the same. Its template for bodies with several shapes is replaced by our own in `contracts/generator/templates/`, so that no extra runtime package is needed.
 - Generated files are committed and never edited by hand. CI regenerates them and fails if they differ.
 - One command, `npm run contracts:generate`, runs every generator in one Docker container with pinned versions and no network. Only Node and Docker are needed. The same input always gives the same files.
 - `contracts/targets.json` lists the services that get each contract. A contract without an entry fails the build.
@@ -713,8 +715,6 @@ The repository already has a skeleton. These points differ from this document an
 
 | Item now | Change | Phase |
 | --- | --- | --- |
-| Both Go services use Go 1.24, which no longer receives security fixes | Move both to Go 1.27 | 1 |
-| The Go generator, oapi-codegen 2.4.1, warns that it does not fully support OpenAPI 3.1. The 5 clearable fields carry a marker (`x-go-type`) so that they work | Upgrade to oapi-codegen 2.9.0 together with Go 1.27, remove the markers if they are no longer needed, and run all checks again | 1 |
 | The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
 | Python dependencies have version ranges and no lock file | Add a lock file with hashes | 1 |
 | CI has a secret scan but no dependency scan | Add it | 1 |

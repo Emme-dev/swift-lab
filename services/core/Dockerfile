@@ -1,4 +1,4 @@
-FROM golang:1.24-alpine AS dev
+FROM golang:1.27.5-alpine AS dev
 WORKDIR /workspace/services/core
 COPY services/core/go.mod services/core/go.sum ./
 RUN go mod download

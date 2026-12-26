@@ -70,3 +70,42 @@ func TestMoneyKeepsWholeKobo(t *testing.T) {
 		t.Errorf("amount = %d, want %d", got.AmountKobo, int64(kobo))
 	}
 }
+
+func TestGeneratedPatchKeepsThreeStatesApart(t *testing.T) {
+	for _, body := range []string{`{}`, `{"ownerUserId":null}`, `{"ownerUserId":"0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11"}`} {
+		var got api.UpdateDepartmentJSONBody
+		if err := json.Unmarshal([]byte(body), &got); err != nil {
+			t.Fatalf("unmarshal %s: %v", body, err)
+		}
+		encoded, err := json.Marshal(got)
+		if err != nil {
+			t.Fatalf("marshal %s: %v", body, err)
+		}
+		if string(encoded) != body {
+			t.Errorf("round trip = %s, want %s", encoded, body)
+		}
+	}
+}
+
+func TestBodyWithSeveralShapesIsKept(t *testing.T) {
+	const id = "0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11"
+	const body = `{"ids":["` + id + `"]}`
+	var got api.MarkNotificationsReadJSONBody
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	ids, err := got.AsMarkNotificationsReadJSONBody0()
+	if err != nil {
+		t.Fatalf("read ids: %v", err)
+	}
+	if len(ids.Ids) != 1 || ids.Ids[0] != id {
+		t.Errorf("ids = %v, want %s", ids.Ids, id)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(encoded) != body {
+		t.Errorf("round trip = %s, want %s", encoded, body)
+	}
+}

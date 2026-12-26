@@ -245,7 +245,7 @@ export interface components {
             /** Format: date-time */
             resolvedAt?: string;
         };
-        /** @example 0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11 */
+        /** @example 00000000-0000-4000-8000-000000000001 */
         Uuid: string;
         ErrorDetail: {
             field?: string;
