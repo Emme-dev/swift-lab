@@ -1,0 +1,23 @@
+{
+  "id": "0198a000-0000-7000-8000-000000000001",
+  "type": "agent.task.requested",
+  "schemaVersion": 1,
+  "tenantId": "0198a000-0000-7000-8000-000000000002",
+  "occurredAt": "2026-01-05T09:00:00Z",
+  "correlationId": "0198a000-0000-7000-8000-000000000003",
+  "data": {
+    "actionId": "0198a000-0000-7000-8000-000000000004",
+    "agentKey": "synthetic_sales_agent",
+    "action": "draft_reply",
+    "autonomyLevel": 1,
+    "goal": "SYNTHETIC: draft a reply that confirms the items.",
+    "input": { "items": [{ "name": "Synthetic item", "quantity": 2 }] },
+    "files": [],
+    "searchScope": {
+      "processIds": ["0198a000-0000-7000-8000-000000000005"],
+      "audience": "staff"
+    },
+    "outputSchema": { "name": "draft_reply", "version": 1 },
+    "expiresAt": "2026-01-05T10:00:00Z"
+  }
+}

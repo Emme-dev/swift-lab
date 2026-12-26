@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 const composeFile = "deploy/docker-compose.yml";
 const scriptFiles = [
   "scripts/check.mjs",
+  "scripts/dev-settings.mjs",
   "scripts/scan-staged.mjs",
+  "scripts/stack-up.mjs",
+  "scripts/test-guards.mjs",
+  "scripts/test-stack.mjs",
   "contracts/scripts/check.mjs",
   "contracts/scripts/fixtures.test.mjs",
   "contracts/scripts/generate.mjs",
@@ -20,18 +24,26 @@ for (const file of scriptFiles) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+const tests = spawnSync(
+  process.execPath,
+  ["--test", "scripts/dev-settings.test.mjs"],
+  { stdio: "inherit" },
+);
+if (tests.error) throw tests.error;
+if (tests.status !== 0) process.exit(tests.status ?? 1);
+
 const checks = [
   [
     "core-check",
     "sh",
     "-c",
-    'test -z "$(gofmt -l .)" && sqlc version && migrate -version && go vet ./... && go test ./...',
+    'test -z "$(gofmt -l .)" && sqlc version && migrate -version && go vet -tags integration ./... && go test ./...',
   ],
   [
     "payments-check",
     "sh",
     "-c",
-    'test -z "$(gofmt -l .)" && go vet ./... && go test ./...',
+    'test -z "$(gofmt -l .)" && go vet -tags integration ./... && go test ./...',
   ],
   [
     "intelligence-check",

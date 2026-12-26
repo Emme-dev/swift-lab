@@ -8,6 +8,8 @@ COPY apps/web/ ./
 COPY scripts/ /workspace/scripts/
 COPY contracts/scripts/ /workspace/contracts/scripts/
 COPY contracts/generator/ /workspace/contracts/generator/
+COPY contracts/samples/ /workspace/contracts/samples/
+COPY contracts/json-schema/blueprint.json /workspace/contracts/json-schema/
 
 FROM deps AS build
 COPY apps/web/ ./

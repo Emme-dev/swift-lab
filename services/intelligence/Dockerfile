@@ -11,6 +11,7 @@ COPY services/intelligence/requirements-dev.txt ./
 RUN pip install --no-cache-dir --no-deps --require-hashes -r requirements-dev.txt && pip check
 COPY services/intelligence/tests ./tests
 COPY tests/fixtures/sops ./fixtures/sops
+COPY contracts/samples/ /workspace/contracts/samples/
 
 FROM base AS runtime
 USER 10001:10001

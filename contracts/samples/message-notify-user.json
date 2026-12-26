@@ -1,0 +1,14 @@
+{
+  "id": "0198a000-0000-7000-8000-000000000011",
+  "type": "notify.user",
+  "schemaVersion": 1,
+  "tenantId": "0198a000-0000-7000-8000-000000000002",
+  "occurredAt": "2026-01-05T09:00:00Z",
+  "correlationId": "0198a000-0000-7000-8000-000000000003",
+  "data": {
+    "recipientUserIds": ["0198a000-0000-7000-8000-000000000012"],
+    "event": "task.updated",
+    "subjectType": "task",
+    "subjectId": "0198a000-0000-7000-8000-000000000013"
+  }
+}

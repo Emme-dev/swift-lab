@@ -148,10 +148,12 @@ class DecisionNode(BaseModel):
 
 
 class Duration(RootModel[str]):
-    model_config = ConfigDict(
-        regex_engine="python-re",
-    )
-    root: Annotated[str, Field(pattern="^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$")]
+    root: Annotated[
+        str,
+        Field(
+            pattern="^P(\\d+D(T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))?|T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))$"
+        ),
+    ]
 
 
 class EndNode(BaseModel):

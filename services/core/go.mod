@@ -6,6 +6,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/nats-io/nats.go v1.42.0
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 )
 
 require (

@@ -1,0 +1,70 @@
+# Added to docker-compose.yml by "npm run test:stack". The copy publishes no ports, so it can run next
+# to the development system.
+services:
+  core:
+    ports: !reset []
+  realtime:
+    ports: !reset []
+  web:
+    ports: !reset []
+
+  test-core:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+      target: dev
+    environment:
+      NATS_URL: nats://nats:4222
+      # Only this test signs in as every service, to check their rights. The passwords are throwaway.
+      NATS_CORE_PASSWORD: ${NATS_CORE_PASSWORD:-}
+      NATS_INTELLIGENCE_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
+      NATS_PAYMENTS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
+      NATS_REALTIME_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
+    networks:
+      - core_net
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/contracttest"]
+
+  test-payments:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/payments/Dockerfile
+      target: dev
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_USER: payments
+      NATS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
+    networks:
+      - payments_net
+    command: ["go", "test", "-count=1", "-tags", "integration", "-run", "TestPublishStatus", "./internal/platform"]
+
+  test-intelligence:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/intelligence/Dockerfile
+      target: dev
+    environment:
+      HTTP_ADDR: :8000
+      NATS_URL: nats://nats:4222
+      NATS_USER: intelligence
+      NATS_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
+    networks:
+      - core_net
+    command: ["python", "tests/integration/answer_agent_task.py"]
+
+  test-realtime:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/realtime/Dockerfile
+      target: dev
+    environment:
+      HTTP_ADDR: :8082
+      NATS_URL: nats://nats:4222
+      NATS_USER: realtime
+      NATS_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
+    networks:
+      - core_net
+    command: ["bun", "tests/integration/receive-update.ts"]

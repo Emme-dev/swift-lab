@@ -281,7 +281,7 @@ services:
       dockerfile: services/core/Dockerfile
       target: dev
     network_mode: none
-    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && sqlc version && migrate -version && go vet ./... && go test ./..."]
+    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && sqlc version && migrate -version && go vet -tags integration ./... && go test ./..."]
 
   payments-check:
     profiles: ["checks"]
@@ -290,7 +290,7 @@ services:
       dockerfile: services/payments/Dockerfile
       target: dev
     network_mode: none
-    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && go vet ./... && go test ./..."]
+    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && go vet -tags integration ./... && go test ./..."]
 
   intelligence-check:
     profiles: ["checks"]
