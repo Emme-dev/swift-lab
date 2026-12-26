@@ -82,6 +82,11 @@ export interface NodeElement {
     triggers?: TriggerElement[];
     type:      NodeType;
     /**
+     * The step cannot be undone, such as a delivery. It is held while Finance decides on a
+     * cancellation.
+     */
+    isIrreversible?: boolean;
+    /**
      * An agent can never work on a payment step.
      */
     isPayment?:       boolean;
@@ -133,9 +138,14 @@ export type TriggerType = "form" | "portal_form" | "email" | "api" | "schedule";
 export type NodeType = "start" | "task" | "approval" | "agent_task" | "decision" | "parallel_split" | "parallel_join" | "wait" | "subprocess" | "end";
 
 export interface Process {
-    department: string;
-    id:         string;
-    name:       string;
+    /**
+     * Role told when Finance has not decided on a cancellation within 24 hours. Needed when the
+     * process has a payment step.
+     */
+    cancellationEscalationRoleId?: string;
+    department:                    string;
+    id:                            string;
+    name:                          string;
 }
 
 export interface RecordTypeElement {

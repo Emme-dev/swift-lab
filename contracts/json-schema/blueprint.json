@@ -38,6 +38,10 @@
         },
         "department": {
           "$ref": "#/$defs/name"
+        },
+        "cancellationEscalationRoleId": {
+          "$ref": "#/$defs/id",
+          "description": "Role told when Finance has not decided on a cancellation within 24 hours. Needed when the process has a payment step."
         }
       },
       "additionalProperties": false
@@ -753,6 +757,10 @@
         "type": {
           "const": "task"
         },
+        "isIrreversible": {
+          "type": "boolean",
+          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+        },
         "roleId": {
           "$ref": "#/$defs/id"
         },
@@ -793,6 +801,10 @@
         },
         "type": {
           "const": "approval"
+        },
+        "isIrreversible": {
+          "type": "boolean",
+          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
         },
         "roleId": {
           "$ref": "#/$defs/id"
@@ -835,6 +847,10 @@
         },
         "type": {
           "const": "agent_task"
+        },
+        "isIrreversible": {
+          "type": "boolean",
+          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
         },
         "agentId": {
           "$ref": "#/$defs/id"
@@ -1040,6 +1056,10 @@
         },
         "type": {
           "const": "subprocess"
+        },
+        "isIrreversible": {
+          "type": "boolean",
+          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
         },
         "processKey": {
           "$ref": "#/$defs/id"

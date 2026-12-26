@@ -2144,6 +2144,7 @@ export interface components {
              * @example stale_version
              * @example already_done
              * @example finance_approval_required
+             * @example step_held
              * @example invalid_state
              * @example draft_exists
              * @example request_in_progress
@@ -2556,6 +2557,16 @@ export interface components {
             requestedBy: components["schemas"]["Ref"];
             /** Format: date-time */
             requestedAt: string;
+            /**
+             * Format: date-time
+             * @description When Finance must have decided. Present only when Finance must decide.
+             */
+            decisionDueAt?: string;
+            /** @description Steps that cannot be undone and wait for the decision. */
+            heldSteps: {
+                key: string;
+                name: string;
+            }[];
             decidedBy?: components["schemas"]["Ref"];
             /** Format: date-time */
             decidedAt?: string;
@@ -2650,6 +2661,8 @@ export interface components {
             sla: "on_track" | "at_risk" | "overdue";
             /** @enum {string} */
             status: "open" | "done" | "cancelled";
+            /** @description True while Finance decides on a cancellation and this step cannot be undone. */
+            isHeld: boolean;
             isTest: boolean;
         };
         Task: components["schemas"]["TaskSummary"] & {

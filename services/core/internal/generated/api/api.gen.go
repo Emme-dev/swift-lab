@@ -814,9 +814,18 @@ type Branch struct {
 
 // Cancellation defines model for Cancellation.
 type Cancellation struct {
-	Comment     *string            `json:"comment,omitempty"`
-	DecidedAt   *time.Time         `json:"decidedAt,omitempty"`
-	DecidedBy   *Ref               `json:"decidedBy,omitempty"`
+	Comment   *string    `json:"comment,omitempty"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+	DecidedBy *Ref       `json:"decidedBy,omitempty"`
+
+	// DecisionDueAt When Finance must have decided. Present only when Finance must decide.
+	DecisionDueAt *time.Time `json:"decisionDueAt,omitempty"`
+
+	// HeldSteps Steps that cannot be undone and wait for the decision.
+	HeldSteps []struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	} `json:"heldSteps"`
 	Reason      string             `json:"reason"`
 	RequestedAt time.Time          `json:"requestedAt"`
 	RequestedBy Ref                `json:"requestedBy"`
@@ -1521,10 +1530,13 @@ type Task struct {
 	// FormDraft Values by field key, checked against the field definitions.
 	FormDraft *map[string]interface{} `json:"formDraft,omitempty"`
 	Id        Uuid                    `json:"id"`
-	IsTest    bool                    `json:"isTest"`
-	Kind      TaskKind                `json:"kind"`
-	Process   Ref                     `json:"process"`
-	Record    struct {
+
+	// IsHeld True while Finance decides on a cancellation and this step cannot be undone.
+	IsHeld  bool     `json:"isHeld"`
+	IsTest  bool     `json:"isTest"`
+	Kind    TaskKind `json:"kind"`
+	Process Ref      `json:"process"`
+	Record  struct {
 		Id        Uuid   `json:"id"`
 		Reference string `json:"reference"`
 		Title     string `json:"title"`
@@ -1552,13 +1564,16 @@ type TaskResult struct {
 
 // TaskSummary defines model for TaskSummary.
 type TaskSummary struct {
-	Assignee *Ref            `json:"assignee,omitempty"`
-	DueAt    *time.Time      `json:"dueAt,omitempty"`
-	Id       Uuid            `json:"id"`
-	IsTest   bool            `json:"isTest"`
-	Kind     TaskSummaryKind `json:"kind"`
-	Process  Ref             `json:"process"`
-	Record   struct {
+	Assignee *Ref       `json:"assignee,omitempty"`
+	DueAt    *time.Time `json:"dueAt,omitempty"`
+	Id       Uuid       `json:"id"`
+
+	// IsHeld True while Finance decides on a cancellation and this step cannot be undone.
+	IsHeld  bool            `json:"isHeld"`
+	IsTest  bool            `json:"isTest"`
+	Kind    TaskSummaryKind `json:"kind"`
+	Process Ref             `json:"process"`
+	Record  struct {
 		Id        Uuid   `json:"id"`
 		Reference string `json:"reference"`
 		Title     string `json:"title"`

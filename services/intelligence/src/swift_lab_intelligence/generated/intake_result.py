@@ -29,6 +29,12 @@ class AgentTaskNode(BaseModel):
     name: Name
     origin: Origin | None = None
     type: Literal["agent_task"]
+    isIrreversible: Annotated[
+        bool | None,
+        Field(
+            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+        ),
+    ] = None
     agentId: Id | None = None
     action: Annotated[str, Field(min_length=1)]
     autonomyLevel: Annotated[int, Field(ge=0, le=3)]
@@ -49,6 +55,12 @@ class ApprovalNode(BaseModel):
     name: Name
     origin: Origin | None = None
     type: Literal["approval"]
+    isIrreversible: Annotated[
+        bool | None,
+        Field(
+            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+        ),
+    ] = None
     roleId: Id | None = None
     timeLimit: Duration | None = None
     delegateRoleId: Id | None = None
@@ -326,6 +338,12 @@ class Process(BaseModel):
     id: Id
     name: Name
     department: Name
+    cancellationEscalationRoleId: Annotated[
+        Id | None,
+        Field(
+            description="Role told when Finance has not decided on a cancellation within 24 hours. Needed when the process has a payment step."
+        ),
+    ] = None
 
 
 class Question(BaseModel):
@@ -443,6 +461,12 @@ class SubprocessNode(BaseModel):
     name: Name
     origin: Origin | None = None
     type: Literal["subprocess"]
+    isIrreversible: Annotated[
+        bool | None,
+        Field(
+            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+        ),
+    ] = None
     processKey: Id
     inputMapping: Mapping
     outputMapping: Mapping
@@ -457,6 +481,12 @@ class TaskNode(BaseModel):
     name: Name
     origin: Origin | None = None
     type: Literal["task"]
+    isIrreversible: Annotated[
+        bool | None,
+        Field(
+            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+        ),
+    ] = None
     roleId: Id | None = None
     form: list[FormField]
     timeLimit: Duration | None = None

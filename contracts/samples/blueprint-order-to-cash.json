@@ -3,7 +3,8 @@
   "process": {
     "id": "order_to_cash",
     "name": "Order to cash",
-    "department": "Sales"
+    "department": "Sales",
+    "cancellationEscalationRoleId": "sales_manager"
   },
   "roles": [
     {
@@ -352,6 +353,7 @@
       "id": "deliver",
       "name": "Deliver",
       "type": "task",
+      "isIrreversible": true,
       "stateId": "delivered",
       "roleId": "logistics",
       "form": [

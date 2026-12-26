@@ -669,6 +669,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `from_step_id` | uuid | Can be empty. Links to `run_steps`. |
 | `branch_key` | text | Can be empty. Which parallel path. |
 | `state` | text | One of `active`, `waiting`, `done`, `skipped`, `failed`, `cancelled`. |
+| `held_since` | timestamptz | Can be empty. Set while a cancellation waits for Finance and the step cannot be undone. |
 | `outcome` | text | Can be empty. |
 | `error_code` | text | Can be empty. |
 | `entered_at` | timestamptz |  |
@@ -742,7 +743,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `task_id` | uuid | Can be empty. Links to `tasks`. |
 | `kind` | text | One of `reminder`, `breach`, `escalation`, `wait`. |
 | `due_at` | timestamptz |  |
-| `status` | text | One of `pending`, `fired`, `cancelled`. |
+| `status` | text | One of `pending`, `paused`, `fired`, `cancelled`. Paused while its step is held. |
 | `fired_at` | timestamptz | Can be empty. |
 
 **`core.event_waits`** (Editable). Steps waiting for a named event.
@@ -1425,7 +1426,7 @@ This is the only schema that holds payment amounts, references or provider respo
 
 **Runs.** `runs` holds the current state and `run_steps` holds each visit to a step. A run can have several active steps at once, one per parallel path. An action locks the run's row first, so two actions cannot move it together.
 
-**Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, and nothing else changes until Finance decides. The reason is in `record_cancellations`, never in an event.
+**Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, due in 24 hours, with a `breach` timer that tells the escalation role. Until Finance decides, steps marked `isIrreversible` in the plan have `held_since` set and their timers are `paused`. A held step that had not started has the state `waiting` and no task. If Finance refuses, one transaction clears `held_since`, moves the due times by the length of the hold and starts the waiting steps. The request locks the open runs first, like every other action. The reason is in `record_cancellations`, never in an event.
 
 **Tasks.** A task belongs to a process role and may be assigned to one person. Status such as "at risk" is not stored. It is worked out from `remind_at` and `due_at`, so it can never be out of date.
 
@@ -1628,6 +1629,7 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-11 | `record_cancellations` holds who cancelled a record and why | API-7. Reasons may hold personal data, so they cannot be in events |
 | DB-12 | A `pilot` plan, given by the operator | API-2 |
 | DB-13 | Files may exist for 24 hours without a record, and questions have a fixed answer type | API-4 and API-5 |
+| DB-14 | `run_steps.held_since` and paused timers hold steps that cannot be undone while Finance decides | API-7 |
 
 **Open question**
 

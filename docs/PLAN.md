@@ -442,7 +442,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Start from a blank canvas or a seeded template. The three pilot Blueprints supply the templates as they become ready.
 6. Show each element's source, confidence and suggestion label.
 7. Build conditions visually by field, operator and value.
-8. Lock payment steps and offer no agent option on them.
+8. Lock payment steps and offer no agent option on them. Let the builder mark steps that cannot be undone, such as a delivery.
 9. Add autosave, undo and redo. Make the editor read-only on phones, and give it a keyboard-accessible list view.
 
 **Services and folders.** `apps/web/features/blueprint-editor`, `services/core` (blueprints), `contracts/`.
@@ -734,7 +734,10 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Configure RFQ intake (level 2), quotation (level 1), PO validation (level 0), delivery (level 2) and status questions (level 2).
 5. Read the PO with a small model if needed, but compare it with the quote by rule. A mismatch creates a case for Inside Sales.
 6. Build the thin client page, opened from an expiring signed link: view the quote, approve it and upload the PO.
-7. Let a Finance user confirm payment by hand. Sales users and agents cannot. From here, cancelling a record with a confirmed payment needs Finance approval.
+7. Let a Finance user confirm payment by hand. Sales users and agents cannot. From here, cancelling a record with a confirmed payment needs Finance approval:
+   - Hold the steps marked as impossible to undo (dispatch, delivery and release of goods) while Finance decides. All other work continues.
+   - Give Finance 24 hours, then notify the Sales Manager. Finance still decides.
+   - Resume held steps by themselves if Finance refuses. Cancel the record if Finance approves.
 8. Send instalment reminders and escalations by fixed rules, with no AI.
 9. Record proof of delivery on a phone.
 10. Rehearse with the process owner and record problems.
@@ -743,10 +746,13 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phases 16, 18 and 19.
 
-**Database and contract changes.** Tables in `core`: people, organisations, price lists, external access links. Seed data for the pilot. OpenAPI: signed-link access to one request.
+**Database and contract changes.** Tables in `core`: people, organisations, price lists, external access links. Seed data for the pilot. Held steps and paused timers for cancellations. OpenAPI: signed-link access to one request.
 
 **Tests**
 - End to end: full payment, instalments, rejected quote, PO mismatch, overdue payment and failed delivery.
+- Cancellation: with a request pending, a delivery can neither start nor finish by screen, API or agent, while other steps continue.
+- Cancellation: a refusal resumes held steps with moved due times, and an approval cancels them. After 24 hours the Sales Manager is told once and the hold stays.
+- Concurrency: a cancellation request and a delivery sent at the same moment never both succeed.
 - Security: expired, altered and reused-after-revocation links fail, and a link opens only its own request.
 - Security: no payment details appear in AI calls, queue messages or logs.
 - Audit: compare one order's event log with a manual list of its actions.

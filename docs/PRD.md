@@ -237,7 +237,9 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-BPE-07 | Version every approved Blueprint and keep the full approval history. | Must |
 | FR-BPE-08 | Compare a re-uploaded SOP with the current Blueprint and show the differences for approval. | Should |
 
-**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. No agent task sits on a payment step.
+**Steps that cannot be undone.** The builder marks each step that dispatches, delivers or releases goods, or that cannot be undone for another reason. These steps are held while a cancellation waits for Finance (D32).
+
+**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. No agent task sits on a payment step. A process with a payment step names the role that is told when Finance does not decide on a cancellation in time. A process with a payment step but no step marked as impossible to undo gets a warning.
 
 ### 5.6 System generator
 
@@ -264,6 +266,13 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-RUN-05 | Create an exception case and route it to the defined role when an exception occurs. | Must |
 | FR-RUN-06 | Show a timeline for every record with all actions, comments, documents and agent activity. | Must |
 | FR-RUN-07 | Let authorised users search and filter records by status, owner, date, client and custom fields. | Should |
+
+**Cancelling a record (D32).** Only a process owner can cancel, with a reason. If no money was received, all work stops at once. If money was received, Finance must decide first:
+
+- Finance has 24 hours. If the time passes, the Sales Manager is told, or the role that the Blueprint names. The decision stays with Finance.
+- Until Finance decides, no step that cannot be undone may start: dispatch, delivery and release of goods. All other work continues.
+- If Finance refuses, the held steps resume by themselves. If Finance approves, the record is cancelled.
+- People handle any refund. No agent takes part.
 
 ### 5.8 Portal and channels
 
@@ -652,6 +661,7 @@ These are proposed values from the main specification. The pilot company must co
 - [ ] An SOP becomes a draft within the time target, with every element traceable to its source.
 - [ ] Blueprints run correctly for every node type, and runs survive a restart of every service.
 - [ ] No payment details appear in AI calls, queue messages or logs.
+- [ ] No goods can be dispatched, delivered or released while a cancellation waits for Finance.
 - [ ] Paystack and OPay test payments confirm correctly and never count twice.
 - [ ] The gateway fails over automatically when a provider is switched off.
 - [ ] Dashboards and alerts work for errors, queue backlog and AI cost.
@@ -692,7 +702,7 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D6 | The specifications give the same feature different priorities (section 15.2) | Use the stricter priority | `ARCHITECTURE.md` |
 | D30 (**new**) | FE-POR-03 and section 5 of the Frontend SRS let tenants set colours | Use one fixed Swift Lab palette. Tenants set only their logo and company name | Portal |
 | D31 (**new**) | FR-TEN-01 does not say who may create a workspace | In the MVP and pilots, only a Swift Lab operator creates one, by invitation, on a free Pilot plan with no billing. Self-service sign-up is a Won't for the MVP and comes later | Sign-in work |
-| D32 (**new**) | No requirement says how to cancel a record, so a cancelled order would stay open | Process owners can cancel with a reason. The run, tasks and timers stop. If money was received, Finance must approve. People handle any refund, never an agent | Runtime |
+| D32 (**new**) | No requirement says how to cancel a record, so a cancelled order would stay open | Process owners can cancel with a reason. The run, tasks and timers stop. If money was received, Finance must approve within 24 hours, and the Sales Manager is told if that time passes. Meanwhile only dispatch, delivery and release of goods are held. A refusal resumes them. People handle any refund, never an agent (section 5.7) | Runtime |
 | D33 (**new**) | Journey 4.3 lets Finance record a payment made another way, without saying what is needed | Finance records a bank transfer or cash with method, reference, amount, date and a proof file. The payment service keeps the details, and the audit log records the action | Payment service |
 
 ### 15.2 Priority differences behind D6

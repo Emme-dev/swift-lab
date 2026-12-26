@@ -7672,6 +7672,7 @@ components:
             - stale_version
             - already_done
             - finance_approval_required
+            - step_held
             - invalid_state
             - draft_exists
             - request_in_progress
@@ -8751,6 +8752,7 @@ components:
         - reason
         - requestedBy
         - requestedAt
+        - heldSteps
       properties:
         status:
           type: string
@@ -8765,6 +8767,23 @@ components:
         requestedAt:
           type: string
           format: date-time
+        decisionDueAt:
+          type: string
+          format: date-time
+          description: When Finance must have decided. Present only when Finance must decide.
+        heldSteps:
+          type: array
+          description: Steps that cannot be undone and wait for the decision.
+          items:
+            type: object
+            required:
+              - key
+              - name
+            properties:
+              key:
+                type: string
+              name:
+                type: string
         decidedBy:
           $ref: "#/components/schemas/Ref"
         decidedAt:
@@ -8965,6 +8984,7 @@ components:
         - process
         - sla
         - status
+        - isHeld
         - isTest
       properties:
         id:
@@ -9012,6 +9032,9 @@ components:
             - open
             - done
             - cancelled
+        isHeld:
+          type: boolean
+          description: True while Finance decides on a cancellation and this step cannot be undone.
         isTest:
           type: boolean
     Task:
