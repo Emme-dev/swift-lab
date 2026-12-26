@@ -82,8 +82,8 @@ export interface NodeElement {
     triggers?: TriggerElement[];
     type:      NodeType;
     /**
-     * The step cannot be undone, such as a delivery. It is held while Finance decides on a
-     * cancellation.
+     * The step cannot be undone, such as a delivery. If it has not started, it is held while
+     * Finance decides on a cancellation.
      */
     isIrreversible?: boolean;
     /**
@@ -139,13 +139,18 @@ export type NodeType = "start" | "task" | "approval" | "agent_task" | "decision"
 
 export interface Process {
     /**
-     * Role told when Finance has not decided on a cancellation within 24 hours. Needed when the
-     * process has a payment step.
+     * Role told when Finance has not decided on a cancellation within 24 business hours. Needed
+     * when the process has a payment step.
      */
     cancellationEscalationRoleId?: string;
-    department:                    string;
-    id:                            string;
-    name:                          string;
+    /**
+     * Role told when Finance has not decided within 48 business hours. Needed when the process
+     * has a payment step.
+     */
+    cancellationFinalEscalationRoleId?: string;
+    department:                         string;
+    id:                                 string;
+    name:                               string;
 }
 
 export interface RecordTypeElement {

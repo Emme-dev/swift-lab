@@ -94,8 +94,8 @@ type NodeElement struct {
 	StateID  *string          `json:"stateId,omitempty"`
 	Triggers []TriggerElement `json:"triggers,omitempty"`
 	Type     NodeType         `json:"type"`
-	// The step cannot be undone, such as a delivery. It is held while Finance decides on a
-	// cancellation.
+	// The step cannot be undone, such as a delivery. If it has not started, it is held while
+	// Finance decides on a cancellation.
 	IsIrreversible *bool `json:"isIrreversible,omitempty"`
 	// An agent can never work on a payment step.
 	IsPayment       *bool                 `json:"isPayment,omitempty"`
@@ -141,12 +141,15 @@ type ScheduleClass struct {
 }
 
 type ProcessClass struct {
-	// Role told when Finance has not decided on a cancellation within 24 hours. Needed when the
-	// process has a payment step.
+	// Role told when Finance has not decided on a cancellation within 24 business hours. Needed
+	// when the process has a payment step.
 	CancellationEscalationRoleID *string `json:"cancellationEscalationRoleId,omitempty"`
-	Department                   string  `json:"department"`
-	ID                           string  `json:"id"`
-	Name                         string  `json:"name"`
+	// Role told when Finance has not decided within 48 business hours. Needed when the process
+	// has a payment step.
+	CancellationFinalEscalationRoleID *string `json:"cancellationFinalEscalationRoleId,omitempty"`
+	Department                        string  `json:"department"`
+	ID                                string  `json:"id"`
+	Name                              string  `json:"name"`
 }
 
 type RecordTypeElement struct {

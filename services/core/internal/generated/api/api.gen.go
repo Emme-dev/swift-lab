@@ -383,6 +383,17 @@ const (
 	VersionReleasesStageWithdrawn VersionReleasesStage = "withdrawn"
 )
 
+// Defines values for WorkingDayWeekday.
+const (
+	Friday    WorkingDayWeekday = "friday"
+	Monday    WorkingDayWeekday = "monday"
+	Saturday  WorkingDayWeekday = "saturday"
+	Sunday    WorkingDayWeekday = "sunday"
+	Thursday  WorkingDayWeekday = "thursday"
+	Tuesday   WorkingDayWeekday = "tuesday"
+	Wednesday WorkingDayWeekday = "wednesday"
+)
+
 // Defines values for ListAgentActionsParamsStatus.
 const (
 	ListAgentActionsParamsStatusApplied          ListAgentActionsParamsStatus = "applied"
@@ -812,16 +823,31 @@ type Branch struct {
 	Name string `json:"name"`
 }
 
+// CalendarException A day that differs from the usual week or from a public holiday.
+type CalendarException struct {
+	Date         Date   `json:"date"`
+	IsWorkingDay bool   `json:"isWorkingDay"`
+	Name         string `json:"name"`
+}
+
 // Cancellation defines model for Cancellation.
 type Cancellation struct {
 	Comment   *string    `json:"comment,omitempty"`
 	DecidedAt *time.Time `json:"decidedAt,omitempty"`
 	DecidedBy *Ref       `json:"decidedBy,omitempty"`
 
-	// DecisionDueAt When Finance must have decided. Present only when Finance must decide.
-	DecisionDueAt *time.Time `json:"decisionDueAt,omitempty"`
+	// DecisionDueAt When Finance must have decided, in business hours. Present only when Finance must decide.
+	DecisionDueAt           *time.Time `json:"decisionDueAt,omitempty"`
+	DeliveredDuringReviewAt *time.Time `json:"deliveredDuringReviewAt,omitempty"`
 
-	// HeldSteps Steps that cannot be undone and wait for the decision.
+	// Escalations Roles told when Finance is late. They cannot decide.
+	Escalations *[]struct {
+		DueAt      time.Time  `json:"dueAt"`
+		NotifiedAt *time.Time `json:"notifiedAt,omitempty"`
+		Role       string     `json:"role"`
+	} `json:"escalations,omitempty"`
+
+	// HeldSteps Steps that cannot be undone, have not started and wait for the decision.
 	HeldSteps []struct {
 		Key  string `json:"key"`
 		Name string `json:"name"`
@@ -1111,10 +1137,13 @@ type KpiFormula struct {
 
 // KpiRecord defines model for KpiRecord.
 type KpiRecord struct {
-	CreatedAt    time.Time       `json:"createdAt"`
-	DueAt        *time.Time      `json:"dueAt,omitempty"`
-	Id           Uuid            `json:"id"`
-	IsTest       bool            `json:"isTest"`
+	CreatedAt time.Time  `json:"createdAt"`
+	DueAt     *time.Time `json:"dueAt,omitempty"`
+	Id        Uuid       `json:"id"`
+	IsTest    bool       `json:"isTest"`
+
+	// Mark A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
+	Mark         *string         `json:"mark,omitempty"`
 	Organisation *Ref            `json:"organisation,omitempty"`
 	Owner        *Ref            `json:"owner,omitempty"`
 	Reference    string          `json:"reference"`
@@ -1310,21 +1339,24 @@ type Record struct {
 	FieldDefinitions []Field       `json:"fieldDefinitions"`
 
 	// Fields Values by field key, checked against the field definitions.
-	Fields        map[string]interface{} `json:"fields"`
-	Id            Uuid                   `json:"id"`
-	IsTest        bool                   `json:"isTest"`
-	OpenTasks     []TaskSummary          `json:"openTasks"`
-	Organisation  *Ref                   `json:"organisation,omitempty"`
-	Owner         *Ref                   `json:"owner,omitempty"`
-	Person        *Ref                   `json:"person,omitempty"`
-	Process       Ref                    `json:"process"`
-	Reference     string                 `json:"reference"`
-	RowVersion    int                    `json:"rowVersion"`
-	State         State                  `json:"state"`
-	Status        RecordStatus           `json:"status"`
-	Title         string                 `json:"title"`
-	UpdatedAt     time.Time              `json:"updatedAt"`
-	VersionNumber int                    `json:"versionNumber"`
+	Fields map[string]interface{} `json:"fields"`
+	Id     Uuid                   `json:"id"`
+	IsTest bool                   `json:"isTest"`
+
+	// Mark A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
+	Mark          *string       `json:"mark,omitempty"`
+	OpenTasks     []TaskSummary `json:"openTasks"`
+	Organisation  *Ref          `json:"organisation,omitempty"`
+	Owner         *Ref          `json:"owner,omitempty"`
+	Person        *Ref          `json:"person,omitempty"`
+	Process       Ref           `json:"process"`
+	Reference     string        `json:"reference"`
+	RowVersion    int           `json:"rowVersion"`
+	State         State         `json:"state"`
+	Status        RecordStatus  `json:"status"`
+	Title         string        `json:"title"`
+	UpdatedAt     time.Time     `json:"updatedAt"`
+	VersionNumber int           `json:"versionNumber"`
 }
 
 // RecordStatus defines model for Record.Status.
@@ -1338,10 +1370,13 @@ type RecordRef struct {
 
 // RecordSummary defines model for RecordSummary.
 type RecordSummary struct {
-	CreatedAt    time.Time           `json:"createdAt"`
-	DueAt        *time.Time          `json:"dueAt,omitempty"`
-	Id           Uuid                `json:"id"`
-	IsTest       bool                `json:"isTest"`
+	CreatedAt time.Time  `json:"createdAt"`
+	DueAt     *time.Time `json:"dueAt,omitempty"`
+	Id        Uuid       `json:"id"`
+	IsTest    bool       `json:"isTest"`
+
+	// Mark A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
+	Mark         *string             `json:"mark,omitempty"`
 	Organisation *Ref                `json:"organisation,omitempty"`
 	Owner        *Ref                `json:"owner,omitempty"`
 	Reference    string              `json:"reference"`
@@ -1531,7 +1566,7 @@ type Task struct {
 	FormDraft *map[string]interface{} `json:"formDraft,omitempty"`
 	Id        Uuid                    `json:"id"`
 
-	// IsHeld True while Finance decides on a cancellation and this step cannot be undone.
+	// IsHeld True while Finance decides on a cancellation, if this step cannot be undone and has not started.
 	IsHeld  bool     `json:"isHeld"`
 	IsTest  bool     `json:"isTest"`
 	Kind    TaskKind `json:"kind"`
@@ -1541,9 +1576,12 @@ type Task struct {
 		Reference string `json:"reference"`
 		Title     string `json:"title"`
 	} `json:"record"`
-	Sla    TaskSla    `json:"sla"`
-	Status TaskStatus `json:"status"`
-	Title  string     `json:"title"`
+	Sla TaskSla `json:"sla"`
+
+	// StartedAt When the assignee started a step that cannot be undone.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+	Status    TaskStatus `json:"status"`
+	Title     string     `json:"title"`
 }
 
 // TaskKind defines model for Task.Kind.
@@ -1568,7 +1606,7 @@ type TaskSummary struct {
 	DueAt    *time.Time `json:"dueAt,omitempty"`
 	Id       Uuid       `json:"id"`
 
-	// IsHeld True while Finance decides on a cancellation and this step cannot be undone.
+	// IsHeld True while Finance decides on a cancellation, if this step cannot be undone and has not started.
 	IsHeld  bool            `json:"isHeld"`
 	IsTest  bool            `json:"isTest"`
 	Kind    TaskSummaryKind `json:"kind"`
@@ -1578,9 +1616,12 @@ type TaskSummary struct {
 		Reference string `json:"reference"`
 		Title     string `json:"title"`
 	} `json:"record"`
-	Sla    TaskSummarySla    `json:"sla"`
-	Status TaskSummaryStatus `json:"status"`
-	Title  string            `json:"title"`
+	Sla TaskSummarySla `json:"sla"`
+
+	// StartedAt When the assignee started a step that cannot be undone.
+	StartedAt *time.Time        `json:"startedAt,omitempty"`
+	Status    TaskSummaryStatus `json:"status"`
+	Title     string            `json:"title"`
 }
 
 // TaskSummaryKind defines model for TaskSummary.Kind.
@@ -1715,6 +1756,30 @@ type VersionRef struct {
 	Id            Uuid `json:"id"`
 	VersionNumber int  `json:"versionNumber"`
 }
+
+// WorkingCalendar defines model for WorkingCalendar.
+type WorkingCalendar struct {
+	Exceptions []CalendarException `json:"exceptions"`
+
+	// PublicHolidays Loaded by Swift Lab operators. Read only.
+	PublicHolidays []struct {
+		Date Date   `json:"date"`
+		Name string `json:"name"`
+	} `json:"publicHolidays"`
+	TimeZone    string       `json:"timeZone"`
+	WorkingDays []WorkingDay `json:"workingDays"`
+}
+
+// WorkingDay defines model for WorkingDay.
+type WorkingDay struct {
+	// EndsAt Later than startsAt.
+	EndsAt   string            `json:"endsAt"`
+	StartsAt string            `json:"startsAt"`
+	Weekday  WorkingDayWeekday `json:"weekday"`
+}
+
+// WorkingDayWeekday defines model for WorkingDay.Weekday.
+type WorkingDayWeekday string
 
 // Cursor defines model for Cursor.
 type Cursor = string
@@ -2842,6 +2907,20 @@ type UploadLogoParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ReplaceWorkingCalendarJSONBody defines parameters for ReplaceWorkingCalendar.
+type ReplaceWorkingCalendarJSONBody struct {
+	Exceptions []CalendarException `json:"exceptions"`
+
+	// WorkingDays One entry per weekday at most.
+	WorkingDays []WorkingDay `json:"workingDays"`
+}
+
+// ReplaceWorkingCalendarParams defines parameters for ReplaceWorkingCalendar.
+type ReplaceWorkingCalendarParams struct {
+	// IdempotencyKey Makes a repeat safe for 24 hours.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CreateSopDocumentJSONBody defines parameters for CreateSopDocument.
 type CreateSopDocumentJSONBody struct {
 	union json.RawMessage
@@ -2982,6 +3061,12 @@ type ResolveCaseJSONBody struct {
 
 // ResolveCaseParams defines parameters for ResolveCase.
 type ResolveCaseParams struct {
+	// IdempotencyKey Makes a repeat safe for 24 hours.
+	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
+}
+
+// StartTaskParams defines parameters for StartTask.
+type StartTaskParams struct {
 	// IdempotencyKey Makes a repeat safe for 24 hours.
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
 }
@@ -3258,6 +3343,9 @@ type UpdateSettingsJSONRequestBody UpdateSettingsJSONBody
 
 // SetAllAgentsKillSwitchJSONRequestBody defines body for SetAllAgentsKillSwitch for application/json ContentType.
 type SetAllAgentsKillSwitchJSONRequestBody SetAllAgentsKillSwitchJSONBody
+
+// ReplaceWorkingCalendarJSONRequestBody defines body for ReplaceWorkingCalendar for application/json ContentType.
+type ReplaceWorkingCalendarJSONRequestBody ReplaceWorkingCalendarJSONBody
 
 // CreateSopDocumentJSONRequestBody defines body for CreateSopDocument for application/json ContentType.
 type CreateSopDocumentJSONRequestBody CreateSopDocumentJSONBody

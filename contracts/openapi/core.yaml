@@ -1542,6 +1542,92 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /settings/working-calendar:
+    get:
+      operationId: getWorkingCalendar
+      tags:
+        - Tenant and users
+      summary: Read working days, hours and holidays
+      x-phase: 20
+      x-access: Admin
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingCalendar"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: replaceWorkingCalendar
+      tags:
+        - Tenant and users
+      summary: Replace working days, hours and exceptions
+      x-phase: 20
+      x-access: Admin
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - workingDays
+                - exceptions
+              properties:
+                workingDays:
+                  type: array
+                  minItems: 1
+                  maxItems: 7
+                  description: One entry per weekday at most.
+                  items:
+                    $ref: "#/components/schemas/WorkingDay"
+                exceptions:
+                  type: array
+                  maxItems: 400
+                  items:
+                    $ref: "#/components/schemas/CalendarException"
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkingCalendar"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /settings/logo:
     put:
       operationId: uploadLogo
@@ -5145,6 +5231,50 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /tasks/{taskId}/start:
+    post:
+      operationId: startTask
+      tags:
+        - Tasks
+      summary: Start a task that cannot be undone
+      description: Only the assignee can start it, and only a started task can be finished while Finance
+        decides on a cancellation.
+      x-phase: 20
+      x-access: The assignee
+      security:
+        - session: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/IdempotencyKeyRequired"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /tasks/{taskId}/complete:
     post:
       operationId: completeTask
@@ -8607,6 +8737,79 @@ components:
           $ref: "#/components/schemas/Uuid"
         reference:
           type: string
+    WorkingDay:
+      type: object
+      required:
+        - weekday
+        - startsAt
+        - endsAt
+      properties:
+        weekday:
+          type: string
+          enum:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+        startsAt:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        endsAt:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          description: Later than startsAt.
+      additionalProperties: false
+    CalendarException:
+      description: A day that differs from the usual week or from a public holiday.
+      type: object
+      required:
+        - date
+        - name
+        - isWorkingDay
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        isWorkingDay:
+          type: boolean
+      additionalProperties: false
+    WorkingCalendar:
+      type: object
+      required:
+        - timeZone
+        - workingDays
+        - publicHolidays
+        - exceptions
+      properties:
+        timeZone:
+          type: string
+        workingDays:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkingDay"
+        publicHolidays:
+          type: array
+          description: Loaded by Swift Lab operators. Read only.
+          items:
+            type: object
+            required:
+              - date
+              - name
+            properties:
+              date:
+                $ref: "#/components/schemas/Date"
+              name:
+                type: string
+        exceptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarException"
     RecordSummary:
       type: object
       required:
@@ -8640,6 +8843,11 @@ components:
         dueAt:
           type: string
           format: date-time
+        mark:
+          const: delivered_during_cancellation_review
+          type: string
+          description: A delivery already in progress was finished while Finance was deciding. It stays,
+            whatever Finance decides.
         isTest:
           type: boolean
         createdAt:
@@ -8770,10 +8978,31 @@ components:
         decisionDueAt:
           type: string
           format: date-time
-          description: When Finance must have decided. Present only when Finance must decide.
+          description: When Finance must have decided, in business hours. Present only when Finance must
+            decide.
+        escalations:
+          type: array
+          description: Roles told when Finance is late. They cannot decide.
+          items:
+            type: object
+            required:
+              - role
+              - dueAt
+            properties:
+              role:
+                type: string
+              dueAt:
+                type: string
+                format: date-time
+              notifiedAt:
+                type: string
+                format: date-time
+        deliveredDuringReviewAt:
+          type: string
+          format: date-time
         heldSteps:
           type: array
-          description: Steps that cannot be undone and wait for the decision.
+          description: Steps that cannot be undone, have not started and wait for the decision.
           items:
             type: object
             required:
@@ -9017,6 +9246,10 @@ components:
           $ref: "#/components/schemas/Ref"
         assignee:
           $ref: "#/components/schemas/Ref"
+        startedAt:
+          type: string
+          format: date-time
+          description: When the assignee started a step that cannot be undone.
         dueAt:
           type: string
           format: date-time
@@ -9034,7 +9267,8 @@ components:
             - cancelled
         isHeld:
           type: boolean
-          description: True while Finance decides on a cancellation and this step cannot be undone.
+          description: True while Finance decides on a cancellation, if this step cannot be undone and has
+            not started.
         isTest:
           type: boolean
     Task:

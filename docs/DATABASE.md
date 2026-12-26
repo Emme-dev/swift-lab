@@ -32,7 +32,7 @@ There is one PostgreSQL 16 database with five schemas. Each service reaches only
 
 | Schema | Owner | Holds | Tables |
 | --- | --- | --- | --- |
-| `core` | Core | Tenants, users, Blueprints, records, runs, tasks, agents and notifications | 57 |
+| `core` | Core | Tenants, users, Blueprints, records, runs, tasks, agents and notifications | 59 |
 | `events` | Core | Event log and outbox | 3 |
 | `intel` | Intelligence | Intake jobs, model gateway and search | 13 |
 | `analytics` | Intelligence | KPI and SOP vs reality results | 4 |
@@ -241,6 +241,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `time_zone` | text | Default `Africa/Lagos`. |
 | `data_region` | text |  |
 | `logo_key` | text | Can be empty. Place of the logo in storage. |
+| `working_days` | jsonb | Start and end of work for each working weekday. Default Monday to Friday, 09:00 to 17:00. |
 | `default_notifications` | jsonb | Tenant defaults for each notification kind. |
 | `monthly_token_budget` | bigint | Copied to `intel` by an event. |
 | `excluded_ai_providers` | text[] | Copied to `intel` by an event. |
@@ -248,6 +249,26 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `closes_at` | timestamptz | Can be empty. Start of the 90-day export period. |
 
 **Unique:** `slug` across all tenants.
+
+**`core.public_holidays`** (Platform). Public holidays per country, loaded by operators. No tenant data.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `country` | char(2) | `NG` in the MVP. |
+| `holiday_on` | date |  |
+| `name` | text |  |
+
+**Unique:** `country`, `holiday_on` across all tenants.
+
+**`core.calendar_exceptions`** (Editable). Days on which a tenant differs from its usual week or a public holiday.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `exception_on` | date |  |
+| `name` | text |  |
+| `is_working_day` | boolean | False closes a working day. True opens a public holiday. |
+
+**Unique:** `exception_on` within a tenant.
 
 **`core.departments`** (Editable). Holds processes, and serves as the "team" filter on dashboards.
 
@@ -669,7 +690,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `from_step_id` | uuid | Can be empty. Links to `run_steps`. |
 | `branch_key` | text | Can be empty. Which parallel path. |
 | `state` | text | One of `active`, `waiting`, `done`, `skipped`, `failed`, `cancelled`. |
-| `held_since` | timestamptz | Can be empty. Set while a cancellation waits for Finance and the step cannot be undone. |
+| `held_since` | timestamptz | Can be empty. Set while a cancellation waits for Finance, if the step cannot be undone and has not started. |
 | `outcome` | text | Can be empty. |
 | `error_code` | text | Can be empty. |
 | `entered_at` | timestamptz |  |
@@ -704,6 +725,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `status` | text | One of `open`, `done`, `cancelled`. |
 | `outcome` | text | Can be empty. |
 | `form_data` | jsonb | Can be empty. Saved draft of a form. |
+| `started_at` | timestamptz | Can be empty. Set when the assignee starts a step that cannot be undone. |
 | `remind_at` | timestamptz | Can be empty. When it becomes "at risk". |
 | `due_at` | timestamptz | Can be empty. |
 | `completed_by_user_id` | uuid | Can be empty. Links to `users`. |
@@ -741,7 +763,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `run_id` | uuid | Links to `runs`. |
 | `run_step_id` | uuid | Links to `run_steps`. |
 | `task_id` | uuid | Can be empty. Links to `tasks`. |
-| `kind` | text | One of `reminder`, `breach`, `escalation`, `wait`. |
+| `kind` | text | One of `reminder`, `breach`, `escalation`, `final_escalation`, `wait`. |
 | `due_at` | timestamptz |  |
 | `status` | text | One of `pending`, `paused`, `fired`, `cancelled`. Paused while its step is held. |
 | `fired_at` | timestamptz | Can be empty. |
@@ -790,6 +812,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `task_id` | uuid | Can be empty. Links to `tasks`. Set when Finance must approve. |
 | `requested_by` | uuid | Links to `users`. |
 | `decided_by` | uuid | Can be empty. Links to `users`. The Finance user. |
+| `delivered_during_review_at` | timestamptz | Can be empty. When a delivery already in progress was finished while Finance was deciding. |
 | `decision_comment` | text | Can be empty. |
 | `decided_at` | timestamptz | Can be empty. |
 
@@ -1426,9 +1449,11 @@ This is the only schema that holds payment amounts, references or provider respo
 
 **Runs.** `runs` holds the current state and `run_steps` holds each visit to a step. A run can have several active steps at once, one per parallel path. An action locks the run's row first, so two actions cannot move it together.
 
-**Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, due in 24 hours, with a `breach` timer that tells the escalation role. Until Finance decides, steps marked `isIrreversible` in the plan have `held_since` set and their timers are `paused`. A held step that had not started has the state `waiting` and no task. If Finance refuses, one transaction clears `held_since`, moves the due times by the length of the hold and starts the waiting steps. The request locks the open runs first, like every other action. The reason is in `record_cancellations`, never in an event.
+**Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, due in 24 business hours, with an `escalation` timer at that time and a `final_escalation` timer at 48 business hours. Until Finance decides, steps marked `isIrreversible` in the plan that have not started have `held_since` set and their timers are `paused`. A task with `started_at` set is not held. Finishing it sets `delivered_during_review_at` and notifies Finance. A held step that had not started has the state `waiting` and no task. If Finance refuses, one transaction clears `held_since`, moves the due times by the length of the hold and starts the waiting steps. The request locks the open runs first, like every other action. The reason is in `record_cancellations`, never in an event.
 
 **Tasks.** A task belongs to a process role and may be assigned to one person. Status such as "at risk" is not stored. It is worked out from `remind_at` and `due_at`, so it can never be out of date.
+
+**Business hours.** The core works out a due time from `tenants.working_days`, `public_holidays` for the tenant's country and `calendar_exceptions`, in the tenant's time zone, and stores it in UTC. When the calendar changes, pending timers that use business hours are worked out again in the same transaction.
 
 **Timers.** Each reminder, breach or wait is a row with its due time. When a step ends, its waiting timers are cancelled in the same transaction.
 
@@ -1629,7 +1654,8 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-11 | `record_cancellations` holds who cancelled a record and why | API-7. Reasons may hold personal data, so they cannot be in events |
 | DB-12 | A `pilot` plan, given by the operator | API-2 |
 | DB-13 | Files may exist for 24 hours without a record, and questions have a fixed answer type | API-4 and API-5 |
-| DB-14 | `run_steps.held_since` and paused timers hold steps that cannot be undone while Finance decides | API-7 |
+| DB-14 | `run_steps.held_since` and paused timers hold steps that cannot be undone while Finance decides. `tasks.started_at` lets a delivery in progress be finished | API-7 |
+| DB-15 | A working calendar per tenant, with public holidays shared by all tenants | API-7. Finance's deadline counts business hours |
 
 **Open question**
 

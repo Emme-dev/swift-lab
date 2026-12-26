@@ -32,7 +32,7 @@ class AgentTaskNode(BaseModel):
     isIrreversible: Annotated[
         bool | None,
         Field(
-            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+            description="The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         ),
     ] = None
     agentId: Id | None = None
@@ -58,7 +58,7 @@ class ApprovalNode(BaseModel):
     isIrreversible: Annotated[
         bool | None,
         Field(
-            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+            description="The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         ),
     ] = None
     roleId: Id | None = None
@@ -329,7 +329,13 @@ class Process(BaseModel):
     cancellationEscalationRoleId: Annotated[
         Id | None,
         Field(
-            description="Role told when Finance has not decided on a cancellation within 24 hours. Needed when the process has a payment step."
+            description="Role told when Finance has not decided on a cancellation within 24 business hours. Needed when the process has a payment step."
+        ),
+    ] = None
+    cancellationFinalEscalationRoleId: Annotated[
+        Id | None,
+        Field(
+            description="Role told when Finance has not decided within 48 business hours. Needed when the process has a payment step."
         ),
     ] = None
 
@@ -433,7 +439,7 @@ class SubprocessNode(BaseModel):
     isIrreversible: Annotated[
         bool | None,
         Field(
-            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+            description="The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         ),
     ] = None
     processKey: Id
@@ -453,7 +459,7 @@ class TaskNode(BaseModel):
     isIrreversible: Annotated[
         bool | None,
         Field(
-            description="The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+            description="The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         ),
     ] = None
     roleId: Id | None = None

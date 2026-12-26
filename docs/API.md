@@ -107,7 +107,7 @@ Every error has the same shape:
 | `stale_version` | 409 | Someone else saved first. `details` gives the current revision |
 | `already_done` | 409 | The task or decision is complete |
 | `finance_approval_required` | 409 | The record cannot be cancelled again while Finance decides |
-| `step_held` | 409 | This step cannot be undone, so it waits until Finance decides on the cancellation |
+| `step_held` | 409 | This step cannot be undone and was not started, so it waits until Finance decides on the cancellation |
 | `invalid_state` | 409 | Not possible now, such as publishing an untested version |
 | `draft_exists` | 409 | The process already has an open draft |
 | `request_in_progress` | 409 | The first request with this idempotency key is still running |
@@ -276,6 +276,8 @@ Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-0
 | `PATCH /branches/{branchId}` | 13 | Rename | Admin | `name` | `Branch` |
 | `GET /settings` | 7 | Read tenant settings | Admin | none | `Settings` |
 | `PATCH /settings` | 7 | Change settings | Admin | `name`, `timeZone`, `defaultNotifications`, `excludedAiProviders` | `Settings` |
+| `GET /settings/working-calendar` | 20 | Read working days, hours and holidays | Admin | none | `WorkingCalendar` |
+| `PUT /settings/working-calendar` | 20 | Replace working days, hours and exceptions | Admin | `workingDays`, `exceptions` | `WorkingCalendar` |
 | `PUT /settings/logo` | 25 | Upload the logo | Admin | PNG file, 1 MB at most | `logoUrl` |
 | `GET /settings/logo` | 25 | Read the logo | Signed in, Client | none | PNG file |
 | `GET /settings/payment-providers` | 22 | See which providers can be used | Admin | none | `[{ provider, isEnabled, isReady }]` |
@@ -289,10 +291,14 @@ Branch = { id, name }
 Settings = { name, slug, industry, country, timeZone, plan, dataRegion,
              defaultNotifications: [{ kind, inApp, email }],
              excludedAiProviders, monthlyTokenBudget, agentsDisabled }
+WorkingCalendar = { timeZone, workingDays: [{ weekday, startsAt, endsAt }],
+                    publicHolidays: [{ date, name }], exceptions: [{ date, name, isWorkingDay }] }
 ```
 
 - The operator sets `plan` and `monthlyTokenBudget`. The API only shows them.
 - The last active tenant admin cannot be deactivated or lose the role (409).
+- **Working calendar.** A new workspace starts with Monday to Friday, 09:00 to 17:00, in the tenant's time zone. `publicHolidays` is read only: Swift Lab operators load the Nigerian public holidays each year and add days that the government announces later. With `exceptions` a tenant closes on another day, or works on a public holiday.
+- Business hours count only time inside working hours. With an 8-hour day, 24 business hours are 3 working days. A change to the calendar moves deadlines that are still open.
 - Provider keys never pass through this API. `isReady` says only whether a key is set.
 
 ## 6. Files
@@ -417,7 +423,7 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 - `content` follows the Blueprint schema in `contracts/json-schema/`. A draft may be incomplete, but it must have the right structure.
 - Saving with an old `revision` returns `stale_version`. Nothing is overwritten.
 - Approval is refused while a `must_fix` problem remains, including an agent on a payment step.
-- `isIrreversible` marks a task, approval, agent task or sub-process that cannot be undone, such as a delivery. `process.cancellationEscalationRoleId` names the role told when Finance is late (section 9.1). If a process has a payment step, a missing role is `must_fix`, and no step marked `isIrreversible` is a `warning`.
+- `isIrreversible` marks a task, approval, agent task or sub-process that cannot be undone, such as a delivery. `process.cancellationEscalationRoleId` and `process.cancellationFinalEscalationRoleId` name the roles told when Finance is late (section 9.1). If a process has a payment step, a missing role is `must_fix`, and no step marked `isIrreversible` is a `warning`.
 - A version goes live only after it has been released to test and at least one test case has finished.
 - Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run.
 - Test cases send no email to clients and create no payment requests.
@@ -452,12 +458,13 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 
 ```ts
 RecordSummary = { id, reference, title, state: { key, name }, status, owner?, organisation?,
-                  dueAt?, isTest, createdAt, updatedAt }
+                  dueAt?, mark?: "delivered_during_cancellation_review", isTest, createdAt, updatedAt }
 Record = RecordSummary & { process, versionNumber, rowVersion, fields, fieldDefinitions: [Field],
                   person?, openTasks: [TaskSummary], paymentStatus?, cancellation?: Cancellation,
                   allowedActions }
 Cancellation = { status: "waiting_for_finance" | "done" | "refused", reason, requestedBy, requestedAt,
-                 decisionDueAt?, heldSteps: [{ key, name }], decidedBy?, decidedAt?, comment? }
+                 decisionDueAt?, escalations: [{ role, dueAt, notifiedAt? }], heldSteps: [{ key, name }],
+                 deliveredDuringReviewAt?, decidedBy?, decidedAt?, comment? }
 Form = { fields: [Field], submitLabel }
 Field = { key, name, type, isRequired, isReadOnly, options?, min?, max?, helpText?, isPayment }
 TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, toState?, text?,
@@ -479,15 +486,20 @@ Payment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn
 
 - Only a process owner of that process can cancel, and `reason` is required. Agents, other roles, email and the portal cannot.
 - **No money received:** in one transaction, the record and its runs become `cancelled`. Open tasks, timers and waits are cancelled, late agent results are refused, and the events `events.domain.record` and `events.domain.run` are written with the action `cancelled`. The reason is on the record and in the timeline, not in the event.
-- **Payment confirmed, or any money received:** Finance gets a task of kind `cancellation`. A person with the payment role decides with `POST /tasks/{taskId}/decision`. The person who asked cannot decide. The task's `facts` list the steps marked `isIrreversible` that are already done.
-- **While Finance decides,** steps marked `isIrreversible` are held, and all other work continues:
+- **Payment confirmed, or any money received:** Finance gets a task of kind `cancellation`. A person with the payment role decides with `POST /tasks/{taskId}/decision`. The person who asked cannot decide. The task's `facts` list the steps marked `isIrreversible` that are already done or in progress.
+- **While Finance decides,** steps marked `isIrreversible` that have not started are held, and all other work continues:
   - A marked step that the run reaches does not start. It creates no task and sends nothing to an agent.
-  - A marked step that is already open but not finished is held too. Its task has `isHeld: true`, and every closing action on it returns `step_held`. A late agent result is kept and not applied.
+  - A marked task that is open but not started is held too. It has `isHeld: true`, and starting or closing it returns `step_held`. A marked approval is always held, because the decision itself is what cannot be undone. A late agent result is kept and not applied.
+  - **A marked task already in progress may be finished,** so a driver on the road can still record proof of delivery. A task is in progress once its assignee has used `POST /tasks/{taskId}/start`. Being assigned is not enough.
+  - Finishing it sets the record's `mark` to `delivered_during_cancellation_review`, shown as "Delivered during cancellation review", and notifies Finance at once. The mark stays, whatever Finance decides. The next marked step is held as usual.
   - The time limits of held steps stop. `cancellation.heldSteps` lists the steps, so people can see why nothing happens.
-- **Finance has 24 hours,** counted day and night (`decisionDueAt`). If the time passes, the role in `cancellationEscalationRoleId` is notified, which is the Sales Manager in the procurement pilot. That role cannot decide, and the hold stays until Finance does.
+- **Finance has 24 business hours** (`decisionDueAt`), counted with the tenant's working calendar (section 5). Without a decision, two roles are notified, once each:
+  - After 24 business hours, the role in `cancellationEscalationRoleId`: the Sales Manager in the procurement pilot.
+  - After 48 business hours, the role in `cancellationFinalEscalationRoleId`: the Managing Director in the procurement pilot.
+  - Neither role can decide. The hold stays until Finance does.
 - **Refused:** in one transaction, held steps resume without any action by a person. Their due times move by the length of the hold.
-- **Approved:** the record is cancelled as in the first case, including the held steps.
-- The request and each step's start and completion lock the same runs, so a delivery cannot slip through while the request is being saved.
+- **Approved:** the record is cancelled as in the first case, including the held steps and a delivery still in progress.
+- The request and each step's start and completion lock the same runs. A delivery started at the same moment is therefore either in progress before the request or held after it, never both.
 - If the payment service cannot be reached, the core uses the last payment status it holds. Afterwards, a worker cancels open payment requests, so that no new checkout link can be made.
 - Money that arrives after cancelling is recorded and Finance is notified. The record stays cancelled.
 - **People handle refunds,** in the provider's own dashboard or at the bank. No endpoint, agent or service sends a refund.
@@ -502,6 +514,7 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 | `GET /tasks` | 13 | Own inbox, most urgent first | Signed in | `status`, `kind`, `processId`, `assigned`: `me`, `my_roles` or `any`, `isTest`, `sort` | List of `TaskSummary` |
 | `GET /tasks/{taskId}` | 13 | One task with its form or facts | Role | none | `Task` |
 | `PUT /tasks/{taskId}/form-draft` | 13 | Save an unfinished form | Role | `form` | 204 |
+| `POST /tasks/{taskId}/start` **K** | 20 | Start a task marked `isIrreversible`, such as leaving with a delivery | The assignee | none | `Task` |
 | `POST /tasks/{taskId}/complete` **K** | 13 | Submit a normal task | Role | `form` | `TaskResult` |
 | `POST /tasks/{taskId}/decision` **K** | 14 | Decide an approval, an agent draft or a cancellation | Role | `decision`: `approved` or `rejected`, `comment?`, `output?` | `TaskResult` |
 | `POST /tasks/{taskId}/payment-confirmation` **K** | 20 | Finance confirms a payment | Payment role | `manualPayment?`: `ManualPayment` | `TaskResult` |
@@ -518,7 +531,7 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 
 ```ts
 TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
-                assignee?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isTest }
+                assignee?, startedAt?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isTest }
 Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
                 agentAction?: AgentAction, payment?: Payment, allowedActions }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
@@ -888,7 +901,7 @@ The last part of the subject is the kind of item: `record`, `run`, `task`, `appr
 
 `data` has the columns of `events.event_log`: `eventId`, `action`, `subjectType`, `subjectId`, `processId?`, `blueprintVersionId?`, `recordId?`, `runId?`, `stepKey?`, `stepVisit?`, `actorType`, `actorId?`, `roleKey?`, `fromState?`, `toState?`, `startedAt?`, `endedAt?`, `outcome?`, `departmentId?`, `branchId?`, `organisationId?`, `isTest` and `metadata`.
 
-- Cancelling adds the `record` actions `cancellation_requested`, `cancellation_escalated`, `cancellation_refused` and `cancelled`, and the `run` actions `step_held` and `step_released`. The reason is never in an event.
+- Cancelling adds the `record` actions `cancellation_requested`, `cancellation_escalated`, `cancellation_refused`, `delivered_during_cancellation_review` and `cancelled`, the `run` actions `step_held` and `step_released`, and the `task` action `started`. The reason is never in an event.
 - Payment events are `payment` items: `status_changed`, `confirmed` and `manual_payment_recorded`. They name the person, record and method only.
 - `metadata` accepts only listed keys, per action. No names, contact details, comment text, amounts or references.
 - `events.domain.payment` is recorded by the core and says only that a status changed or was confirmed. Intelligence's account cannot subscribe to it.
@@ -1096,7 +1109,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-4 | A file can be uploaded before its record exists, for 24 hours | A new request may require a file |
 | API-5 | Answers to clarifying questions are structured and applied by rule | It keeps AI out of the step and makes "what changed" exact |
 | API-6 | The limits in this document: 25 MB files, signed links for 14 days, exports of 50,000 rows, and the rate limits in section 20 | The sources give no numbers. All can be changed by configuration |
-| API-7 | Process owners can cancel a record, as in section 9.1. While Finance decides, within 24 hours, only steps that cannot be undone are held. There are still no endpoints for price lists, knowledge articles or pausing a process | A cancelled order would otherwise stay open for ever |
+| API-7 | Process owners can cancel a record, as in section 9.1. While Finance decides, within 24 business hours, only steps that cannot be undone and have not started are held. There are still no endpoints for price lists, knowledge articles or pausing a process | A cancelled order would otherwise stay open for ever |
 | API-8 | Accept only Paystack's new signature. Check it against Paystack's live documents in phase 21. OPay stays off until a real test callback confirms its method in phase 22 | Paystack's old signature is deprecated and has no protection against replay |
 | API-9 | The checkout link is made when the client selects Pay, not when the step starts | The client chooses the provider at that moment |
 

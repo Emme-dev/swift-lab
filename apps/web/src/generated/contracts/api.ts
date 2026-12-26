@@ -496,6 +496,24 @@ export interface paths {
         patch: operations["updateSettings"];
         trace?: never;
     };
+    "/settings/working-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read working days, hours and holidays */
+        get: operations["getWorkingCalendar"];
+        /** Replace working days, hours and exceptions */
+        put: operations["replaceWorkingCalendar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/logo": {
         parameters: {
             query?: never;
@@ -1456,6 +1474,26 @@ export interface paths {
         /** Save an unfinished form */
         put: operations["saveTaskFormDraft"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{taskId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a task that cannot be undone
+         * @description Only the assignee can start it, and only a started task can be finished while Finance decides on a cancellation.
+         */
+        post: operations["startTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2501,6 +2539,29 @@ export interface components {
             id: components["schemas"]["Uuid"];
             reference: string;
         };
+        WorkingDay: {
+            /** @enum {string} */
+            weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+            startsAt: string;
+            /** @description Later than startsAt. */
+            endsAt: string;
+        };
+        /** @description A day that differs from the usual week or from a public holiday. */
+        CalendarException: {
+            date: components["schemas"]["Date"];
+            name: string;
+            isWorkingDay: boolean;
+        };
+        WorkingCalendar: {
+            timeZone: string;
+            workingDays: components["schemas"]["WorkingDay"][];
+            /** @description Loaded by Swift Lab operators. Read only. */
+            publicHolidays: {
+                date: components["schemas"]["Date"];
+                name: string;
+            }[];
+            exceptions: components["schemas"]["CalendarException"][];
+        };
         RecordSummary: {
             id: components["schemas"]["Uuid"];
             reference: string;
@@ -2512,6 +2573,11 @@ export interface components {
             organisation?: components["schemas"]["Ref"];
             /** Format: date-time */
             dueAt?: string;
+            /**
+             * @description A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
+             * @constant
+             */
+            mark?: "delivered_during_cancellation_review";
             isTest: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -2559,10 +2625,20 @@ export interface components {
             requestedAt: string;
             /**
              * Format: date-time
-             * @description When Finance must have decided. Present only when Finance must decide.
+             * @description When Finance must have decided, in business hours. Present only when Finance must decide.
              */
             decisionDueAt?: string;
-            /** @description Steps that cannot be undone and wait for the decision. */
+            /** @description Roles told when Finance is late. They cannot decide. */
+            escalations?: {
+                role: string;
+                /** Format: date-time */
+                dueAt: string;
+                /** Format: date-time */
+                notifiedAt?: string;
+            }[];
+            /** Format: date-time */
+            deliveredDuringReviewAt?: string;
+            /** @description Steps that cannot be undone, have not started and wait for the decision. */
             heldSteps: {
                 key: string;
                 name: string;
@@ -2655,13 +2731,18 @@ export interface components {
             };
             process: components["schemas"]["Ref"];
             assignee?: components["schemas"]["Ref"];
+            /**
+             * Format: date-time
+             * @description When the assignee started a step that cannot be undone.
+             */
+            startedAt?: string;
             /** Format: date-time */
             dueAt?: string;
             /** @enum {string} */
             sla: "on_track" | "at_risk" | "overdue";
             /** @enum {string} */
             status: "open" | "done" | "cancelled";
-            /** @description True while Finance decides on a cancellation and this step cannot be undone. */
+            /** @description True while Finance decides on a cancellation, if this step cannot be undone and has not started. */
             isHeld: boolean;
             isTest: boolean;
         };
@@ -4155,6 +4236,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getWorkingCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingCalendar"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replaceWorkingCalendar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeat safe for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description One entry per weekday at most. */
+                    workingDays: components["schemas"]["WorkingDay"][];
+                    exceptions: components["schemas"]["CalendarException"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingCalendar"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -6626,6 +6772,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    startTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Makes a repeat safe for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKeyRequired"];
+            };
+            path: {
+                taskId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];

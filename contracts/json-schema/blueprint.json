@@ -41,7 +41,11 @@
         },
         "cancellationEscalationRoleId": {
           "$ref": "#/$defs/id",
-          "description": "Role told when Finance has not decided on a cancellation within 24 hours. Needed when the process has a payment step."
+          "description": "Role told when Finance has not decided on a cancellation within 24 business hours. Needed when the process has a payment step."
+        },
+        "cancellationFinalEscalationRoleId": {
+          "$ref": "#/$defs/id",
+          "description": "Role told when Finance has not decided within 48 business hours. Needed when the process has a payment step."
         }
       },
       "additionalProperties": false
@@ -759,7 +763,7 @@
         },
         "isIrreversible": {
           "type": "boolean",
-          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+          "description": "The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         },
         "roleId": {
           "$ref": "#/$defs/id"
@@ -804,7 +808,7 @@
         },
         "isIrreversible": {
           "type": "boolean",
-          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+          "description": "The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         },
         "roleId": {
           "$ref": "#/$defs/id"
@@ -850,7 +854,7 @@
         },
         "isIrreversible": {
           "type": "boolean",
-          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+          "description": "The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         },
         "agentId": {
           "$ref": "#/$defs/id"
@@ -1059,7 +1063,7 @@
         },
         "isIrreversible": {
           "type": "boolean",
-          "description": "The step cannot be undone, such as a delivery. It is held while Finance decides on a cancellation."
+          "description": "The step cannot be undone, such as a delivery. If it has not started, it is held while Finance decides on a cancellation."
         },
         "processKey": {
           "$ref": "#/$defs/id"

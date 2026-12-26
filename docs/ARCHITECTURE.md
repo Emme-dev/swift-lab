@@ -273,13 +273,16 @@ If no webhook arrives, payments checks open links with the provider on a schedul
 | --- | --- |
 | 1 | The process owner cancels and gives a reason. Nobody else can, and no agent can |
 | 2 | If no money was received, the core stops the run at once. It cancels open tasks, timers and waits, refuses late agent results and writes the events, in one transaction |
-| 3 | If a payment is confirmed or money has been received, Finance gets an approval task first, due in 24 hours. The owner cannot approve their own request |
-| 4 | While Finance decides, the core holds the steps that the Blueprint marks as impossible to undo: dispatch, delivery and release of goods. All other work continues. After 24 hours the Sales Manager is told, or the role that the Blueprint names, but Finance still decides |
-| 5 | If Finance refuses, held steps resume by themselves. If Finance approves, step 2 follows |
-| 6 | After saving, a worker tells payments to cancel open payment requests, so no new checkout link can be made |
-| 7 | Money that still arrives later is recorded, and Finance is told. The record stays cancelled |
+| 3 | If a payment is confirmed or money has been received, Finance gets an approval task first, due in 24 business hours. The owner cannot approve their own request |
+| 4 | While Finance decides, the core holds the steps that the Blueprint marks as impossible to undo: dispatch, delivery and release of goods. Only steps not yet started are held. A delivery in progress may be finished: the record is then marked "Delivered during cancellation review" and Finance is told. All other work continues |
+| 5 | Without a decision, the Sales Manager is told after 24 business hours and the Managing Director after 48, or the roles that the Blueprint names. Finance still decides |
+| 6 | If Finance refuses, held steps resume by themselves. If Finance approves, step 2 follows |
+| 7 | After saving, a worker tells payments to cancel open payment requests, so no new checkout link can be made |
+| 8 | Money that still arrives later is recorded, and Finance is told. The record stays cancelled |
 
 The engine knows only the marker `isIrreversible`, never a step's name, so it works for every process.
+
+**Business hours** come from one calendar per tenant: working days, working hours and public holidays. Nigerian public holidays are shared data that operators load each year, and a tenant can add its own exceptions. The core works out due times by rule, in the tenant's time zone, and works them out again when the calendar changes. An alert tells the operator in December if next year's holidays are not loaded.
 
 People handle any refund, outside Swift Lab. No agent takes part, and no service sends money.
 
@@ -663,7 +666,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-21 | Our own SOP vs reality analysis, not pm4py | The compiled plan already lists every allowed path. pm4py's open-source version is AGPL-3.0, which can require publishing the source of software offered over a network |
 | AD-22 | Only an operator creates workspaces in the MVP, by invitation, on a free `pilot` plan | Pilots are chosen, and there is no billing yet. Self-service sign-up comes later (API-2) |
 | AD-23 | A separate file area for proof of payment, which only payments can use | Payment files stay with the payment data they prove (API-3) |
-| AD-24 | Process owners can cancel a record. Finance must approve if money was received, and steps that cannot be undone are held meanwhile | A cancelled order would otherwise stay open for ever (API-7) |
+| AD-24 | Process owners can cancel a record. Finance must approve if money was received, and steps that cannot be undone and have not started are held meanwhile. Deadlines use the tenant's working calendar | A cancelled order would otherwise stay open for ever (API-7) |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 

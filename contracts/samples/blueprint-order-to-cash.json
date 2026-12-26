@@ -4,7 +4,8 @@
     "id": "order_to_cash",
     "name": "Order to cash",
     "department": "Sales",
-    "cancellationEscalationRoleId": "sales_manager"
+    "cancellationEscalationRoleId": "sales_manager",
+    "cancellationFinalEscalationRoleId": "managing_director"
   },
   "roles": [
     {
@@ -48,6 +49,11 @@
         },
         "isSuggestion": false
       }
+    },
+    {
+      "id": "managing_director",
+      "name": "Managing Director",
+      "isExternal": false
     },
     {
       "id": "fulfilment",
