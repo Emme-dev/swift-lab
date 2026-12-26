@@ -1,12 +1,31 @@
 # Web application rules
 
-- Read the approved design and frontend/API contracts before building screens; ask if a route or behavior is unspecified.
-- Use Next.js App Router, TypeScript strict mode, and Astryx initialized with `npx @astryxdesign/cli init`.
-- The browser calls only the Go core. Never call intelligence or payment services directly, and never expose secrets in client bundles.
-- Render SOP, message, user, and AI content as text; never inject it as HTML. Show payment status and redirect to provider-hosted checkout only.
-- Use role/permission data from the core for presentation, but never treat UI gating as authorization.
-- Follow Astryx tokens and accessible responsive patterns; preserve the `/app`, `/studio`, `/portal`, and `/admin` route areas.
-- Use generated API/schema types and run lint, format, type, and test checks. Keep this foundation to route shells and health behavior.
+Read `docs/DESIGN.md` and the relevant part of `docs/API.md` before building a screen. Ask if a route, state or behaviour is not described.
+
+## Boundaries
+
+- The browser calls only the core, at `/api/v1`, and `/live` for updates. Never call intelligence or payments.
+- Nothing secret belongs in this app, and no variable may start with `NEXT_PUBLIC_`.
+- Hiding a button is not security. Use `allowedActions` from the core to show or hide it. The core checks again.
+- Show SOP, message, user and AI content as plain text. Never put it into the page as HTML.
+
+## Payments
+
+- Show business amounts and the payment status only from `amounts` in the core's answers. If `amounts` is missing, the person may not see them: show nothing, not a zero.
+- The Pay button asks the core for `checkoutUrl` and redirects to it. Do nothing else with payments.
+- Returning from checkout proves nothing. Show "Checking payment" until the core says more.
+- Never build a field for a card number, bank account, PIN or bank code. Never copy an internal payment type here: the build fails.
+
+## Code
+
+- Use Next.js App Router, strict TypeScript and Astryx. Keep the `/app`, `/studio`, `/portal` and `/admin` areas.
+- Put feature code in `src/features/`, and shared helpers in `src/lib/`.
+- Use the generated types in `src/generated/`. Do not write request types by hand.
+- Draw process forms from the definitions the core returns.
+- The Swift Lab theme is the only place for colour values. Where the Astryx notes below differ from `docs/DESIGN.md`, `docs/DESIGN.md` wins.
+- Design the 360 px layout first. Every screen has loading, empty and error states, works with a keyboard and meets WCAG 2.1 AA.
+- Never use sparkles, glows or gradients, and always label AI content.
+- Until phase 3, keep to route shells and health behaviour.
 
 <!-- ASTRYX:START -->
 

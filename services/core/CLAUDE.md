@@ -1,10 +1,37 @@
 # Core service rules
 
-- Read the approved architecture, database, and API documents before changing core behavior. If the architecture document is still only a prompt, ask before making business or schema decisions.
-- The core is the only public API and owns authentication, authorization, tenant scope, and business rules.
-- Enforce tenant scope in repositories and PostgreSQL RLS; never trust tenant identifiers supplied by callers.
-- Keep modules layered (`handlers`, `services`, `domain`, `repositories`) and communicate across modules only through public interfaces or events.
-- Keep SQL in sqlc query files; use pgx and golang-migrate patterns. Do not query another service's schema.
-- Every committed state change and event belongs in one transaction with its outbox entry.
-- Use chi, structured logs, request/correlation IDs, explicit error handling, and generated contract types.
-- Test health/readiness, domain behavior, repository isolation, and API contracts. Never add application features to the foundation skeleton.
+The core is the only public API. It owns authentication, authorization, tenant scope and business rules. Read `docs/ARCHITECTURE.md` sections 4, 6 and 9, and the parts of `docs/DATABASE.md` and `docs/API.md` you are changing.
+
+## Structure
+
+- One folder per module in `internal/modules/`, with `handlers`, `services`, `domain` and `repositories`.
+- Domain code has no input or output. Handlers hold no business rules.
+- Modules use each other only through public interfaces or events. Never read, write or join another module's tables.
+- Everything outside the core (storage, NATS, payments, email, scanner, clock) sits behind an interface in `internal/ports/`. Only start-up code chooses the adapter.
+
+## Data
+
+- Every query runs in a transaction that sets `app.tenant_id` from the verified session or message. Never trust a tenant ID from a caller.
+- Keep SQL in sqlc query files. Use pgx, and golang-migrate for migrations. Migrations and the running service use different database users.
+- Do not query another service's schema. The only exceptions are the published views in `intel` and `analytics` (AD-16).
+- A state change, its event and its outbox message are saved in one transaction. Outside calls happen after saving, never inside it.
+- Events hold no personal data, amounts or references.
+
+## Workflow engine
+
+- One engine runs every Blueprint. It never contains a customer, process or step name.
+- Each action locks its run first. Actions are safe to repeat, and timers take effect once.
+- Use the clock port for time, so tests can control it.
+
+## Permissions and payments
+
+- Check on every request and message: session and tenant, role, process role, then rules such as segregation of duties.
+- Return 404 for something the caller may not see.
+- Leave business amounts out unless the caller's role may see them (API section 3).
+- Payment types are allowed here, but only behind the payment port. Never copy a provider reference, account detail or key into an answer, event, log or table.
+- Remove every amount and payment field before anything goes to intelligence. Treat its results as untrusted input.
+
+## Tests
+
+- Test domain rules, tenant isolation with two tenants, permissions, and answers against the contract.
+- Domain and engine code needs at least 80% line coverage.

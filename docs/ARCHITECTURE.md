@@ -719,5 +719,3 @@ The repository already has a skeleton. These points differ from this document an
 | Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |
 | Payments has no route to storage or ClamAV, and there is no payment files bucket | Add both routes, the bucket and a limited account | 21 |
-| `services/payments/CLAUDE.md` allows no public route | Add the webhook exception (AD-15) | 0, with the service rules |
-| `services/core/CLAUDE.md` and `services/intelligence/CLAUDE.md` forbid reading another schema | Allow published views only (AD-16) | 0, with the service rules |
