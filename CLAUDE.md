@@ -31,6 +31,13 @@ Separate services handle intelligence, payments, and real-time delivery.
 - Commit with the owner's GitHub noreply address. Never skip the pre-commit secret scan.
 - Client commitments, deletions and refunds always need a person.
 
+## Git
+
+The product owner stages, commits, merges and pushes. Claude never does.
+
+- Do not run `git commit`, `push`, `merge`, `rebase`, `reset`, a branch switch, or any other command that changes Git history or the remote. `git status` and `git diff` are allowed, to read.
+- When a task is done, give a summary of the changes, the list of changed files, and a suggested commit message in Conventional Commits style.
+
 ## Commands
 
 Only Node and Docker are needed on the host. Go, Python and Bun run in containers.
@@ -46,7 +53,7 @@ Only Node and Docker are needed on the host. Go, Python and Bun run in container
 ## Contracts
 
 1. When an API, message or Blueprint shape changes, change `contracts/` first, with `docs/API.md`.
-2. Run `npm run contracts:generate` and commit the result with the contract.
+2. Run `npm run contracts:generate` and hand over the result with the contract, for one commit.
 3. Then change the services.
 
 - `contracts/targets.json` decides which service gets each contract. Never add a service to a payment contract, or loosen the isolation check, without the product owner's approval.
@@ -63,4 +70,4 @@ Only Node and Docker are needed on the host. Go, Python and Bun run in container
 - Handle errors explicitly with useful context and structured logs; never hide failures with broad catches, silent defaults, or success-shaped fallbacks.
 - Add focused unit, integration, contract, and health checks for changed behavior. Keep all language lint, format, type, and test checks passing with `npm run check`.
 - Update the directly related documentation and environment templates when behavior/configuration changes.
-- One task per branch, small commits, no unrelated changes; inspect the diff before committing.
+- One task at a time, sized for a small commit, with no unrelated changes. Inspect the diff before handing over.

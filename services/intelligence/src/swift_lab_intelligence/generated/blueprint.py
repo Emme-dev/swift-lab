@@ -109,6 +109,13 @@ class Comparison(BaseModel):
         "is_not_empty",
     ]
     value: Value | None = None
+    otherField: Annotated[
+        str | None,
+        Field(
+            description="The field to compare with, instead of a fixed value.",
+            pattern="^(record\\.[a-z][a-z0-9_]*|step\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)$",
+        ),
+    ] = None
 
 
 class Condition1(BaseModel):
@@ -157,6 +164,14 @@ class EndNode(BaseModel):
     type: Literal["end"]
     stateId: Id
     outcome: Annotated[str | None, Field(min_length=1)] = None
+
+
+class Escalation(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: Literal["escalate", "open_case"]
+    roleId: Id
 
 
 class FieldModel(BaseModel):
@@ -221,7 +236,7 @@ class Loop(BaseModel):
         extra="forbid",
     )
     limit: Annotated[int, Field(ge=1, le=100)]
-    onLimit: OnLimit
+    onLimit: Escalation
 
 
 class MappingItem(BaseModel):
@@ -262,11 +277,11 @@ class Name(RootModel[str]):
     root: Annotated[str, Field(max_length=200, min_length=1)]
 
 
-class OnLimit(BaseModel):
+class OpenCase(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    action: Literal["escalate", "open_case"]
+    action: Literal["open_case"]
     roleId: Id
 
 
@@ -343,7 +358,7 @@ class ProcessException(BaseModel):
     origin: Origin | None = None
     nodeId: Id
     after: Duration
-    roleId: Id
+    onLate: Escalation
 
 
 class RecordType(BaseModel):
@@ -496,6 +511,7 @@ class Transition(BaseModel):
     approvalResult: Literal["approved", "rejected"] | None = None
     isDefault: bool | None = None
     label: Name | None = None
+    onTaken: OpenCase | None = None
     loop: Loop | None = None
     origin: Origin | None = None
 
@@ -576,7 +592,7 @@ class Node(
         | EndNode
     ]
 ):
-    root: (
+    root: Annotated[
         StartNode
         | TaskNode
         | ApprovalNode
@@ -586,8 +602,11 @@ class Node(
         | ParallelJoinNode
         | WaitNode
         | SubprocessNode
-        | EndNode
-    )
+        | EndNode,
+        Field(
+            description="A step. When the record reaches it and it starts, the record takes the state in stateId. Without stateId the state stays as it is."
+        ),
+    ]
 
 
 Agent.model_rebuild()
@@ -600,9 +619,9 @@ Condition2.model_rebuild()
 Condition.model_rebuild()
 DecisionNode.model_rebuild()
 EndNode.model_rebuild()
+Escalation.model_rebuild()
 FieldModel.model_rebuild()
 FormField.model_rebuild()
-Loop.model_rebuild()
 Metric.model_rebuild()
 Origin.model_rebuild()
 ParallelJoinNode.model_rebuild()

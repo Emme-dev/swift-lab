@@ -513,7 +513,7 @@
         },
         {
           "id": "po_matches",
-          "name": "PO matches the quote",
+          "name": "PO items, prices and terms match the quote",
           "origin": {
             "source": {
               "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
@@ -524,21 +524,6 @@
             "isSuggestion": false
           },
           "type": "boolean",
-          "isRequired": false
-        },
-        {
-          "id": "po_difference",
-          "name": "What differs",
-          "origin": {
-            "source": {
-              "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
-              "firstBlock": 26,
-              "lastBlock": 26,
-              "label": "SOP 4.3"
-            },
-            "isSuggestion": false
-          },
-          "type": "long_text",
           "isRequired": false
         },
         {
@@ -989,27 +974,6 @@
         "isSuggestion": false
       },
       "type": "decision"
-    },
-    {
-      "id": "settle_po",
-      "name": "Settle the difference with the client",
-      "origin": {
-        "source": {
-          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
-          "firstBlock": 26,
-          "lastBlock": 26,
-          "label": "SOP 4.3"
-        },
-        "isSuggestion": false
-      },
-      "type": "task",
-      "roleId": "inside_sales",
-      "form": [
-        {
-          "fieldId": "po_difference",
-          "isRequired": true
-        }
-      ]
     },
     {
       "id": "check_stock",
@@ -1588,22 +1552,34 @@
       "id": "t19",
       "fromNodeId": "po_ok",
       "toNodeId": "check_stock",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 25,
+          "lastBlock": 25,
+          "label": "SOP 4.2"
+        },
+        "isSuggestion": false
+      },
+      "label": "Everything matches",
       "condition": {
-        "field": "record.po_matches",
-        "operator": "equals",
-        "value": true
+        "all": [
+          {
+            "field": "record.po_matches",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "record.po_total",
+            "operator": "equals",
+            "otherField": "record.quote_total"
+          }
+        ]
       }
     },
     {
       "id": "t20",
       "fromNodeId": "po_ok",
-      "toNodeId": "settle_po",
-      "isDefault": true,
-      "label": "PO mismatch"
-    },
-    {
-      "id": "t21",
-      "fromNodeId": "settle_po",
       "toNodeId": "send_po",
       "origin": {
         "source": {
@@ -1614,21 +1590,27 @@
         },
         "isSuggestion": false
       },
+      "isDefault": true,
+      "label": "PO mismatch",
+      "onTaken": {
+        "action": "open_case",
+        "roleId": "inside_sales"
+      },
       "loop": {
         "limit": 2,
         "onLimit": {
-          "action": "open_case",
-          "roleId": "inside_sales"
+          "action": "escalate",
+          "roleId": "sales_manager"
         }
       }
     },
     {
-      "id": "t22",
+      "id": "t21",
       "fromNodeId": "check_stock",
       "toNodeId": "stock_ok"
     },
     {
-      "id": "t23",
+      "id": "t22",
       "fromNodeId": "stock_ok",
       "toNodeId": "payment_route",
       "condition": {
@@ -1638,14 +1620,14 @@
       }
     },
     {
-      "id": "t24",
+      "id": "t23",
       "fromNodeId": "stock_ok",
       "toNodeId": "agree_date",
       "isDefault": true,
       "label": "Not in stock"
     },
     {
-      "id": "t25",
+      "id": "t24",
       "fromNodeId": "agree_date",
       "toNodeId": "check_stock",
       "origin": {
@@ -1660,7 +1642,7 @@
       }
     },
     {
-      "id": "t26",
+      "id": "t25",
       "fromNodeId": "payment_route",
       "toNodeId": "approve_instalments",
       "origin": {
@@ -1689,7 +1671,7 @@
       }
     },
     {
-      "id": "t27",
+      "id": "t26",
       "fromNodeId": "payment_route",
       "toNodeId": "confirm_full_payment",
       "origin": {
@@ -1704,13 +1686,13 @@
       "isDefault": true
     },
     {
-      "id": "t28",
+      "id": "t27",
       "fromNodeId": "approve_instalments",
       "toNodeId": "confirm_down_payment",
       "approvalResult": "approved"
     },
     {
-      "id": "t29",
+      "id": "t28",
       "fromNodeId": "approve_instalments",
       "toNodeId": "confirm_full_payment",
       "origin": {
@@ -1725,52 +1707,52 @@
       "approvalResult": "rejected"
     },
     {
-      "id": "t30",
+      "id": "t29",
       "fromNodeId": "confirm_full_payment",
       "toNodeId": "prepare_delivery"
     },
     {
-      "id": "t31",
+      "id": "t30",
       "fromNodeId": "confirm_down_payment",
       "toNodeId": "prepare_delivery"
     },
     {
-      "id": "t32",
+      "id": "t31",
       "fromNodeId": "prepare_delivery",
       "toNodeId": "pack_goods"
     },
     {
-      "id": "t33",
+      "id": "t32",
       "fromNodeId": "prepare_delivery",
       "toNodeId": "book_vehicle"
     },
     {
-      "id": "t34",
+      "id": "t33",
       "fromNodeId": "pack_goods",
       "toNodeId": "ready"
     },
     {
-      "id": "t35",
+      "id": "t34",
       "fromNodeId": "book_vehicle",
       "toNodeId": "ready"
     },
     {
-      "id": "t36",
+      "id": "t35",
       "fromNodeId": "ready",
       "toNodeId": "release_goods"
     },
     {
-      "id": "t37",
+      "id": "t36",
       "fromNodeId": "release_goods",
       "toNodeId": "deliver"
     },
     {
-      "id": "t38",
+      "id": "t37",
       "fromNodeId": "deliver",
       "toNodeId": "delivery_ok"
     },
     {
-      "id": "t39",
+      "id": "t38",
       "fromNodeId": "delivery_ok",
       "toNodeId": "instalments_left",
       "condition": {
@@ -1780,14 +1762,27 @@
       }
     },
     {
-      "id": "t40",
+      "id": "t39",
       "fromNodeId": "delivery_ok",
       "toNodeId": "rebook_delivery",
+      "origin": {
+        "source": {
+          "documentId": "5b0f3c1e-2a64-4d0b-9a57-1c8e7d2f4a60",
+          "firstBlock": 38,
+          "lastBlock": 38,
+          "label": "SOP 6.4"
+        },
+        "isSuggestion": false
+      },
       "isDefault": true,
-      "label": "Delivery failed"
+      "label": "Delivery failed",
+      "onTaken": {
+        "action": "open_case",
+        "roleId": "fulfilment"
+      }
     },
     {
-      "id": "t41",
+      "id": "t40",
       "fromNodeId": "rebook_delivery",
       "toNodeId": "deliver",
       "origin": {
@@ -1802,13 +1797,13 @@
       "loop": {
         "limit": 2,
         "onLimit": {
-          "action": "open_case",
-          "roleId": "fulfilment"
+          "action": "escalate",
+          "roleId": "sales_manager"
         }
       }
     },
     {
-      "id": "t42",
+      "id": "t41",
       "fromNodeId": "instalments_left",
       "toNodeId": "collect_instalments",
       "origin": {
@@ -1827,13 +1822,13 @@
       }
     },
     {
-      "id": "t43",
+      "id": "t42",
       "fromNodeId": "instalments_left",
       "toNodeId": "closed",
       "isDefault": true
     },
     {
-      "id": "t44",
+      "id": "t43",
       "fromNodeId": "collect_instalments",
       "toNodeId": "closed"
     }
@@ -1910,7 +1905,10 @@
       },
       "nodeId": "confirm_full_payment",
       "after": "P7D",
-      "roleId": "fulfilment"
+      "onLate": {
+        "action": "open_case",
+        "roleId": "fulfilment"
+      }
     },
     {
       "id": "down_payment_late",
@@ -1926,7 +1924,10 @@
       },
       "nodeId": "confirm_down_payment",
       "after": "P7D",
-      "roleId": "fulfilment"
+      "onLate": {
+        "action": "open_case",
+        "roleId": "fulfilment"
+      }
     }
   ],
   "metrics": [

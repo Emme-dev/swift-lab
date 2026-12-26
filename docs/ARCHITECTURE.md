@@ -154,8 +154,10 @@ A service reads another's data only through views published for it (AD-16). Thos
 
 - **Compile once.** Publishing turns a Blueprint version into a plan of steps, transitions, compiled rules and forms. Versions never change, so a cached plan never goes out of date.
 - **One engine.** It has no code for a particular customer or process.
-- **Conditions are structured.** The Blueprint stores field, operator and value. The compiler turns them into CEL and rejects any field that is not on the allowed list. Nobody writes CEL by hand.
-- **Money has a unit.** A Blueprint money value states its currency and unit. The compiler converts it to whole kobo.
+- **Conditions are structured.** The Blueprint stores a field, an operator, and either a fixed value or another field, such as "PO total equals quote total". The compiler turns them into CEL. It rejects any field that is not on the allowed list, and any two fields of different types or currencies. A comparison with an empty field is false. Nobody writes CEL by hand.
+- **Money has a unit.** A Blueprint money value states its currency and unit. The compiler converts it to whole kobo. Two amounts are also compared in whole kobo.
+- **Cases can open directly.** A path that leaves a decision may open a case and names the role it goes to. The run waits at the decision, and follows the path when the role resolves the case. An exception may also open a case when a step is late. The step stays open, and resolving that case does not complete it.
+- **State changes at the start.** The record takes a step's state when the run reaches the step and it starts, not when it ends. A step held during a cancellation has not started, so the state stays as it was.
 - **One change at a time.** Each action locks its run, so two people cannot move it at once.
 - **Outside calls happen after saving.** The engine never waits for email, payments or AI inside a transaction. It saves the intention, and a worker carries it out.
 - **Timers live in the database.** Workers claim due timers so that each takes effect once, even with several core instances. Missed timers fire after a restart.
@@ -679,6 +681,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-23 | A separate file area for proof of payment, which only payments can use | Payment files stay with the payment data they prove (API-3) |
 | AD-24 | Process owners can cancel a record. Finance must approve if money was received, and steps that cannot be undone and have not started are held meanwhile. Deadlines use the tenant's working calendar | A cancelled order would otherwise stay open for ever (API-7) |
 | AD-25 | Business amounts are core data for people. Payment details never leave payments, and intelligence receives no amounts at all | People need amounts to work. AI does not (API-10) |
+| AD-26 | Conditions can compare two fields, decision paths and late steps can open a case for a named role, and a record's state changes when its step starts | The hand-made Blueprint could not say that a purchase order total must equal the quote, or open a case on a mismatch, and the documents did not say when the state changes |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -686,7 +689,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | --- | --- |
 | 1, generated tables | One shared records model (section 9) |
 | 2, money units | Explicit unit, compiled to kobo (section 4.4) |
-| 3, conditions | Structured, compiled to CEL (section 4.4) |
+| 3, conditions | Structured, compiled to CEL. A field can be compared with a value or with another field (section 4.4) |
 | 4, events and deletion | No personal data in events (section 8). Legal confirmation is still needed |
 | 5, quote and payment data | Section 12 |
 | 7, real-time messages | AD-18 |

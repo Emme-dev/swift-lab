@@ -543,6 +543,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 
 - Connections show their condition as a short label, such as "Total above ₦5,000,000". Default paths say "Otherwise".
 - A loop shows its limit: "Up to 3 times".
+- A connection that opens a case says so and names the role: "Opens a case for Inside Sales". It is offered only on connections from a decision.
 - Payment steps show a lock and the words "Payment, no AI". They never offer an agent option, and the panel explains why.
 - Selected, focused, problem and AI-suggested steps each look different without relying on colour alone. A selected step has a thick Primary edge, a problem step has the breached icon, and a suggested step has the AI badge.
 - Connections use the Text secondary colour. The selected connection is thicker and uses Primary.
@@ -558,7 +559,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 | Undo and redo | At least the last 50 changes in the session |
 | Save | Automatic. The top bar shows "Saving", "Saved" or "Not saved, retrying" |
 | Conflict | If someone else changed the draft, say who and when. Offer to load their version or keep a copy of yours. Never overwrite silently |
-| Conditions | Choose a field, comparison and value, joined by "and" or "or". A plain-English sentence shows the result |
+| Conditions | Choose a field, a comparison, and a value or another field of the same type, joined by "and" or "or". A plain-English sentence shows the result, such as "PO total equals quote total" |
 
 ### 9.4 Source and problems
 

@@ -11,7 +11,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 ## 1. How to use this plan
 
 1. Work on one phase at a time, in order. With two people, run phases in parallel only when neither is a prerequisite of the other.
-2. Use one branch per task and keep commits small. Leave unrelated changes out.
+2. Use one branch per task and keep commits small. The product owner makes every commit, merge and push. Leave unrelated changes out.
 3. Change a contract in `contracts/` first, regenerate the types, then change the services.
 4. A phase is done when its completion criteria pass, its tests run in CI and the affected documents are updated.
 5. Stop and ask when the documents conflict or do not cover a decision. Section 5 lists the cases already known.
@@ -114,7 +114,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 1. Keep the repository in a folder that is not synced, never in OneDrive. Syncing can interfere with Git, `node_modules` and container mounts.
 2. Create the monorepo layout from Backend SRS section 11.
 3. Write the first contracts: error format, message envelope, health endpoint and Blueprint JSON Schema 1.0.
-4. Settle the Blueprint schema questions on money units and condition syntax (section 5, items 2 and 3).
+4. Settle the Blueprint schema questions on money units and condition syntax (section 5, items 2 and 3). Done, together with comparing two fields, opening a case directly and when a state changes (items 19 to 21).
 5. Set up code generation for Go, Python and TypeScript, with one command to regenerate everything.
 6. Add skeletons for the core, intelligence, payments and real-time services and the web app, each with a health check, structured logs and correlation IDs.
 7. Add Docker Compose for the services, PostgreSQL with pgvector, NATS JetStream, SeaweedFS, Redis and ClamAV.
@@ -445,7 +445,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Edit roles, record types, fields, rules, exceptions, agent tasks and metrics.
 5. Start from a blank canvas or a seeded template. The three pilot Blueprints supply the templates as they become ready.
 6. Show each element's source, confidence and suggestion label.
-7. Build conditions visually by field, operator and value.
+7. Build conditions visually by field, operator, and value or second field. Let a decision path open a case for a role.
 8. Lock payment steps and offer no agent option on them. Let the builder mark steps that cannot be undone, such as a delivery.
 9. Add autosave, undo and redo. Make the editor read-only on phones, and give it a keyboard-accessible list view.
 
@@ -491,7 +491,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tests**
 - Unit: one passing and one failing Blueprint per validation rule.
-- Unit: CEL conditions, including money limits just below, at and above the threshold.
+- Unit: CEL conditions, including money limits just below, at and above the threshold, and two fields that are equal, different, empty or of different types.
 - Security: a condition cannot run code or use unlimited time.
 - Integration: an approved version cannot be changed, and publishing one process leaves others unchanged.
 - End to end: fix a problem, approve, edit and compare.
@@ -509,7 +509,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Start runs from a form, an API call, or a record that is created or updated.
-2. Interpret start, task, decision and end nodes from the compiled plan.
+2. Interpret start, task, decision and end nodes from the compiled plan. Change the record's state when a step starts.
 3. Allow only defined transitions, and lock each run so that two actions cannot move it at once.
 4. Store records in the generic table and validate custom fields against the record type.
 5. Create tasks for a role or person, with reassignment and delegation.
@@ -548,7 +548,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 3. Add parallel split and join with all, any and count modes.
 4. Add loops with limits and the defined action when a limit is reached.
 5. Add sub-processes with input and output mapping.
-6. Create exception cases and route them to the defined role.
+6. Create exception cases from decision paths and loop limits, and route them to the named role. A path that opens a case waits until it is resolved. Phase 15 adds cases for late steps.
 7. Build the approvals screen and show exception cases in the inbox.
 8. Let a process owner cancel a record with a reason. Stop its runs, tasks and timers in one transaction. Phase 20 adds the Finance approval for records with money received.
 
@@ -577,7 +577,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Tasks**
 1. Store SLA timers, reminders and waits in the database with their due time in UTC.
 2. Build the scheduler. It fires each due timer once in effect, even with two core instances.
-3. Send reminders before breach and escalate on breach, as the Blueprint defines.
+3. Send reminders before breach. On breach, escalate or open a case for the named role, as the Blueprint defines.
 4. Add waits for a duration, a date field or a named event.
 5. Add scheduled triggers.
 6. Resume waiting runs after a restart and catch up on timers missed while offline.
@@ -1080,6 +1080,9 @@ Each item has a proposed answer. An unapproved proposal is not a decision. The p
 | 16 | Cloud provider and region | Compare cost, speed from Nigeria, managed PostgreSQL and data rules | Phase 27 |
 | 17 | Third pilot: IT helpdesk or customer service | Customer service and order tracking, as main SRS section 13.2 suggests | Phase 26 |
 | 18 | Blueprint editor on tablets | Read-only, as on phones, until pilots show a need | Phase 11 |
+| 19 | A condition could not compare two fields | Settled on 26 December 2026: a structured condition can name a second field, with amounts in kobo | Phase 1 |
+| 20 | A case could be opened only at a loop limit | Settled on 26 December 2026: decision paths and exceptions can open a case and name its role | Phase 1 |
+| 21 | The documents did not say when a record's state changes | Settled on 26 December 2026: when its step starts | Phase 1 |
 
 ## 6. Must requirement coverage
 

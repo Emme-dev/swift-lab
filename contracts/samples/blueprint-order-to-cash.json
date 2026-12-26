@@ -115,8 +115,8 @@
       "isClientVisible": true
     },
     {
-      "id": "payment_confirmed",
-      "name": "Payment confirmed",
+      "id": "awaiting_payment",
+      "name": "Awaiting payment",
       "isClientVisible": true
     },
     {
@@ -125,8 +125,13 @@
       "isClientVisible": true
     },
     {
-      "id": "delivered",
-      "name": "Delivered",
+      "id": "in_delivery",
+      "name": "In delivery",
+      "isClientVisible": true
+    },
+    {
+      "id": "instalments_pending",
+      "name": "Instalments pending",
       "isClientVisible": true
     },
     {
@@ -180,6 +185,13 @@
           "id": "discount_pct",
           "name": "Discount pct",
           "type": "percent",
+          "isRequired": false
+        },
+        {
+          "id": "po_total",
+          "name": "PO total",
+          "type": "money",
+          "currency": "NGN",
           "isRequired": false
         },
         {
@@ -310,6 +322,10 @@
         },
         {
           "fieldId": "po_file"
+        },
+        {
+          "fieldId": "po_total",
+          "isRequired": true
         }
       ]
     },
@@ -341,7 +357,7 @@
       "id": "confirm_payment",
       "name": "Confirm payment",
       "type": "task",
-      "stateId": "payment_confirmed",
+      "stateId": "awaiting_payment",
       "roleId": "finance",
       "form": [],
       "isPayment": true
@@ -366,7 +382,7 @@
       "name": "Deliver",
       "type": "task",
       "isIrreversible": true,
-      "stateId": "delivered",
+      "stateId": "in_delivery",
       "roleId": "logistics",
       "form": [
         {
@@ -380,7 +396,8 @@
       "type": "subprocess",
       "processKey": "instalment_collection",
       "inputMapping": [],
-      "outputMapping": []
+      "outputMapping": [],
+      "stateId": "instalments_pending"
     },
     {
       "id": "closed",
@@ -462,9 +479,18 @@
       "fromNodeId": "po_ok",
       "toNodeId": "prepare",
       "condition": {
-        "field": "step.validate_po.matches_quote",
-        "operator": "equals",
-        "value": true
+        "all": [
+          {
+            "field": "step.validate_po.matches_quote",
+            "operator": "equals",
+            "value": true
+          },
+          {
+            "field": "record.po_total",
+            "operator": "equals",
+            "otherField": "record.quote_total"
+          }
+        ]
       }
     },
     {
@@ -476,9 +502,13 @@
       "loop": {
         "limit": 2,
         "onLimit": {
-          "action": "open_case",
-          "roleId": "inside_sales"
+          "action": "escalate",
+          "roleId": "sales_manager"
         }
+      },
+      "onTaken": {
+        "action": "open_case",
+        "roleId": "inside_sales"
       }
     },
     {
@@ -545,7 +575,10 @@
       "name": "Payment overdue",
       "nodeId": "confirm_payment",
       "after": "P7D",
-      "roleId": "fulfilment"
+      "onLate": {
+        "action": "open_case",
+        "roleId": "fulfilment"
+      }
     }
   ],
   "metrics": [

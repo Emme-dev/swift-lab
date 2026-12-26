@@ -66,13 +66,20 @@ type SourceAnchorClass struct {
 	Page       *int64  `json:"page,omitempty"`
 }
 
+// What happens when a step is still open after a time. The step stays open.
 type ExceptionElement struct {
 	After  string  `json:"after"`
 	ID     string  `json:"id"`
 	Name   string  `json:"name"`
 	NodeID string  `json:"nodeId"`
+	OnLate OnLate  `json:"onLate"`
 	Origin *Origin `json:"origin,omitempty"`
-	RoleID string  `json:"roleId"`
+}
+
+// Tells the role, or opens a case for it.
+type OnLate struct {
+	Action OnLateAction `json:"action"`
+	RoleID string       `json:"roleId"`
 }
 
 type MetricElement struct {
@@ -86,6 +93,8 @@ type MetricElement struct {
 	Unit          Unit    `json:"unit"`
 }
 
+// A step. When the record reaches it and it starts, the record takes the state in stateId.
+// Without stateId the state stays as it is.
 type NodeElement struct {
 	Form     []FormElement    `json:"form,omitempty"`
 	ID       string           `json:"id"`
@@ -217,6 +226,7 @@ type StateElement struct {
 	Name            string `json:"name"`
 }
 
+// A path between two steps. Only a path that leaves a decision may have onTaken.
 type TransitionElement struct {
 	ApprovalResult *ApprovalResult `json:"approvalResult,omitempty"`
 	Condition      *Condition      `json:"condition,omitempty"`
@@ -225,17 +235,22 @@ type TransitionElement struct {
 	IsDefault      *bool           `json:"isDefault,omitempty"`
 	Label          *string         `json:"label,omitempty"`
 	Loop           *Loop           `json:"loop,omitempty"`
+	OnTaken        *OnTaken        `json:"onTaken,omitempty"`
 	Origin         *Origin         `json:"origin,omitempty"`
 	ToNodeID       string          `json:"toNodeId"`
 }
 
+// Compares a field with a fixed value or with another field. The core checks that both
+// sides have the same type. Money is compared in whole kobo and in the same currency.
 type Condition struct {
 	// A record field, or an output of an earlier step. No other value can be used.
 	Field    *string       `json:"field,omitempty"`
 	Operator *OperatorEnum `json:"operator,omitempty"`
-	Value    *Value        `json:"value"`
-	All      []Condition   `json:"all,omitempty"`
-	Any      []Condition   `json:"any,omitempty"`
+	// The field to compare with, instead of a fixed value.
+	OtherField *string     `json:"otherField,omitempty"`
+	Value      *Value      `json:"value"`
+	All        []Condition `json:"all,omitempty"`
+	Any        []Condition `json:"any,omitempty"`
 }
 
 // Whole kobo, never naira. 5 million naira is 500000000.
@@ -245,12 +260,13 @@ type ValueClass struct {
 }
 
 type Loop struct {
-	Limit   int64   `json:"limit"`
-	OnLimit OnLimit `json:"onLimit"`
+	Limit   int64  `json:"limit"`
+	OnLimit OnLate `json:"onLimit"`
 }
 
-type OnLimit struct {
-	Action OnLimitAction `json:"action"`
+// Opens a case for the role. The record moves on along this path when the case is resolved.
+type OnTaken struct {
+	Action OnTakenAction `json:"action"`
 	RoleID string        `json:"roleId"`
 }
 
@@ -580,6 +596,13 @@ type PaymentStatusChangedData struct {
 	Status   TentacledStatus `json:"status"`
 }
 
+type OnLateAction string
+
+const (
+	Escalate       OnLateAction = "escalate"
+	PurpleOpenCase OnLateAction = "open_case"
+)
+
 type Unit string
 
 const (
@@ -689,11 +712,10 @@ const (
 	NotEquals   OperatorEnum = "not_equals"
 )
 
-type OnLimitAction string
+type OnTakenAction string
 
 const (
-	Escalate OnLimitAction = "escalate"
-	OpenCase OnLimitAction = "open_case"
+	FluffyOpenCase OnTakenAction = "open_case"
 )
 
 type AnswerType string

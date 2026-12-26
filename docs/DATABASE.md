@@ -559,7 +559,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `blueprint_version_id` | uuid | Links to `blueprint_versions`. The version its fields follow. |
 | `reference` | text | Such as ORD-000123. |
 | `title` | text |  |
-| `state` | text | Current Blueprint state. |
+| `state` | text | Current Blueprint state. Set when a step starts, not when it ends. |
 | `status` | text | One of `open`, `closed`, `cancelled`. |
 | `owner_user_id` | uuid | Can be empty. Links to `users`. |
 | `department_id` | uuid | Links to `departments`. |
@@ -795,8 +795,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | --- | --- | --- |
 | `record_id` | uuid | Links to `records`. |
 | `run_id` | uuid | Links to `runs`. |
-| `task_id` | uuid | Can be empty. Links to `tasks`. |
-| `exception_key` | text |  |
+| `task_id` | uuid | Can be empty. Links to `tasks`. The task names the role that the case goes to. |
+| `exception_key` | text | The ID in the Blueprint of the exception, or of the transition that opened the case. |
 | `summary` | text |  |
 | `status` | text | One of `open`, `resolved`. |
 | `resolution` | text | Can be empty. |
@@ -1455,6 +1455,8 @@ This is the only schema that holds transactions, payment references or provider 
 
 **Cancelling a record.** In one transaction, the core sets the record and its open runs to `cancelled`, cancels their steps, tasks, timers and event waits, resolves open cases, expires waiting agent requests and writes the events. If money was received, it first creates a `cancellation` task for Finance on the payment step, due in 24 business hours, with an `escalation` timer at that time and a `final_escalation` timer at 48 business hours. Until Finance decides, steps marked `isIrreversible` in the plan that have not started have `held_since` set and their timers are `paused`. A task with `started_at` set is not held. Finishing it sets `delivered_during_review_at` and notifies Finance. A held step that had not started has the state `waiting` and no task. If Finance refuses, one transaction clears `held_since`, moves the due times by the length of the hold and starts the waiting steps. The request locks the open runs first, like every other action. The reason is in `record_cancellations`, never in an event.
 
+**Cases.** A case and its task, of kind `case` and with the role named in the Blueprint, are saved in one transaction. When a decision path opens the case, the decision's row in `run_steps` stays `waiting`. Resolving the case ends that step and starts the next one on the path. When a late step opens it, the late step keeps its own state.
+
 **Tasks.** A task belongs to a process role and may be assigned to one person. Status such as "at risk" is not stored. It is worked out from `remind_at` and `due_at`, so it can never be out of date.
 
 **Business hours.** The core works out a due time from `tenants.working_days`, `public_holidays` for the tenant's country and `calendar_exceptions`, in the tenant's time zone, and stores it in UTC. When the calendar changes, pending timers that use business hours are worked out again in the same transaction.
@@ -1662,6 +1664,7 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-13 | Files may exist for 24 hours without a record, and questions have a fixed answer type | API-4 and API-5 |
 | DB-14 | `run_steps.held_since` and paused timers hold steps that cannot be undone while Finance decides. `tasks.started_at` lets a delivery in progress be finished | API-7 |
 | DB-15 | A working calendar per tenant, with public holidays shared by all tenants | API-7. Finance's deadline counts business hours |
+| DB-16 | A case opened by a decision path holds that path until it is resolved, and `records.state` changes when a step starts | AD-26 and PRD D35. No table changes |
 
 **Open question**
 

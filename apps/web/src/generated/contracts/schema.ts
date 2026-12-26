@@ -51,14 +51,27 @@ export interface OriginSource {
     page?:      number;
 }
 
+/**
+ * What happens when a step is still open after a time. The step stays open.
+ */
 export interface ExceptionElement {
     after:   string;
     id:      string;
     name:    string;
     nodeId:  string;
+    onLate:  OnLate;
     origin?: Origin;
-    roleId:  string;
 }
+
+/**
+ * Tells the role, or opens a case for it.
+ */
+export interface OnLate {
+    action: OnLateAction;
+    roleId: string;
+}
+
+export type OnLateAction = "escalate" | "open_case";
 
 export interface MetricElement {
     fromNodeId:    string;
@@ -73,6 +86,10 @@ export interface MetricElement {
 
 export type Unit = "duration" | "percent" | "count";
 
+/**
+ * A step. When the record reaches it and it starts, the record takes the state in stateId.
+ * Without stateId the state stays as it is.
+ */
 export interface NodeElement {
     form?:     FormElement[];
     id:        string;
@@ -239,6 +256,9 @@ export interface StateElement {
     name:            string;
 }
 
+/**
+ * A path between two steps. Only a path that leaves a decision may have onTaken.
+ */
 export interface TransitionElement {
     approvalResult?: ApprovalResult;
     condition?:      Condition;
@@ -247,21 +267,30 @@ export interface TransitionElement {
     isDefault?:      boolean;
     label?:          string;
     loop?:           Loop;
+    onTaken?:        OnTaken;
     origin?:         Origin;
     toNodeId:        string;
 }
 
 export type ApprovalResult = "approved" | "rejected";
 
+/**
+ * Compares a field with a fixed value or with another field. The core checks that both
+ * sides have the same type. Money is compared in whole kobo and in the same currency.
+ */
 export interface Condition {
     /**
      * A record field, or an output of an earlier step. No other value can be used.
      */
     field?:    string;
     operator?: Operator;
-    value?:    string[] | boolean | ValueClass | number | string;
-    all?:      Condition[];
-    any?:      Condition[];
+    /**
+     * The field to compare with, instead of a fixed value.
+     */
+    otherField?: string;
+    value?:      string[] | boolean | ValueClass | number | string;
+    all?:        Condition[];
+    any?:        Condition[];
 }
 
 export type Operator = "equals" | "not_equals" | "greater_than" | "at_least" | "less_than" | "at_most" | "is_one_of" | "is_empty" | "is_not_empty";
@@ -276,12 +305,15 @@ export interface ValueClass {
 
 export interface Loop {
     limit:   number;
-    onLimit: OnLimit;
+    onLimit: OnLate;
 }
 
-export interface OnLimit {
-    action: Action;
+/**
+ * Opens a case for the role. The record moves on along this path when the case is resolved.
+ */
+export interface OnTaken {
+    action: OnTakenAction;
     roleId: string;
 }
 
-export type Action = "escalate" | "open_case";
+export type OnTakenAction = "open_case";

@@ -612,6 +612,11 @@
         },
         "value": {
           "$ref": "#/$defs/value"
+        },
+        "otherField": {
+          "type": "string",
+          "description": "The field to compare with, instead of a fixed value.",
+          "pattern": "^(record\\.[a-z][a-z0-9_]*|step\\.[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*)$"
         }
       },
       "additionalProperties": false,
@@ -627,16 +632,51 @@
       },
       "then": {
         "not": {
-          "required": [
-            "value"
+          "anyOf": [
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "otherField"
+              ]
+            }
           ]
         }
       },
       "else": {
-        "required": [
-          "value"
+        "oneOf": [
+          {
+            "required": [
+              "value"
+            ]
+          },
+          {
+            "required": [
+              "otherField"
+            ]
+          }
         ]
-      }
+      },
+      "description": "Compares a field with a fixed value or with another field. The core checks that both sides have the same type. Money is compared in whole kobo and in the same currency.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operator": {
+                "const": "is_one_of"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          }
+        }
+      ]
     },
     "condition": {
       "oneOf": [
@@ -1188,7 +1228,46 @@
         {
           "$ref": "#/$defs/endNode"
         }
-      ]
+      ],
+      "description": "A step. When the record reaches it and it starts, the record takes the state in stateId. Without stateId the state stays as it is."
+    },
+    "openCase": {
+      "type": "object",
+      "description": "Opens a case for the role. The record moves on along this path when the case is resolved.",
+      "required": [
+        "action",
+        "roleId"
+      ],
+      "properties": {
+        "action": {
+          "const": "open_case"
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "escalation": {
+      "type": "object",
+      "description": "Tells the role, or opens a case for it.",
+      "required": [
+        "action",
+        "roleId"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "escalate",
+            "open_case"
+          ]
+        },
+        "roleId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "additionalProperties": false
     },
     "loop": {
       "type": "object",
@@ -1203,24 +1282,7 @@
           "maximum": 100
         },
         "onLimit": {
-          "type": "object",
-          "required": [
-            "action",
-            "roleId"
-          ],
-          "properties": {
-            "action": {
-              "type": "string",
-              "enum": [
-                "escalate",
-                "open_case"
-              ]
-            },
-            "roleId": {
-              "$ref": "#/$defs/id"
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/escalation"
         }
       },
       "additionalProperties": false
@@ -1258,6 +1320,9 @@
         "label": {
           "$ref": "#/$defs/name"
         },
+        "onTaken": {
+          "$ref": "#/$defs/openCase"
+        },
         "loop": {
           "$ref": "#/$defs/loop"
         },
@@ -1265,7 +1330,8 @@
           "$ref": "#/$defs/origin"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A path between two steps. Only a path that leaves a decision may have onTaken."
     },
     "rule": {
       "type": "object",
@@ -1307,7 +1373,7 @@
         "name",
         "nodeId",
         "after",
-        "roleId"
+        "onLate"
       ],
       "properties": {
         "id": {
@@ -1325,11 +1391,12 @@
         "after": {
           "$ref": "#/$defs/duration"
         },
-        "roleId": {
-          "$ref": "#/$defs/id"
+        "onLate": {
+          "$ref": "#/$defs/escalation"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "What happens when a step is still open after a time. The step stays open."
     },
     "metric": {
       "type": "object",

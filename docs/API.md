@@ -430,6 +430,9 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 - Saving with an old `revision` returns `stale_version`. Nothing is overwritten.
 - Approval is refused while a `must_fix` problem remains, including an agent on a payment step or an agent that is granted a money field.
 - `amountKind` on a money field says that it holds the quote or invoice amount. `canSeeAmounts` on a role lets it see business amounts (section 3). A missing mark means no.
+- A condition compares a field with `value` or with `otherField`, never both. Money is in whole kobo. The core refuses to publish a comparison of two fields with different types or currencies.
+- `onTaken` on a transition that leaves a decision, and `onLate` on an exception, name an action and a role: `{ "action": "open_case", "roleId": "inside_sales" }`. `onLate`, like `onLimit` on a loop, can also be `escalate`.
+- `stateId` on a step is the state the record takes when that step starts.
 - `isIrreversible` marks a task, approval, agent task or sub-process that cannot be undone, such as a delivery. `process.cancellationEscalationRoleId` and `process.cancellationFinalEscalationRoleId` name the roles told when Finance is late (section 9.1). If a process has a payment step, a missing role is `must_fix`, and no step marked `isIrreversible` is a `warning`.
 - A version goes live only after it has been released to test and at least one test case has finished.
 - Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run.
@@ -557,6 +560,7 @@ PaymentMismatch = { id, provider, day, kind, record?: { id, reference }, ours?: 
 - Each task kind has exactly one closing action. Using another returns `invalid_state`.
 - `comment` is required to reject. `output` is allowed only for an agent draft: it carries the person's edits, and the original draft is kept.
 - If two people act at once, one succeeds and the other gets `already_done`.
+- **Cases.** `exceptionKey` is the ID in the Blueprint of the exception, or of the transition that opened the case. Resolving a case opened by a decision path moves the record along that path, and `nextTasks` holds the new tasks. Resolving a case about a late step leaves that step open.
 - `limit` in `facts` names the rule that made the approval necessary, such as "Discount above 10%".
 - **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. In phase 20, before the payment service exists, Finance only confirms, and no amount is recorded.
 - **Manual payments** (API-3, phase 21). Finance records a bank transfer or cash. Method, reference, amount, date and proof file are all required. The same method and reference cannot be recorded twice in a tenant (409).
@@ -1095,7 +1099,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | `json-schema/messages/<type>.json` | One per message in section 19.3 | Its publisher and its readers. `payment.status.changed`: core and payments **only**. `events.domain.payment`: core **only** |
 | `json-schema/blueprint.json` | The Blueprint, schema 1.0 | Core, intelligence, web app |
 | `json-schema/intake-result.json` | The file with a draft Blueprint and its questions | Core, intelligence |
-| `samples/` | Examples that must stay valid. `blueprint-order-to-cash.json` is the example from the SRS in the approved format | Tests |
+| `samples/` | Examples that must stay valid. `blueprint-order-to-cash.json` is the example from the SRS in the approved format, with the changes in API-13 | Tests |
 
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
@@ -1136,5 +1140,6 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-10 | Business amounts are core data, shown on records, tasks and portal requests to roles allowed to see them | The isolation rule keeps payment details away from AI. It does not hide business amounts from people |
 | API-11 | The core returns the address of the hosted checkout, and the web app only redirects to it | The browser needs nothing else from the payment service |
 | API-12 | The web app has the types for Finance's own screens, but never those of the internal payment API | These screens call the public API, and no answer holds a provider reference |
+| API-13 | Blueprint conditions can compare two fields, transitions and exceptions can open a case for a role, and a state applies when its step starts. The version stays 1.0, because no Blueprint has been published yet | The hand-made Blueprint showed that these were missing (PRD D35) |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

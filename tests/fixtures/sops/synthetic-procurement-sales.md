@@ -50,7 +50,7 @@ SYNTHETIC TEST DOCUMENT. Example Supplies Limited does not exist. Every name, ru
 
 4.2 Fulfilment compares the PO with the accepted quote within 8 hours. Items, quantities, prices and payment terms must match exactly.
 
-4.3 If they do not match, Inside Sales settles the difference with the client and asks for a corrected PO. If the second corrected PO is also wrong, a case is opened for Inside Sales.
+4.3 If they do not match, a case is opened for Inside Sales, who settles the difference with the client. The client then sends a corrected PO. If the second corrected PO is also wrong, the Sales Manager decides how to continue.
 
 4.4 Fulfilment confirms that the goods are in stock. If they are not, Inside Sales agrees a new date with the client before the order continues.
 
@@ -64,7 +64,7 @@ SYNTHETIC TEST DOCUMENT. Example Supplies Limited does not exist. Every name, ru
 
 5.4 Only Finance confirms that a payment has arrived. Nobody who prepared the quote may confirm its payment.
 
-5.5 If the payment has not arrived after 7 days, Fulfilment contacts the client.
+5.5 If the payment has not arrived after 7 days, a case is opened for Fulfilment, who contacts the client.
 
 ## 6. Release and delivery
 
@@ -74,7 +74,7 @@ SYNTHETIC TEST DOCUMENT. Example Supplies Limited does not exist. Every name, ru
 
 6.3 Logistics delivers the goods and brings back a signed proof of delivery.
 
-6.4 If a delivery fails, Fulfilment agrees a new date with the client. After two failed attempts a case is opened for Fulfilment.
+6.4 If a delivery fails, a case is opened for Fulfilment, who finds the cause. Fulfilment then agrees a new date with the client. After two repeated deliveries have failed, the Sales Manager decides how to continue.
 
 ## 7. Closing
 

@@ -34,10 +34,18 @@ export function findProblems(blueprint) {
       ids(blueprint[list]).size === blueprint[list].length,
       `repeated ID in ${list}`,
     );
-  for (const { id, fromNodeId, toNodeId, loop } of transitions) {
+  const typeOf = new Map(nodes.map(({ id, type }) => [id, type]));
+  for (const { id, fromNodeId, toNodeId, loop, onTaken } of transitions) {
     need(nodeIds.has(fromNodeId) && nodeIds.has(toNodeId), `${id}: no node`);
     need(!loop || roleIds.has(loop.onLimit.roleId), `${id}: no role`);
+    need(!onTaken || roleIds.has(onTaken.roleId), `${id}: no role for a case`);
+    need(
+      !onTaken || typeOf.get(fromNodeId) === "decision",
+      `${id}: only a path from a decision may open a case`,
+    );
   }
+  for (const { id, onLate } of blueprint.exceptions)
+    need(roleIds.has(onLate.roleId), `${id}: no role`);
 
   const ofType = (type) => nodes.filter((node) => node.type === type);
   const starts = ofType("start").map(({ id }) => id);
@@ -88,12 +96,25 @@ export function findProblems(blueprint) {
   }
 
   const conditionFields = JSON.stringify(transitions).matchAll(
-    /"field":"(record|step)\.([a-z0-9_]+)/g,
+    /"(?:field|otherField)":"(record|step)\.([a-z0-9_]+)/g,
   );
   for (const [, kind, id] of conditionFields)
     need(
       (kind === "record" ? fields : nodeIds).has(id),
       `condition uses unknown ${kind} ${id}`,
+    );
+
+  // A record field may be compared only with one of the same type and currency.
+  const kind = ({ type, currency = "" }) => `${type} ${currency}`;
+  const pairs = JSON.stringify(transitions).matchAll(
+    /"field":"record\.([a-z0-9_]+)","operator":"[a-z_]+","otherField":"record\.([a-z0-9_]+)"/g,
+  );
+  for (const [, one, other] of pairs)
+    need(
+      fields.has(one) &&
+        fields.has(other) &&
+        kind(fields.get(one)) === kind(fields.get(other)),
+      `${one} cannot be compared with ${other}`,
     );
 
   // Without the limited loops, no step may lead back to itself.
@@ -194,6 +215,27 @@ for (const name of names) {
     assert.match(
       broken((copy) => copy.transitions.forEach((t) => delete t.isDefault)),
       /needs one default path/,
+    );
+    assert.match(
+      broken((copy) => {
+        copy.transitions[0].onTaken = {
+          action: "open_case",
+          roleId: "nobody",
+        };
+      }),
+      /no role for a case[\s\S]*only a path from a decision/,
+    );
+    assert.match(
+      broken((copy) => {
+        const text = JSON.stringify(copy.transitions);
+        copy.transitions = JSON.parse(
+          text.replaceAll(
+            '"otherField":"record.quote_total"',
+            '"otherField":"record.discount_pct"',
+          ),
+        );
+      }),
+      /po_total cannot be compared with discount_pct/,
     );
     assert.match(
       broken((copy) => copy.transitions.shift()),
