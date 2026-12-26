@@ -990,6 +990,10 @@ components:
             - different_amount
         reference:
           type: string
+          description: The provider's reference. The core never passes it on.
+        recordId:
+          $ref: "#/components/schemas/Uuid"
+          description: Missing when the payment is not known here.
         ourAmountKobo:
           type: integer
           format: int64

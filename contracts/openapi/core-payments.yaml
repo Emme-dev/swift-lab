@@ -2,15 +2,14 @@ openapi: 3.1.0
 info:
   title: Swift Lab public API, payment operations
   version: 1.0.0
-  description: The payment operations of the core's public API. Generated for the core only. Payment
-    types must never reach intelligence, real-time or the web app. See docs/API.md section 24.
+  description: The payment operations of the core's public API that only Finance and admins use. Generated for
+    the core only. No answer holds a provider's reference, account detail or key. See docs/API.md section 24.
 servers:
   - url: /api/v1
 tags:
   - name: Tenant and users
   - name: Records
   - name: Tasks
-  - name: Portal
 paths:
   /settings/payment-providers:
     get:
@@ -478,72 +477,6 @@ paths:
           $ref: ./core.yaml#/components/responses/InternalError
         "503":
           $ref: "#/components/responses/PaymentsUnavailable"
-  /portal/requests/{recordId}/checkout:
-    post:
-      operationId: createCheckout
-      tags:
-        - Portal
-      summary: Get the address of the hosted checkout
-      x-phase: 21
-      x-access: Client
-      security:
-        - session: []
-        - link: []
-      parameters:
-        - name: recordId
-          in: path
-          required: true
-          schema:
-            $ref: ./core.yaml#/components/schemas/Uuid
-        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - taskId
-                - provider
-              properties:
-                taskId:
-                  $ref: ./core.yaml#/components/schemas/Uuid
-                provider:
-                  type: string
-                  enum:
-                    - paystack
-                    - opay
-              additionalProperties: false
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - checkoutUrl
-                properties:
-                  checkoutUrl:
-                    type: string
-        "400":
-          $ref: ./core.yaml#/components/responses/BadRequest
-        "401":
-          $ref: ./core.yaml#/components/responses/NotSignedIn
-        "403":
-          $ref: ./core.yaml#/components/responses/NotAllowed
-        "404":
-          $ref: ./core.yaml#/components/responses/NotFound
-        "409":
-          $ref: ./core.yaml#/components/responses/Conflict
-        "422":
-          $ref: ./core.yaml#/components/responses/Invalid
-        "429":
-          $ref: ./core.yaml#/components/responses/RateLimited
-        "500":
-          $ref: ./core.yaml#/components/responses/InternalError
-        "503":
-          $ref: "#/components/responses/PaymentsUnavailable"
 components:
   securitySchemes:
     session:
@@ -551,11 +484,6 @@ components:
       in: cookie
       name: __Host-sl_access
       description: Signed access token, valid for 10 minutes.
-    link:
-      type: apiKey
-      in: cookie
-      name: __Host-sl_link
-      description: Secret of a signed link. Opens one request.
   responses:
     PaymentsUnavailable:
       description: Payment is not available now, or another part is down
@@ -573,22 +501,6 @@ components:
           schema:
             $ref: ./core.yaml#/components/schemas/Error
   schemas:
-    PaymentAmount:
-      description: Money in whole kobo.
-      type: object
-      required:
-        - amountKobo
-        - currency
-      properties:
-        amountKobo:
-          type: integer
-          format: int64
-          minimum: 0
-        currency:
-          type: string
-          pattern: ^[A-Z]{3}$
-          example: NGN
-      additionalProperties: false
     PaymentProviderSetting:
       type: object
       required:
@@ -609,14 +521,14 @@ components:
     RecordPayment:
       type: object
       required:
-        - paymentRequestId
+        - id
         - purpose
         - amount
         - paid
         - status
         - transactions
       properties:
-        paymentRequestId:
+        id:
           $ref: ./core.yaml#/components/schemas/Uuid
         purpose:
           type: string
@@ -625,9 +537,9 @@ components:
             - down_payment
             - instalment
         amount:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         paid:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         status:
           type: string
           enum:
@@ -659,10 +571,12 @@ components:
           enum:
             - paystack
             - opay
-        reference:
+        manualReference:
           type: string
+          description: What Finance typed for a bank transfer or cash. A provider's reference is never
+            returned.
         paid:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         paidAt:
           type: string
           format: date-time
@@ -696,7 +610,7 @@ components:
           minLength: 1
           maxLength: 200
         amount:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         paidOn:
           $ref: ./core.yaml#/components/schemas/Date
         proofId:
@@ -736,7 +650,6 @@ components:
         - provider
         - day
         - kind
-        - reference
       properties:
         id:
           $ref: ./core.yaml#/components/schemas/Uuid
@@ -753,12 +666,13 @@ components:
             - missing_here
             - missing_at_provider
             - different_amount
-        reference:
-          type: string
+        record:
+          $ref: ./core.yaml#/components/schemas/RecordRef
+          description: Missing when the payment is not known here. The provider's reference is never returned.
         ours:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         providers:
-          $ref: "#/components/schemas/PaymentAmount"
+          $ref: ./core.yaml#/components/schemas/Money
         resolvedAt:
           type: string
           format: date-time

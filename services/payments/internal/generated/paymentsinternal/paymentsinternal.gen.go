@@ -229,9 +229,12 @@ type ReconciliationItem struct {
 	OurAmountKobo      *int64                     `json:"ourAmountKobo,omitempty"`
 	Provider           ReconciliationItemProvider `json:"provider"`
 	ProviderAmountKobo *int64                     `json:"providerAmountKobo,omitempty"`
-	Reference          string                     `json:"reference"`
-	ResolvedAt         *time.Time                 `json:"resolvedAt,omitempty"`
-	ResolvedBy         *Uuid                      `json:"resolvedBy,omitempty"`
+	RecordId           *Uuid                      `json:"recordId,omitempty"`
+
+	// Reference The provider's reference. The core never passes it on.
+	Reference  string     `json:"reference"`
+	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
+	ResolvedBy *Uuid      `json:"resolvedBy,omitempty"`
 }
 
 // ReconciliationItemKind defines model for ReconciliationItem.Kind.

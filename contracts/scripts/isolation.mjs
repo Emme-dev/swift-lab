@@ -1,13 +1,13 @@
 // Fails the build when payment types reach a service that must never see payment data.
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { PAYMENT_WORDS } from "./targets.mjs";
+import { findPaymentWord } from "./targets.mjs";
 
-export const PAYMENT_FREE_DIRECTORIES = [
-  "services/intelligence",
-  "services/realtime",
-  "apps/web",
-];
+export const CHECKED_DIRECTORIES = {
+  "services/intelligence": "intelligence",
+  "services/realtime": "realtime",
+  "apps/web": "web",
+};
 const SKIPPED = new Set(["node_modules", ".next", ".venv", "__pycache__"]);
 const CODE = new Set([
   ".py",
@@ -48,10 +48,11 @@ export function findPaymentTypes(files, names) {
   const declared = names.length
     ? new RegExp(`\\b(?:${names.join("|")})\\b`)
     : undefined;
-  return files.flatMap(({ path, text }) =>
+  return files.flatMap(({ path, text, service }) =>
     text.split("\n").flatMap((line, index) => {
-      const word = (line.match(PAYMENT_WORDS) ??
-        (declared && line.match(declared)))?.[0];
+      const word =
+        findPaymentWord(service, line) ??
+        (declared && line.match(declared)?.[0]);
       return word ? [`${path}:${index + 1} contains "${word}"`] : [];
     }),
   );
@@ -75,13 +76,14 @@ export function checkIsolation(root, targets) {
   const names = paymentTypeNames(targets.contracts, (file) =>
     readFileSync(join(root, "contracts", file), "utf8"),
   );
-  const files = PAYMENT_FREE_DIRECTORIES.flatMap((directory) =>
-    codeFiles(root, directory),
+  const files = Object.entries(CHECKED_DIRECTORIES).flatMap(
+    ([directory, service]) =>
+      codeFiles(root, directory).map((file) => ({ ...file, service })),
   );
   const problems = findPaymentTypes(files, names);
   if (problems.length > 0)
     throw new Error(
-      `Payment isolation: payment types are allowed only in services/core and services/payments.\n${problems.join("\n")}`,
+      `Payment isolation: these words or types must not appear here. See docs/ARCHITECTURE.md section 12.\n${problems.join("\n")}`,
     );
   return { files: files.length, names: names.length };
 }

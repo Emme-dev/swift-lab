@@ -118,6 +118,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Add Docker Compose for the services, PostgreSQL with pgvector, NATS JetStream, SeaweedFS, Redis and ClamAV.
 8. Place payments on its own network that only the core can reach.
 9. Add pull-request checks: lint, types, unit tests, generated-code check, secret scan and dependency scan.
+10. Move both Go services to Go 1.27 and upgrade oapi-codegen from 2.4.1 to 2.9.0 in the same task. Remove the field markers (`x-go-type`) if they are no longer needed, and run all checks again.
 
 **Services and folders.** All of `services/`, `apps/web`, `contracts/`, `deploy/` and the CI configuration.
 
@@ -693,7 +694,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Create the lead agent and sub-agents from the Blueprint when a version is published.
-2. Send `agent.task.requested` with only the data the task grants, filtered by permission and with payment data removed.
+2. Send `agent.task.requested` with only the data the task grants, filtered by permission and with payment data and every amount removed.
 3. Return a draft or proposed action with a reasoning summary. The core decides whether it may be applied, and applies it.
 4. Enforce autonomy levels 0 to 3 in the core. Limit level 3 to low-risk actions.
 5. Always require human approval for client commitments and data deletion.
@@ -732,7 +733,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 2. Complete the Blueprint using main SRS section 13.1: Managing Director tier, margin rule, new-client rule and instalment sub-process. Confirm the values with the pilot company.
 3. Seed organisations, contacts, price lists and test orders.
 4. Configure RFQ intake (level 2), quotation (level 1), PO validation (level 0), delivery (level 2) and status questions (level 2).
-5. Read the PO with a small model if needed, but compare it with the quote by rule. A mismatch creates a case for Inside Sales.
+5. Compare the PO with the quote by rule. The PO file shows prices, so it is not sent to the intelligence service. The client or Inside Sales enters its items, quantities and prices, and an agent may check only items and quantities. A mismatch creates a case for Inside Sales.
 6. Build the thin client page, opened from an expiring signed link: view the quote, approve it and upload the PO.
 7. Let a Finance user confirm payment by hand. Sales users and agents cannot. From here, cancelling a record with a confirmed payment needs Finance approval:
    - Add the working calendar: working days, hours, Nigerian public holidays and the tenant's own exceptions.
@@ -740,7 +741,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
    - Let a delivery already in progress record proof of delivery. Mark the record "Delivered during cancellation review" and notify Finance.
    - Give Finance 24 business hours, then notify the Sales Manager. After 48 business hours, notify the Managing Director. Finance still decides.
    - Resume held steps by themselves if Finance refuses. Cancel the record if Finance approves.
-8. Send instalment reminders and escalations by fixed rules, with no AI.
+8. Send instalment reminders and escalations by fixed rules, with no AI. Show business amounts on records, tasks and the client page only to roles allowed to see them.
 9. Record proof of delivery on a phone.
 10. Rehearse with the process owner and record problems.
 
@@ -757,7 +758,8 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 - Business hours: requests made in the evening, at a weekend, before a public holiday and across a changed calendar get the right due time.
 - Concurrency: when a cancellation request and the start of a delivery arrive together, the delivery is either in progress before the request or held after it.
 - Security: expired, altered and reused-after-revocation links fail, and a link opens only its own request.
-- Security: no payment details appear in AI calls, queue messages or logs.
+- Security: no payment details appear in AI calls, queue messages or logs, and no amount appears in AI calls.
+- Security: a role without the right sees no business amount on any screen, list, export or API answer.
 - Audit: compare one order's event log with a manual list of its actions.
 
 **Completion criteria**
@@ -779,8 +781,8 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Verify the signature, then confirm the payment with the provider's API before marking it paid.
 6. Count each transaction reference once.
 7. Publish `payment.status.changed` with status only: no amount and no account details.
-8. Show the matched payment to Finance, who confirms it before release (section 13.1). Handle part payments and wrong amounts by rule.
-9. Show a payment button and status on the client page. Redirect to hosted checkout.
+8. After each status message, read the total paid from payments and save it as a business amount. Show it to Finance, who confirms it before release (section 13.1). Handle part payments and wrong amounts by rule.
+9. Show a payment button, the amount due and the status on the client page. The core returns the address of the hosted checkout, and the web app only redirects to it.
 10. Block, log and alert on any attempt by the intelligence service to reach payments.
 11. Let Finance record a bank transfer or cash payment with method, reference, amount, date and a proof file. Add the payment files bucket, which only the payment service can use.
 12. Check the Paystack signature rule in `API.md` section 17.2 against Paystack's live documents.
@@ -795,6 +797,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 - Contract: the provider interface test suite passes with Paystack test mode.
 - Security: forged, altered, replayed and duplicate webhooks are never counted.
 - Isolation: the intelligence service has no route, key or database access to payments.
+- Isolation: no public answer, live update or message contains a provider's reference, account detail or key.
 - Failure: the provider is down, or a webhook is late or never arrives.
 - End to end: pay in test mode, Finance confirms and the order moves on.
 
@@ -1060,7 +1063,7 @@ Each item has a proposed answer. An unapproved proposal is not a decision. The p
 | 2 | The example limit `5000000` means naira, but money is stored in kobo, where it would be ₦50,000 | Give money values an explicit unit in the Blueprint schema and compile them to kobo | Phase 1 |
 | 3 | Example conditions use `or`, `approved` and `po.matches_quote`; CEL uses `\|\|` and needs defined variables | Store structured conditions in the schema, compile them to CEL and list the allowed variables | Phase 1 |
 | 4 | Append-only events conflict with a person's right to deletion | Keep personal data out of events and use pseudonymous actor IDs; confirm with a lawyer | Phase 2 |
-| 5 | Payment amounts must not reach AI, but the Quotation Agent works with prices | Treat item prices and quote totals as quote data, and anything after an invoice or payment request as payment data | Phase 7 |
+| 5 | Payment amounts must not reach AI, but the Quotation Agent works with prices | Agents get items and quantities only. The core adds prices and totals by rule (PRD D34) | Phase 7 |
 | 6 | The same feature has different priorities across the specifications | Use the stricter priority; this applies to SLA timers, section cache, token budgets, email, sign-in with Google or Microsoft, SOP vs reality and version compare | Phase 0 ends |
 | 7 | The real-time service is listed as a direct consumer of `intake.job.progress`, but only the core knows who may see a job | Send browser updates only through `notify.user`, with recipients set by the core | Phase 0 ends |
 | 8 | The example Blueprint lacks the Managing Director role, some form fields and the `instalment_collection` process | Keep it as a schema test and complete a separate pilot Blueprint | Phase 20 |

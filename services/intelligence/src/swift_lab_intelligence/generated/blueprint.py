@@ -207,6 +207,12 @@ class FieldModel(BaseModel):
         bool | None,
         Field(description="Payment data is never stored in a record or sent to AI."),
     ] = None
+    amountKind: Annotated[
+        Literal["quote", "invoice"] | None,
+        Field(
+            description="This field holds the quote or invoice amount. Only a money field can have it."
+        ),
+    ] = None
 
 
 class FormField(BaseModel):
@@ -359,6 +365,12 @@ class Role(BaseModel):
     name: Name
     origin: Origin | None = None
     isExternal: bool
+    canSeeAmounts: Annotated[
+        bool | None,
+        Field(
+            description="People with this role see business amounts and the payment status. Missing means no."
+        ),
+    ] = None
 
 
 class Rule(BaseModel):

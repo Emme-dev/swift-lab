@@ -162,6 +162,10 @@ export interface RecordTypeElement {
 }
 
 export interface FieldElement {
+    /**
+     * This field holds the quote or invoice amount. Only a money field can have it.
+     */
+    amountKind?:        AmountKind;
     currency?:          string;
     helpText?:          string;
     hiddenFromRoleIds?: string[];
@@ -183,6 +187,11 @@ export interface FieldElement {
     type:        FieldType;
 }
 
+/**
+ * This field holds the quote or invoice amount. Only a money field can have it.
+ */
+export type AmountKind = "quote" | "invoice";
+
 export interface Option {
     id:   string;
     name: string;
@@ -193,10 +202,14 @@ export type Entity = "Person" | "Organisation" | "Order" | "Case" | "Document";
 export type FieldType = "text" | "long_text" | "number" | "percent" | "money" | "date" | "date_time" | "boolean" | "enum" | "file" | "reference" | "list";
 
 export interface RoleElement {
-    id:         string;
-    isExternal: boolean;
-    name:       string;
-    origin?:    Origin;
+    /**
+     * People with this role see business amounts and the payment status. Missing means no.
+     */
+    canSeeAmounts?: boolean;
+    id:             string;
+    isExternal:     boolean;
+    name:           string;
+    origin?:        Origin;
 }
 
 export interface RuleElement {

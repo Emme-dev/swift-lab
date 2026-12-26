@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -366,6 +366,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `role_key` | text | The role's ID in the Blueprint. Stays the same across versions. |
 | `name` | text |  |
 | `is_external` | boolean |  |
+| `can_see_amounts` | boolean | From the Blueprint. Lets the role see business amounts. |
 
 **Unique:** `process_id`, `role_key` within a tenant.
 
@@ -829,13 +830,16 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `reason` | text | Can be empty. |
 | `approved_by` | uuid | Links to `users`. |
 
-**`core.payment_steps`** (Editable). The core's side of a payment. Holds no amount.
+**`core.payment_steps`** (Editable). The core's side of a payment: business amounts and status, but no reference or provider detail.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `record_id` | uuid | Links to `records`. |
 | `run_step_id` | uuid | Links to `run_steps`. |
 | `payment_request_id` | uuid | Can be empty. ID in the payments service. No foreign key. |
+| `amount_kobo` | bigint | What the client is asked to pay for this step. |
+| `paid_kobo` | bigint | Total confirmed so far. Read from payments after each status message. |
+| `currency` | char(3) |  |
 | `status` | text | One of `not_paid`, `checking`, `part_paid`, `paid`, `failed`, `overdue`, `cancelled`. |
 | `due_on` | date | Can be empty. |
 | `confirmed_by` | uuid | Can be empty. Links to `users`. The Finance user. |
@@ -1299,7 +1303,7 @@ These tables can be rebuilt from events at any time.
 
 ### 8.3 payments
 
-This is the only schema that holds payment amounts, references or provider responses.
+This is the only schema that holds transactions, payment references or provider responses.
 
 **`payments.provider_accounts`** (Editable). Which providers a tenant uses.
 
@@ -1433,7 +1437,7 @@ This is the only schema that holds payment amounts, references or provider respo
 | AI output (phase 10) | `{tenant}/jobs/{job}/{file}` | `intel.intake_jobs` | Core, intelligence |
 
 - Paths contain IDs only, never a person's name or the original file name.
-- **Every attachment starts with `ai_use` set to `blocked`.** The core sets `allowed` only when the Blueprint says that the field is not payment-related and an agent needs it. Proof of payment and files on payment steps stay blocked, and a file with no known field, such as an email attachment, also stays blocked until a person classifies it.
+- **Every attachment starts with `ai_use` set to `blocked`.** The core sets `allowed` only when the Blueprint says that the field is not payment-related and an agent needs it. A file that shows prices, such as a purchase order, stays blocked. Proof of payment and files on payment steps stay blocked, and a file with no known field, such as an email attachment, also stays blocked until a person classifies it.
 - The core copies a file to AI input only if it is `clean` and `allowed`.
 - An attachment that is not linked to a record within 24 hours is deleted, with its row.
 - **Proof of a manual payment goes to the payment files bucket.** Only payments can read or write it. The core and intelligence have no rights on it.
@@ -1474,6 +1478,7 @@ This is the only schema that holds payment amounts, references or provider respo
 | `state` on records | `runs` | Lists filter by it | Same transaction |
 | `process_id` and `record_id` on tasks | `runs` | The inbox is the most used query | Never changes |
 | `search_text` on records | Record and client name | Search in one place | Same transaction, and a job when a client is renamed |
+| Total paid in `core.payment_steps` | `payments.transactions` | Lists and pages show it without calling payments | Read again after each status message, and by the daily reconciliation |
 | Job state in `core.intake_jobs` | `intel.intake_jobs` | "Queued" and "Cancelled" exist before or without intelligence | Progress messages |
 | AI budget in `intel.tenant_settings` | `core.tenants` | The gateway checks it on every call | An event when it changes |
 | KPI and SOP vs reality results | Events | Too slow to calculate for each page | Can be rebuilt |
@@ -1536,8 +1541,9 @@ Each index serves a real query. Primary keys and unique rules already have one.
 
 | Data | Where it is | Protection |
 | --- | --- | --- |
-| Payment amounts, references and provider responses | `payments` only | No other service has any right to the schema |
-| Payment status | `core.payment_steps`, events, messages | Status only, with no amount |
+| Transactions, payment references and provider responses | `payments` only | No other service has any right to the schema |
+| Business amounts | `core.payment_steps`, record fields | Shown only to roles allowed to see them. Never in events, messages or views for intelligence |
+| Payment status in messages | Events, messages | Status only, with no amount |
 | Card and bank details | Nowhere | Entered on the provider's page |
 | Proof of a manual payment | Payment files bucket | Only payments has access |
 | Other files on a payment step | Attachments bucket | Never readable by intelligence |
@@ -1548,9 +1554,9 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Personal data | `users`, `people`, `inbound_messages`, `comments`, record fields, files | Row-level security, permissions, erasure in section 14 |
 | AI prompts and replies | Not logged | `model_calls` holds counts and cost only |
 
-- **Quote data is not payment data** (D8). Item prices and quote totals may be stored in `records.fields` and `price_items`.
+- **Business amounts are core data** (D34). Item prices, quote totals and invoice amounts may be stored in `records.fields` and `price_items`. No view for intelligence shows them.
 - **A field marked as payment data cannot be stored in a record.** Blueprint validation refuses it.
-- **Amounts are passed, not kept.** When a payment step starts, the core works out the amount from the approved quote and sends it to payments, which stores it. To show it to a client or Finance user, the core asks payments at that moment.
+- **Where the amount comes from.** When a payment step starts, the core works out the amount from the approved quote, saves it in `payment_steps` and sends it to payments. After each status message it reads the total paid from payments and saves that too. To show single transactions to Finance, it asks payments at that moment.
 - **Event metadata uses an allowed list.** Names, email addresses, comment text, field values and amounts are refused.
 
 ## 14. Keeping and deleting data
@@ -1641,7 +1647,7 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 
 | # | Decision | Reason |
 | --- | --- | --- |
-| DB-1 | **Payment amounts are stored only in `payments`.** The core keeps the status and an ID | Matches the PRD, which says that payment data is held only by the payment service. `docs/ARCHITECTURE.md` section 12 says the same |
+| DB-1 | **Transactions, references and provider responses are stored only in `payments`.** The core keeps business amounts, the status and an ID | API-10. `docs/ARCHITECTURE.md` section 12 says the same |
 | DB-2 | Attachments are blocked from AI until known to be safe | Applies the rule that payment files must never reach a bucket that intelligence can read |
 | DB-3 | An email address is unique within a tenant, not across Swift Lab | A client may deal with two companies that both use Swift Lab. If a password matches several accounts, the person chooses the workspace |
 | DB-4 | Foreign keys always include the tenant | Stops a link into another tenant, which row-level security does not catch |

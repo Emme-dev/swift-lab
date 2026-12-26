@@ -34,7 +34,8 @@
           "label": "SOP 2.1"
         },
         "isSuggestion": false
-      }
+      },
+      "canSeeAmounts": true
     },
     {
       "id": "sales_manager",
@@ -48,12 +49,14 @@
           "label": "SOP 2.3"
         },
         "isSuggestion": false
-      }
+      },
+      "canSeeAmounts": true
     },
     {
       "id": "managing_director",
       "name": "Managing Director",
-      "isExternal": false
+      "isExternal": false,
+      "canSeeAmounts": true
     },
     {
       "id": "fulfilment",
@@ -67,7 +70,8 @@
           "label": "SOP 4.1"
         },
         "isSuggestion": false
-      }
+      },
+      "canSeeAmounts": true
     },
     {
       "id": "finance",
@@ -81,7 +85,8 @@
           "label": "SOP 5.1"
         },
         "isSuggestion": false
-      }
+      },
+      "canSeeAmounts": true
     },
     {
       "id": "logistics",
@@ -168,7 +173,8 @@
           "name": "Quote total",
           "type": "money",
           "currency": "NGN",
-          "isRequired": false
+          "isRequired": false,
+          "amountKind": "quote"
         },
         {
           "id": "discount_pct",

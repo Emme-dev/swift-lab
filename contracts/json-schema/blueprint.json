@@ -239,6 +239,10 @@
         },
         "isExternal": {
           "type": "boolean"
+        },
+        "canSeeAmounts": {
+          "type": "boolean",
+          "description": "People with this role see business amounts and the payment status. Missing means no."
         }
       },
       "additionalProperties": false
@@ -367,10 +371,32 @@
         "isPayment": {
           "type": "boolean",
           "description": "Payment data is never stored in a record or sent to AI."
+        },
+        "amountKind": {
+          "type": "string",
+          "enum": [
+            "quote",
+            "invoice"
+          ],
+          "description": "This field holds the quote or invoice amount. Only a money field can have it."
         }
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "amountKind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "money"
+              }
+            }
+          }
+        },
         {
           "if": {
             "properties": {

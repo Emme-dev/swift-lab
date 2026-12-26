@@ -259,13 +259,13 @@ On failure, timeout or a switched-off agent, the task goes to the fallback role.
 | 3 | Payments | The provider's webhook arrives. Its signature is checked and it is stored |
 | 4 | Payments | The service asks the provider's API to confirm the payment. A browser returning from checkout proves nothing |
 | 5 | Payments | It records the transaction once, using its reference, and publishes `payment.status.changed` with status only |
-| 6 | Core | It updates the step's payment status. The order does not move yet |
-| 7 | Core | A permitted Finance user sees the amount, fetched from payments at that moment, and confirms |
+| 6 | Core | It reads the total paid from payments, and saves it with the step's payment status. The order does not move yet |
+| 7 | Core | A permitted Finance user sees the amounts and confirms |
 | 8 | Core | The run moves on as a normal transition |
 
 If no webhook arrives, payments checks open links with the provider on a schedule. A daily reconciliation finds anything still missing.
 
-**A payment made another way.** Finance can record a bank transfer or cash instead of steps 2 to 5, with the method, reference, amount, date and a proof file. The amount, reference and file go to payments. The audit log records who did it and when, without the amount, because events hold no payment details.
+**A payment made another way.** Finance can record a bank transfer or cash instead of steps 2 to 5, with the method, reference, amount, date and a proof file. The amount, reference and file go to payments, and the core keeps only the new total paid. The audit log records who did it and when, without the amount, because events hold no payment details.
 
 ### 6.5 Cancelling a record
 
@@ -301,7 +301,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 - Generated files are committed and never edited by hand. CI regenerates them and fails if they differ.
 - One command, `npm run contracts:generate`, runs every generator in one Docker container with pinned versions and no network. Only Node and Docker are needed. The same input always gives the same files.
 - `contracts/targets.json` lists the services that get each contract. A contract without an entry fails the build.
-- **Payment isolation is part of the build.** Payment types are generated only for the core and payments. The check fails if a payment contract is given to another service, if an ordinary contract contains payment data, or if a payment type appears in the code of intelligence, real-time or the web app.
+- **Payment isolation is part of the build.** Payment types are generated only for the core and payments. The check fails if a payment contract is given to another service, or if a type or word of the payment service appears in an ordinary contract or in the code of intelligence, real-time or the web app. It also fails if a business amount appears in a contract or code of intelligence or real-time.
 - Fields that a request can clear use a type with three states: not sent, `null` and a value.
 - Generated types do not replace checking. Incoming API data and messages are validated when they arrive.
 - The public API is `/api/v1`. New optional fields are allowed. A breaking change needs `/api/v2`.
@@ -449,7 +449,15 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 
 ## 12. Payment isolation
 
-**What counts as payment data.** Item prices and quote totals are quote data. Everything from an invoice or payment request onwards is payment data: amounts due and paid, references, account details and provider responses (D8).
+**The rule keeps payment details away from AI and keeps the internal payment contract private. It does not hide business amounts from people.**
+
+| Kind | What it is | Who has it |
+| --- | --- | --- |
+| Business amounts | Quote total, invoice amount, amount due, amount paid, payment status | The core. The web app shows them to roles allowed to see them. Never intelligence or real-time |
+| Payment details | Provider references and responses, account details, keys, webhook data | Payments only. Never the web app, real-time or intelligence |
+| Checkout address | The provider's hosted page | Payments makes it, the core returns it, and the web app only redirects to it |
+
+**Intelligence receives no amounts at all.** Agents get items and quantities. The core adds prices and totals from the price list, and compares amounts, by rule. Files that show prices, such as a purchase order, are not copied to the AI input area. Limits written in an SOP, such as "above ₦5m", are rules and not amounts of a customer, so they may be read.
 
 | Layer | Protection |
 | --- | --- |
@@ -457,14 +465,15 @@ Assume that any SOP, email, message or record may contain hostile text. No singl
 | Credentials | Only payments holds provider keys. Only the core holds the service token |
 | Database | Separate schema and users. No other service has any rights to it |
 | Queue | Status only, with no amount, reference or account detail. Intelligence cannot subscribe |
-| Blueprint | Validation refuses an agent on a payment step |
-| Data model | Record fields can be marked as payment data. The core removes them from events, agent tasks and search |
+| Public API | Business amounts are left out unless the caller's role may see them. No answer has a provider's reference |
+| Blueprint | Validation refuses an agent on a payment step, or one that is granted a money field |
+| Data model | Record fields can be marked as payment data. The core removes them, and every money field, from events, agent tasks and search |
 | Gateway | Redaction as a last check |
 | Files | Proof files have their own bucket, which only payments can use. Other files on payment steps stay in the attachments area, which intelligence cannot read |
-| Code | Payment types are not generated for intelligence. CI blocks the import |
+| Code | Internal payment types are generated only for the core and payments. CI fails if they appear elsewhere |
 | Tests | A test on every build proves that intelligence cannot reach payments |
 
-- The core stores only the payment status and the ID of the payment request. Amounts, references and provider responses stay in payments (DB-1).
+- The core stores the amounts asked for and paid, the payment status and the ID of the payment request. Each transaction, reference and provider response stays in payments (DB-1).
 - Swift Lab never receives card or bank details. They are entered on the provider's page.
 - Payment reminders and escalations come from fixed rules, never from an agent.
 - A blocked attempt to reach payments is logged and alerts the operator.
@@ -640,7 +649,7 @@ This follows the existing repository. The web app uses `src/`, where the Fronten
 
 ## 21. Decisions
 
-AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner approved AD-9 to AD-24 on 25 December 2026.
+AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner approved AD-9 to AD-24 on 25 December 2026, and AD-25 on 26 December 2026.
 
 | # | Decision | Reason |
 | --- | --- | --- |
@@ -668,6 +677,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-22 | Only an operator creates workspaces in the MVP, by invitation, on a free `pilot` plan | Pilots are chosen, and there is no billing yet. Self-service sign-up comes later (API-2) |
 | AD-23 | A separate file area for proof of payment, which only payments can use | Payment files stay with the payment data they prove (API-3) |
 | AD-24 | Process owners can cancel a record. Finance must approve if money was received, and steps that cannot be undone and have not started are held meanwhile. Deadlines use the tenant's working calendar | A cancelled order would otherwise stay open for ever (API-7) |
+| AD-25 | Business amounts are core data for people. Payment details never leave payments, and intelligence receives no amounts at all | People need amounts to work. AI does not (API-10) |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -699,8 +709,8 @@ The repository already has a skeleton. These points differ from this document an
 
 | Item now | Change | Phase |
 | --- | --- | --- |
-| Both Go services use Go 1.24, which no longer receives security fixes | Move to a supported version | 1 |
-| The Go generator, oapi-codegen 2.4.1, warns that it does not fully support OpenAPI 3.1. The 5 clearable fields carry a marker (`x-go-type`) so that they work | Keep it, or choose an upgrade. The markers can go after an upgrade | Open |
+| Both Go services use Go 1.24, which no longer receives security fixes | Move both to Go 1.27 | 1 |
+| The Go generator, oapi-codegen 2.4.1, warns that it does not fully support OpenAPI 3.1. The 5 clearable fields carry a marker (`x-go-type`) so that they work | Upgrade to oapi-codegen 2.9.0 together with Go 1.27, remove the markers if they are no longer needed, and run all checks again | 1 |
 | The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
 | Python dependencies have version ranges and no lock file | Add a lock file with hashes | 1 |
 | CI has a secret scan but no dependency scan | Add it | 1 |

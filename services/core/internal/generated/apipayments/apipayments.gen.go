@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	LinkScopes    = "link.Scopes"
 	SessionScopes = "session.Scopes"
 )
 
@@ -81,16 +80,10 @@ const (
 	Reversed  RecordPaymentTransactionStatus = "reversed"
 )
 
-// Defines values for CreateCheckoutJSONBodyProvider.
-const (
-	CreateCheckoutJSONBodyProviderOpay     CreateCheckoutJSONBodyProvider = "opay"
-	CreateCheckoutJSONBodyProviderPaystack CreateCheckoutJSONBodyProvider = "paystack"
-)
-
 // Defines values for SetPaymentProviderParamsProvider.
 const (
-	Opay     SetPaymentProviderParamsProvider = "opay"
-	Paystack SetPaymentProviderParamsProvider = "paystack"
+	SetPaymentProviderParamsProviderOpay     SetPaymentProviderParamsProvider = "opay"
+	SetPaymentProviderParamsProviderPaystack SetPaymentProviderParamsProvider = "paystack"
 )
 
 // Defines values for CreatePaymentProofJSONBodyContentType.
@@ -103,7 +96,7 @@ const (
 // ManualPayment A bank transfer or cash recorded by Finance. From phase 21.
 type ManualPayment struct {
 	// Amount Money in whole kobo.
-	Amount    PaymentAmount       `json:"amount"`
+	Amount    externalRef0.Money  `json:"amount"`
 	Method    ManualPaymentMethod `json:"method"`
 	Note      *string             `json:"note,omitempty"`
 	PaidOn    externalRef0.Date   `json:"paidOn"`
@@ -114,12 +107,6 @@ type ManualPayment struct {
 // ManualPaymentMethod defines model for ManualPayment.Method.
 type ManualPaymentMethod string
 
-// PaymentAmount Money in whole kobo.
-type PaymentAmount struct {
-	AmountKobo int64  `json:"amountKobo"`
-	Currency   string `json:"currency"`
-}
-
 // PaymentMismatch defines model for PaymentMismatch.
 type PaymentMismatch struct {
 	Day  externalRef0.Date   `json:"day"`
@@ -127,13 +114,13 @@ type PaymentMismatch struct {
 	Kind PaymentMismatchKind `json:"kind"`
 
 	// Ours Money in whole kobo.
-	Ours     *PaymentAmount          `json:"ours,omitempty"`
+	Ours     *externalRef0.Money     `json:"ours,omitempty"`
 	Provider PaymentMismatchProvider `json:"provider"`
 
 	// Providers Money in whole kobo.
-	Providers  *PaymentAmount `json:"providers,omitempty"`
-	Reference  string         `json:"reference"`
-	ResolvedAt *time.Time     `json:"resolvedAt,omitempty"`
+	Providers  *externalRef0.Money     `json:"providers,omitempty"`
+	Record     *externalRef0.RecordRef `json:"record,omitempty"`
+	ResolvedAt *time.Time              `json:"resolvedAt,omitempty"`
 }
 
 // PaymentMismatchKind defines model for PaymentMismatch.Kind.
@@ -169,15 +156,15 @@ type PaymentProviderSettingProvider string
 // RecordPayment defines model for RecordPayment.
 type RecordPayment struct {
 	// Amount Money in whole kobo.
-	Amount PaymentAmount      `json:"amount"`
+	Amount externalRef0.Money `json:"amount"`
 	DueOn  *externalRef0.Date `json:"dueOn,omitempty"`
+	Id     externalRef0.Uuid  `json:"id"`
 
 	// Paid Money in whole kobo.
-	Paid             PaymentAmount              `json:"paid"`
-	PaymentRequestId externalRef0.Uuid          `json:"paymentRequestId"`
-	Purpose          RecordPaymentPurpose       `json:"purpose"`
-	Status           RecordPaymentStatus        `json:"status"`
-	Transactions     []RecordPaymentTransaction `json:"transactions"`
+	Paid         externalRef0.Money         `json:"paid"`
+	Purpose      RecordPaymentPurpose       `json:"purpose"`
+	Status       RecordPaymentStatus        `json:"status"`
+	Transactions []RecordPaymentTransaction `json:"transactions"`
 }
 
 // RecordPaymentPurpose defines model for RecordPayment.Purpose.
@@ -188,15 +175,16 @@ type RecordPaymentStatus string
 
 // RecordPaymentTransaction defines model for RecordPaymentTransaction.
 type RecordPaymentTransaction struct {
-	Method RecordPaymentTransactionMethod `json:"method"`
+	// ManualReference What Finance typed for a bank transfer or cash. A provider's reference is never returned.
+	ManualReference *string                        `json:"manualReference,omitempty"`
+	Method          RecordPaymentTransactionMethod `json:"method"`
 
 	// Paid Money in whole kobo.
-	Paid       PaymentAmount                     `json:"paid"`
+	Paid       externalRef0.Money                `json:"paid"`
 	PaidAt     *time.Time                        `json:"paidAt,omitempty"`
 	ProofId    *externalRef0.Uuid                `json:"proofId,omitempty"`
 	Provider   *RecordPaymentTransactionProvider `json:"provider,omitempty"`
 	RecordedBy *externalRef0.Ref                 `json:"recordedBy,omitempty"`
-	Reference  *string                           `json:"reference,omitempty"`
 	Status     RecordPaymentTransactionStatus    `json:"status"`
 }
 
@@ -238,21 +226,6 @@ type CreatePaymentProofUploadLinksParams struct {
 	// IdempotencyKey Makes a repeat safe for 24 hours.
 	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
-
-// CreateCheckoutJSONBody defines parameters for CreateCheckout.
-type CreateCheckoutJSONBody struct {
-	Provider CreateCheckoutJSONBodyProvider `json:"provider"`
-	TaskId   externalRef0.Uuid              `json:"taskId"`
-}
-
-// CreateCheckoutParams defines parameters for CreateCheckout.
-type CreateCheckoutParams struct {
-	// IdempotencyKey Makes a repeat safe for 24 hours.
-	IdempotencyKey *externalRef0.IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// CreateCheckoutJSONBodyProvider defines parameters for CreateCheckout.
-type CreateCheckoutJSONBodyProvider string
 
 // SetPaymentProviderJSONBody defines parameters for SetPaymentProvider.
 type SetPaymentProviderJSONBody struct {
@@ -296,9 +269,6 @@ type CreatePaymentProofParams struct {
 
 // CreatePaymentProofJSONBodyContentType defines parameters for CreatePaymentProof.
 type CreatePaymentProofJSONBodyContentType string
-
-// CreateCheckoutJSONRequestBody defines body for CreateCheckout for application/json ContentType.
-type CreateCheckoutJSONRequestBody CreateCheckoutJSONBody
 
 // SetPaymentProviderJSONRequestBody defines body for SetPaymentProvider for application/json ContentType.
 type SetPaymentProviderJSONRequestBody SetPaymentProviderJSONBody

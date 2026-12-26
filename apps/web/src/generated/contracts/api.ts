@@ -2115,6 +2115,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/requests/{recordId}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the address of the hosted checkout
+         * @description The web app only redirects to the address. The payment service makes it.
+         */
+        post: operations["createCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/requests/{recordId}/comments": {
         parameters: {
             query?: never;
@@ -2562,6 +2582,24 @@ export interface components {
             }[];
             exceptions: components["schemas"]["CalendarException"][];
         };
+        /** @description Money in whole kobo. */
+        Money: {
+            /** Format: int64 */
+            amountKobo: number;
+            /** @example NGN */
+            currency: string;
+        };
+        /** @description Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included. */
+        BusinessAmounts: {
+            quoteTotal?: components["schemas"]["Money"];
+            invoiceAmount?: components["schemas"]["Money"];
+            /** @description Asked for and not yet paid. */
+            amountDue?: components["schemas"]["Money"];
+            amountPaid?: components["schemas"]["Money"];
+            /** @enum {string} */
+            paymentStatus?: "not_paid" | "checking" | "part_paid" | "paid" | "failed" | "overdue" | "cancelled";
+            dueOn?: components["schemas"]["Date"];
+        };
         RecordSummary: {
             id: components["schemas"]["Uuid"];
             reference: string;
@@ -2573,6 +2611,7 @@ export interface components {
             organisation?: components["schemas"]["Ref"];
             /** Format: date-time */
             dueAt?: string;
+            amounts?: components["schemas"]["BusinessAmounts"];
             /**
              * @description A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
              * @constant
@@ -2758,6 +2797,7 @@ export interface components {
                 limit?: string;
             }[];
             agentAction?: components["schemas"]["AgentAction"];
+            amounts?: components["schemas"]["BusinessAmounts"];
             /** @description Actions this caller may take now. Used only to show or hide buttons. */
             allowedActions: string[];
         };
@@ -2993,6 +3033,12 @@ export interface components {
             }[];
             comments: components["schemas"]["Comment"][];
             attachments: components["schemas"]["Attachment"][];
+            amounts?: components["schemas"]["BusinessAmounts"];
+            /** @description Present when the client can pay now. It is all the Pay button needs. */
+            payment?: {
+                taskId: components["schemas"]["Uuid"];
+                providers: ("paystack" | "opay")[];
+            };
             tasks: {
                 id: components["schemas"]["Uuid"];
                 title: string;
@@ -8249,6 +8295,51 @@ export interface operations {
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["NotAllowed"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createCheckout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes a repeat safe for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                recordId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    taskId: components["schemas"]["Uuid"];
+                    /** @enum {string} */
+                    provider: "paystack" | "opay";
+                };
+            };
+        };
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        checkoutUrl: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];

@@ -665,7 +665,7 @@ Payment sections say "Set up manually, no AI" with a lock icon.
 
 ## 13. Payments
 
-Swift Lab shows payment **status** only. The provider's hosted checkout handles everything else.
+Swift Lab shows business amounts and the payment **status**, to people allowed to see them. The provider's hosted checkout handles everything else.
 
 | Element | Rule |
 | --- | --- |

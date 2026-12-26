@@ -161,12 +161,14 @@ type RecordTypeElement struct {
 }
 
 type FieldElement struct {
-	Currency          *string  `json:"currency,omitempty"`
-	HelpText          *string  `json:"helpText,omitempty"`
-	HiddenFromRoleIDS []string `json:"hiddenFromRoleIds,omitempty"`
-	ID                string   `json:"id"`
-	IsClientVisible   *bool    `json:"isClientVisible,omitempty"`
-	IsFilterable      *bool    `json:"isFilterable,omitempty"`
+	// This field holds the quote or invoice amount. Only a money field can have it.
+	AmountKind        *AmountKind `json:"amountKind,omitempty"`
+	Currency          *string     `json:"currency,omitempty"`
+	HelpText          *string     `json:"helpText,omitempty"`
+	HiddenFromRoleIDS []string    `json:"hiddenFromRoleIds,omitempty"`
+	ID                string      `json:"id"`
+	IsClientVisible   *bool       `json:"isClientVisible,omitempty"`
+	IsFilterable      *bool       `json:"isFilterable,omitempty"`
 	// Payment data is never stored in a record or sent to AI.
 	IsPayment  *bool          `json:"isPayment,omitempty"`
 	IsRequired bool           `json:"isRequired"`
@@ -186,10 +188,12 @@ type Option struct {
 }
 
 type RoleElement struct {
-	ID         string  `json:"id"`
-	IsExternal bool    `json:"isExternal"`
-	Name       string  `json:"name"`
-	Origin     *Origin `json:"origin,omitempty"`
+	// People with this role see business amounts and the payment status. Missing means no.
+	CanSeeAmounts *bool   `json:"canSeeAmounts,omitempty"`
+	ID            string  `json:"id"`
+	IsExternal    bool    `json:"isExternal"`
+	Name          string  `json:"name"`
+	Origin        *Origin `json:"origin,omitempty"`
 }
 
 type RuleElement struct {
@@ -615,6 +619,14 @@ const (
 	TypeApproval  NodeType = "approval"
 	TypeTask      NodeType = "task"
 	Wait          NodeType = "wait"
+)
+
+// This field holds the quote or invoice amount. Only a money field can have it.
+type AmountKind string
+
+const (
+	Invoice AmountKind = "invoice"
+	Quote   AmountKind = "quote"
 )
 
 type Entity string

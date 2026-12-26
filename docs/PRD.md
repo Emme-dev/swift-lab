@@ -239,7 +239,7 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 
 **Steps that cannot be undone.** The builder marks each step that dispatches, delivers or releases goods, or that cannot be undone for another reason. If they have not started, they are held while a cancellation waits for Finance (D32).
 
-**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. No agent task sits on a payment step. A process with a payment step names the two roles that are told when Finance does not decide on a cancellation in time. A process with a payment step but no step marked as impossible to undo gets a warning.
+**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. No agent task sits on a payment step, and no agent is granted a money field. A process with a payment step names the two roles that are told when Finance does not decide on a cancellation in time. A process with a payment step but no step marked as impossible to undo gets a warning.
 
 ### 5.6 System generator
 
@@ -382,7 +382,8 @@ The level is set per agent and per action. Agents that deal with client commitme
 
 - Payments run in a separate service that holds the provider keys. The AI service has no credentials for it and no network route to it.
 - A Blueprint with an agent task on a payment step fails validation.
-- Payment amounts, account details and transaction references are removed from everything sent to an AI model.
+- The AI service receives no amounts at all, and no account details or transaction references. Agents work with items and quantities. The core adds prices and compares amounts by rule.
+- People see business amounts if their role allows it: quote total, invoice amount, amount due, amount paid and payment status (D34).
 - Agents see only an order's state name, such as "Payment confirmed". A tenant can hide even that.
 - The rules engine sends payment reminders and escalations.
 - Any attempt by the AI service to reach payment data is blocked, logged and reported to the operator.
@@ -706,6 +707,7 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D31 (**new**) | FR-TEN-01 does not say who may create a workspace | In the MVP and pilots, only a Swift Lab operator creates one, by invitation, on a free Pilot plan with no billing. Self-service sign-up is a Won't for the MVP and comes later | Sign-in work |
 | D32 (**new**) | No requirement says how to cancel a record, so a cancelled order would stay open | Process owners can cancel with a reason. The run, tasks and timers stop. If money was received, Finance must approve within 24 business hours. The Sales Manager is told when that time passes, and the Managing Director after 48. Meanwhile only dispatch, delivery and release of goods that have not started are held. A refusal resumes them. People handle any refund, never an agent (section 5.7) | Runtime |
 | D33 (**new**) | Journey 4.3 lets Finance record a payment made another way, without saying what is needed | Finance records a bank transfer or cash with method, reference, amount, date and a proof file. The payment service keeps the details, and the audit log records the action | Payment service |
+| D34 (**new**) | The payment isolation rule could be read as hiding amounts from staff and clients | Business amounts are core data, shown to roles allowed to see them and to clients for their own request. Provider references, account details, keys and webhook data stay in the payment service. AI receives no amounts at all (section 6.2) | Procurement pilot |
 
 ### 15.2 Priority differences behind D6
 
@@ -737,7 +739,7 @@ For webhooks, the decision is to keep them out of the MVP, because no pilot need
 | # | Issue | Decision | Needed before |
 | --- | --- | --- | --- |
 | D7 (**new**) | The Platform Structure lets managers ask AI "Which client owes us the most?", and FR-ANL-03 predicts late payments. AI may not see payment data | Answer debt questions with rule-based reports. Leave payment data out of AI answers and predictions | FR-ANL-01 work |
-| D8 | AI may not see payment amounts, but the Quotation Agent works with prices | Treat item prices and quote totals as quote data. Treat everything from an invoice or payment request onwards as payment data | Model gateway |
+| D8 | AI may not see payment amounts, but the Quotation Agent works with prices | Agents get items and quantities, never prices or totals. The core adds prices and totals by rule. Changed on 26 December 2026 with D34 | Model gateway |
 | D9 (**new**) | FR-TEN-02 (Must) invites users by phone number, but the MVP has no SMS or WhatsApp channel | Invite by email in the MVP. Add phone invitations when a channel exists | Sign-in work |
 | D10 (**new**) | WhatsApp is Must in the scope table and part of FR-CHN-06 and UC-03, but Could in FR-CHN-04 and deferred in section 12 of the main SRS | Build it later as a plugin. FR-CHN-06 is met by in-app and email notifications | Notifications |
 | D11 (**new**) | The Logistics Agent schedules deliveries at level 2, but client commitments need approval at any level | A person approves any delivery date promised to a client. The agent may send updates on its own | Agent tasks |

@@ -10,8 +10,8 @@ info:
     defined in docs/API.md section 3.
 
 
-    Operations that carry payment data are in core-payments.yaml, which is generated for the core
-    only. See docs/API.md section 24.
+    Business amounts and the payment status are here, for roles allowed to see them. The payment
+    operations of Finance and admins are in core-payments.yaml, which is generated for the core only. See docs/API.md section 24.
 servers:
   - url: /api/v1
 tags:
@@ -7458,6 +7458,75 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /portal/requests/{recordId}/checkout:
+    post:
+      operationId: createCheckout
+      tags:
+        - Portal
+      summary: Get the address of the hosted checkout
+      description: The web app only redirects to the address. The payment service makes it.
+      x-phase: 21
+      x-access: Client
+      security:
+        - session: []
+        - link: []
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - taskId
+                - provider
+              properties:
+                taskId:
+                  $ref: "#/components/schemas/Uuid"
+                provider:
+                  type: string
+                  enum:
+                    - paystack
+                    - opay
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - checkoutUrl
+                properties:
+                  checkoutUrl:
+                    type: string
+                    format: uri
+                    pattern: ^https://
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /portal/requests/{recordId}/comments:
     post:
       operationId: createPortalComment
@@ -8810,6 +8879,48 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CalendarException"
+    Money:
+      description: Money in whole kobo.
+      type: object
+      required:
+        - amountKobo
+        - currency
+      properties:
+        amountKobo:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: NGN
+      additionalProperties: false
+    BusinessAmounts:
+      description: Amounts people may see. Left out completely when the caller's role may not see them. No
+        provider reference, account detail or key is ever included.
+      type: object
+      properties:
+        quoteTotal:
+          $ref: "#/components/schemas/Money"
+        invoiceAmount:
+          $ref: "#/components/schemas/Money"
+        amountDue:
+          $ref: "#/components/schemas/Money"
+          description: Asked for and not yet paid.
+        amountPaid:
+          $ref: "#/components/schemas/Money"
+        paymentStatus:
+          type: string
+          enum:
+            - not_paid
+            - checking
+            - part_paid
+            - paid
+            - failed
+            - overdue
+            - cancelled
+        dueOn:
+          $ref: "#/components/schemas/Date"
     RecordSummary:
       type: object
       required:
@@ -8843,6 +8954,8 @@ components:
         dueAt:
           type: string
           format: date-time
+        amounts:
+          $ref: "#/components/schemas/BusinessAmounts"
         mark:
           const: delivered_during_cancellation_review
           type: string
@@ -9300,6 +9413,8 @@ components:
                     type: string
             agentAction:
               $ref: "#/components/schemas/AgentAction"
+            amounts:
+              $ref: "#/components/schemas/BusinessAmounts"
             allowedActions:
               type: array
               items:
@@ -9889,6 +10004,24 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Attachment"
+            amounts:
+              $ref: "#/components/schemas/BusinessAmounts"
+            payment:
+              description: Present when the client can pay now. It is all the Pay button needs.
+              type: object
+              required:
+                - taskId
+                - providers
+              properties:
+                taskId:
+                  $ref: "#/components/schemas/Uuid"
+                providers:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - paystack
+                      - opay
             tasks:
               type: array
               items:

@@ -61,6 +61,17 @@ const (
 	BlockKindTable     BlockKind = "table"
 )
 
+// Defines values for BusinessAmountsPaymentStatus.
+const (
+	BusinessAmountsPaymentStatusCancelled BusinessAmountsPaymentStatus = "cancelled"
+	BusinessAmountsPaymentStatusChecking  BusinessAmountsPaymentStatus = "checking"
+	BusinessAmountsPaymentStatusFailed    BusinessAmountsPaymentStatus = "failed"
+	BusinessAmountsPaymentStatusNotPaid   BusinessAmountsPaymentStatus = "not_paid"
+	BusinessAmountsPaymentStatusOverdue   BusinessAmountsPaymentStatus = "overdue"
+	BusinessAmountsPaymentStatusPaid      BusinessAmountsPaymentStatus = "paid"
+	BusinessAmountsPaymentStatusPartPaid  BusinessAmountsPaymentStatus = "part_paid"
+)
+
 // Defines values for CancellationStatus.
 const (
 	CancellationStatusDone              CancellationStatus = "done"
@@ -182,6 +193,12 @@ const (
 	OrganisationKindBoth     OrganisationKind = "both"
 	OrganisationKindClient   OrganisationKind = "client"
 	OrganisationKindSupplier OrganisationKind = "supplier"
+)
+
+// Defines values for PortalRequestPaymentProviders.
+const (
+	PortalRequestPaymentProvidersOpay     PortalRequestPaymentProviders = "opay"
+	PortalRequestPaymentProvidersPaystack PortalRequestPaymentProviders = "paystack"
 )
 
 // Defines values for ProblemSeverity.
@@ -523,6 +540,12 @@ const (
 	ListPortalRequestsParamsStatusOpen      ListPortalRequestsParamsStatus = "open"
 )
 
+// Defines values for CreateCheckoutJSONBodyProvider.
+const (
+	CreateCheckoutJSONBodyProviderOpay     CreateCheckoutJSONBodyProvider = "opay"
+	CreateCheckoutJSONBodyProviderPaystack CreateCheckoutJSONBodyProvider = "paystack"
+)
+
 // Defines values for ListProcessesParamsStatus.
 const (
 	ListProcessesParamsStatusDraft   ListProcessesParamsStatus = "draft"
@@ -539,9 +562,9 @@ const (
 
 // Defines values for ListDeviationsParamsKind.
 const (
-	ListDeviationsParamsKindOutOfOrder ListDeviationsParamsKind = "out_of_order"
-	ListDeviationsParamsKindRework     ListDeviationsParamsKind = "rework"
-	ListDeviationsParamsKindSkipped    ListDeviationsParamsKind = "skipped"
+	OutOfOrder ListDeviationsParamsKind = "out_of_order"
+	Rework     ListDeviationsParamsKind = "rework"
+	Skipped    ListDeviationsParamsKind = "skipped"
 )
 
 // Defines values for CreateDraftJSONBodySource.
@@ -822,6 +845,26 @@ type Branch struct {
 	Id   Uuid   `json:"id"`
 	Name string `json:"name"`
 }
+
+// BusinessAmounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+type BusinessAmounts struct {
+	// AmountDue Money in whole kobo.
+	AmountDue *Money `json:"amountDue,omitempty"`
+
+	// AmountPaid Money in whole kobo.
+	AmountPaid *Money `json:"amountPaid,omitempty"`
+	DueOn      *Date  `json:"dueOn,omitempty"`
+
+	// InvoiceAmount Money in whole kobo.
+	InvoiceAmount *Money                        `json:"invoiceAmount,omitempty"`
+	PaymentStatus *BusinessAmountsPaymentStatus `json:"paymentStatus,omitempty"`
+
+	// QuoteTotal Money in whole kobo.
+	QuoteTotal *Money `json:"quoteTotal,omitempty"`
+}
+
+// BusinessAmountsPaymentStatus defines model for BusinessAmounts.PaymentStatus.
+type BusinessAmountsPaymentStatus string
 
 // CalendarException A day that differs from the usual week or from a public holiday.
 type CalendarException struct {
@@ -1137,10 +1180,12 @@ type KpiFormula struct {
 
 // KpiRecord defines model for KpiRecord.
 type KpiRecord struct {
-	CreatedAt time.Time  `json:"createdAt"`
-	DueAt     *time.Time `json:"dueAt,omitempty"`
-	Id        Uuid       `json:"id"`
-	IsTest    bool       `json:"isTest"`
+	// Amounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+	Amounts   *BusinessAmounts `json:"amounts,omitempty"`
+	CreatedAt time.Time        `json:"createdAt"`
+	DueAt     *time.Time       `json:"dueAt,omitempty"`
+	Id        Uuid             `json:"id"`
+	IsTest    bool             `json:"isTest"`
 
 	// Mark A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
 	Mark         *string         `json:"mark,omitempty"`
@@ -1184,6 +1229,12 @@ type KpiResultStatus string
 
 // KpiResultUnit defines model for KpiResult.Unit.
 type KpiResultUnit string
+
+// Money Money in whole kobo.
+type Money struct {
+	AmountKobo int64  `json:"amountKobo"`
+	Currency   string `json:"currency"`
+}
 
 // Notification defines model for Notification.
 type Notification struct {
@@ -1230,18 +1281,26 @@ type Person struct {
 
 // PortalRequest defines model for PortalRequest.
 type PortalRequest struct {
-	Attachments []Attachment `json:"attachments"`
-	Comments    []Comment    `json:"comments"`
+	// Amounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+	Amounts     *BusinessAmounts `json:"amounts,omitempty"`
+	Attachments []Attachment     `json:"attachments"`
+	Comments    []Comment        `json:"comments"`
 	Fields      []struct {
 		Key   string      `json:"key"`
 		Name  string      `json:"name"`
 		Value interface{} `json:"value"`
 	} `json:"fields"`
-	Id          Uuid   `json:"id"`
-	NeedsAction bool   `json:"needsAction"`
-	Reference   string `json:"reference"`
-	State       State  `json:"state"`
-	Tasks       []struct {
+	Id          Uuid `json:"id"`
+	NeedsAction bool `json:"needsAction"`
+
+	// Payment Present when the client can pay now. It is all the Pay button needs.
+	Payment *struct {
+		Providers []PortalRequestPaymentProviders `json:"providers"`
+		TaskId    Uuid                            `json:"taskId"`
+	} `json:"payment,omitempty"`
+	Reference string `json:"reference"`
+	State     State  `json:"state"`
+	Tasks     []struct {
 		DueAt *time.Time `json:"dueAt,omitempty"`
 		Form  Form       `json:"form"`
 		Id    Uuid       `json:"id"`
@@ -1254,6 +1313,9 @@ type PortalRequest struct {
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
+
+// PortalRequestPaymentProviders defines model for PortalRequest.Payment.Providers.
+type PortalRequestPaymentProviders string
 
 // PortalRequestSummary defines model for PortalRequestSummary.
 type PortalRequestSummary struct {
@@ -1332,11 +1394,14 @@ type QuestionStatus string
 // Record defines model for Record.
 type Record struct {
 	// AllowedActions Actions this caller may take now. Used only to show or hide buttons.
-	AllowedActions   []string      `json:"allowedActions"`
-	Cancellation     *Cancellation `json:"cancellation,omitempty"`
-	CreatedAt        time.Time     `json:"createdAt"`
-	DueAt            *time.Time    `json:"dueAt,omitempty"`
-	FieldDefinitions []Field       `json:"fieldDefinitions"`
+	AllowedActions []string `json:"allowedActions"`
+
+	// Amounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+	Amounts          *BusinessAmounts `json:"amounts,omitempty"`
+	Cancellation     *Cancellation    `json:"cancellation,omitempty"`
+	CreatedAt        time.Time        `json:"createdAt"`
+	DueAt            *time.Time       `json:"dueAt,omitempty"`
+	FieldDefinitions []Field          `json:"fieldDefinitions"`
 
 	// Fields Values by field key, checked against the field definitions.
 	Fields map[string]interface{} `json:"fields"`
@@ -1370,10 +1435,12 @@ type RecordRef struct {
 
 // RecordSummary defines model for RecordSummary.
 type RecordSummary struct {
-	CreatedAt time.Time  `json:"createdAt"`
-	DueAt     *time.Time `json:"dueAt,omitempty"`
-	Id        Uuid       `json:"id"`
-	IsTest    bool       `json:"isTest"`
+	// Amounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+	Amounts   *BusinessAmounts `json:"amounts,omitempty"`
+	CreatedAt time.Time        `json:"createdAt"`
+	DueAt     *time.Time       `json:"dueAt,omitempty"`
+	Id        Uuid             `json:"id"`
+	IsTest    bool             `json:"isTest"`
 
 	// Mark A delivery already in progress was finished while Finance was deciding. It stays, whatever Finance decides.
 	Mark         *string             `json:"mark,omitempty"`
@@ -1552,10 +1619,13 @@ type Task struct {
 	AgentAction *AgentAction `json:"agentAction,omitempty"`
 
 	// AllowedActions Actions this caller may take now. Used only to show or hide buttons.
-	AllowedActions []string   `json:"allowedActions"`
-	Assignee       *Ref       `json:"assignee,omitempty"`
-	DueAt          *time.Time `json:"dueAt,omitempty"`
-	Facts          *[]struct {
+	AllowedActions []string `json:"allowedActions"`
+
+	// Amounts Amounts people may see. Left out completely when the caller's role may not see them. No provider reference, account detail or key is ever included.
+	Amounts  *BusinessAmounts `json:"amounts,omitempty"`
+	Assignee *Ref             `json:"assignee,omitempty"`
+	DueAt    *time.Time       `json:"dueAt,omitempty"`
+	Facts    *[]struct {
 		Limit *string `json:"limit,omitempty"`
 		Name  string  `json:"name"`
 		Value string  `json:"value"`
@@ -2494,6 +2564,21 @@ type CreatePortalRequestParams struct {
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
 }
 
+// CreateCheckoutJSONBody defines parameters for CreateCheckout.
+type CreateCheckoutJSONBody struct {
+	Provider CreateCheckoutJSONBodyProvider `json:"provider"`
+	TaskId   Uuid                           `json:"taskId"`
+}
+
+// CreateCheckoutParams defines parameters for CreateCheckout.
+type CreateCheckoutParams struct {
+	// IdempotencyKey Makes a repeat safe for 24 hours.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateCheckoutJSONBodyProvider defines parameters for CreateCheckout.
+type CreateCheckoutJSONBodyProvider string
+
 // CreatePortalCommentJSONBody defines parameters for CreatePortalComment.
 type CreatePortalCommentJSONBody struct {
 	Body string `json:"body"`
@@ -3289,6 +3374,9 @@ type RenewAccessLinkJSONRequestBody RenewAccessLinkJSONBody
 
 // CreatePortalRequestJSONRequestBody defines body for CreatePortalRequest for application/json ContentType.
 type CreatePortalRequestJSONRequestBody CreatePortalRequestJSONBody
+
+// CreateCheckoutJSONRequestBody defines body for CreateCheckout for application/json ContentType.
+type CreateCheckoutJSONRequestBody CreateCheckoutJSONBody
 
 // CreatePortalCommentJSONRequestBody defines body for CreatePortalComment for application/json ContentType.
 type CreatePortalCommentJSONRequestBody CreatePortalCommentJSONBody

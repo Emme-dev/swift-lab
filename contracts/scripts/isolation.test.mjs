@@ -3,7 +3,13 @@ import { test } from "node:test";
 import { findPaymentTypes, paymentTypeNames } from "./isolation.mjs";
 import { validateTargets } from "./targets.mjs";
 
-const services = { core: {}, payments: {}, intelligence: {}, web: {} };
+const services = {
+  core: {},
+  payments: {},
+  intelligence: {},
+  realtime: {},
+  web: {},
+};
 const check = (contracts, text = "{}") =>
   validateTargets({ services, contracts }, Object.keys(contracts), () => text);
 
@@ -21,16 +27,34 @@ test("a payment contract may go to core and payments only", () => {
   }
 });
 
-test("payment data in an ordinary contract is refused", () => {
+test("the payment service's own data in an ordinary contract is refused", () => {
   for (const word of [
     "paymentRequestId",
-    "PaymentStatus",
     "payment_link",
-    "checkoutUrl",
+    "providerReference",
+    "manualReference",
     "events.domain.payment",
   ]) {
     const problems = check({ "a.json": { for: ["core", "web"] } }, word);
     assert.match(problems.join(), /Payment isolation/, word);
+  }
+});
+
+test("business amounts may go to the web app, but not to intelligence or real-time", () => {
+  for (const word of [
+    "amountDue",
+    "amount_paid",
+    "quoteTotal",
+    "invoiceAmount",
+    "BusinessAmounts",
+    "paymentStatus",
+    "checkoutUrl",
+  ]) {
+    assert.deepEqual(check({ "a.json": { for: ["core", "web"] } }, word), []);
+    for (const service of ["intelligence", "realtime"]) {
+      const problems = check({ "a.json": { for: ["web", service] } }, word);
+      assert.match(problems.join(), new RegExp(`must not reach ${service}`));
+    }
   }
 });
 
@@ -61,12 +85,30 @@ test("payment types copied into another service are found by name", () => {
   );
   assert.deepEqual(names, ["Payout", "Settlement", "Settlementchanged"]);
   const files = [
-    { path: "apps/web/a.ts", text: "const a = 1;\ntype B = Settlement;" },
-    { path: "services/intelligence/b.py", text: "status: PaymentStatus" },
-    { path: "apps/web/c.ts", text: "type C = Money;" },
+    {
+      path: "apps/web/a.ts",
+      service: "web",
+      text: "const a = 1;\ntype B = Settlement;",
+    },
+    {
+      path: "services/intelligence/b.py",
+      service: "intelligence",
+      text: "status: PaymentStatus",
+    },
+    {
+      path: "apps/web/c.ts",
+      service: "web",
+      text: "type C = Money;\nconst due = record.amounts?.amountDue;",
+    },
+    {
+      path: "apps/web/d.ts",
+      service: "web",
+      text: "const id = paymentRequestId;",
+    },
   ];
   assert.deepEqual(findPaymentTypes(files, names), [
     'apps/web/a.ts:2 contains "Settlement"',
     'services/intelligence/b.py:1 contains "PaymentStatus"',
+    'apps/web/d.ts:1 contains "paymentRequest"',
   ]);
 });

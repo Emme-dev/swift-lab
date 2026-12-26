@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -147,7 +147,7 @@ A phone on a poor connection may send the same request twice. The key makes that
 
 The key is **required** where the tables below show **K**. Elsewhere it is optional.
 
-**Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. This keeps payment details out of the core's tables (DB-1), and keeps links from being returned after they expire.
+**Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. Amounts are then checked against the caller's rights again, and links are never returned after they expire.
 
 ### 2.6 Headers
 
@@ -191,6 +191,12 @@ The server decides on every request. The "Who" column uses these names, taken fr
 | Manager | Records of their team or branch |
 | Tenant admin | No records, unless they also hold one of the roles above. They see the audit log |
 | Client | Their own requests, with client-safe states, shared comments and shared files only |
+
+**Who sees business amounts (API-10).** Business amounts are the quote total, invoice amount, amount due, amount paid and payment status. They are in `amounts` on records, tasks and portal requests.
+
+- They are shown to process roles marked `canSeeAmounts` in the Blueprint, to the payment role, and to a client for their own request.
+- Being an owner, manager or tenant admin is not enough. The person also needs one of those roles.
+- For everyone else `amounts` is left out, and so are record fields with an `amountKind`. This also applies to lists, exports, search, the timeline and task facts.
 
 **Allowed actions.** Records, tasks, drafts, versions and similar items include `allowedActions`, such as `["complete", "delegate"]`. The web app uses it only to show or hide buttons. The server checks again when the action arrives.
 
@@ -422,7 +428,8 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 
 - `content` follows the Blueprint schema in `contracts/json-schema/`. A draft may be incomplete, but it must have the right structure.
 - Saving with an old `revision` returns `stale_version`. Nothing is overwritten.
-- Approval is refused while a `must_fix` problem remains, including an agent on a payment step.
+- Approval is refused while a `must_fix` problem remains, including an agent on a payment step or an agent that is granted a money field.
+- `amountKind` on a money field says that it holds the quote or invoice amount. `canSeeAmounts` on a role lets it see business amounts (section 3). A missing mark means no.
 - `isIrreversible` marks a task, approval, agent task or sub-process that cannot be undone, such as a delivery. `process.cancellationEscalationRoleId` and `process.cancellationFinalEscalationRoleId` name the roles told when Finance is late (section 9.1). If a process has a payment step, a missing role is `must_fix`, and no step marked `isIrreversible` is a `warning`.
 - A version goes live only after it has been released to test and at least one test case has finished.
 - Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run.
@@ -448,7 +455,7 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 | `GET /records/{recordId}/comments` | 13 | Comments | Section 3 rule | none | List of `Comment` |
 | `POST /records/{recordId}/comments` **K** | 13 | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
 | `DELETE /comments/{commentId}` | 13 | Remove own comment. Its place stays | The author | none | 204 |
-| `GET /records/{recordId}/payments` | 21 | Amounts and status, read live from payments | Payment role | none | `[RecordPayment]` |
+| `GET /records/{recordId}/payments` | 21 | Each payment request and transaction, read live from payments | Payment role | none | `[RecordPayment]` |
 | `POST /records/{recordId}/access-links` **K** | 20 | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
 | `POST /access-links/{linkId}/revoke` | 20 | Cancel a link | Role | none | 204 |
 | `GET /organisations` | 20 | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
@@ -458,9 +465,12 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 
 ```ts
 RecordSummary = { id, reference, title, state: { key, name }, status, owner?, organisation?,
-                  dueAt?, mark?: "delivered_during_cancellation_review", isTest, createdAt, updatedAt }
+                  dueAt?, amounts?: BusinessAmounts, mark?: "delivered_during_cancellation_review",
+                  isTest, createdAt, updatedAt }
+BusinessAmounts = { quoteTotal?: Money, invoiceAmount?: Money, amountDue?: Money, amountPaid?: Money,
+                    paymentStatus?, dueOn? }
 Record = RecordSummary & { process, versionNumber, rowVersion, fields, fieldDefinitions: [Field],
-                  person?, openTasks: [TaskSummary], paymentStatus?, cancellation?: Cancellation,
+                  person?, openTasks: [TaskSummary], cancellation?: Cancellation,
                   allowedActions }
 Cancellation = { status: "waiting_for_finance" | "done" | "refused", reason, requestedBy, requestedAt,
                  decisionDueAt?, escalations: [{ role, dueAt, notifiedAt? }], heldSteps: [{ key, name }],
@@ -472,12 +482,14 @@ TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, 
 Comment = { id, author, body?, visibility, createdAt, isRemoved }
 Organisation = { id, name, kind }
 Person = { id, name, email?, phone?, organisationId? }
-RecordPayment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn?,
-            transactions: [{ method, provider?, reference?, paid: Money, paidAt?, status, proofId?, recordedBy? }] }
+RecordPayment = { id, purpose, amount: Money, paid: Money, status, dueOn?,
+            transactions: [{ method, provider?, manualReference?, paid: Money, paidAt?, status, proofId?, recordedBy? }] }
 ```
 
 - Field `type` values are those of the Blueprint schema, such as `money`, `percent`, `file`, `enum`, `list` and `ref`.
-- Search returns only what the person may see, and never searches payment fields.
+- `paymentStatus` is one of `not_paid`, `checking`, `part_paid`, `paid`, `failed`, `overdue` and `cancelled`. `amountDue` is what was asked for and is not yet paid.
+- `manualReference` is what Finance typed for a bank transfer or cash. A provider's reference is never returned.
+- Search returns only what the person may see, and never searches amounts.
 - An export needs the same permission as the list and is recorded as an event. Cells that start with `=`, `+`, `-` or `@` are made harmless.
 - A signed link is sent only by email. It is never returned to staff. It lasts 14 days (API-6).
 - Prices for quotes are loaded as set-up data. They have no endpoint in the MVP.
@@ -533,12 +545,13 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
                 assignee?, startedAt?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isTest }
 Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
-                agentAction?: AgentAction, payment?: RecordPayment, allowedActions }
+                agentAction?: AgentAction, amounts?: BusinessAmounts, allowedActions }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
 ManualPayment = { method: "bank_transfer" | "cash", reference, amount: Money, paidOn, proofId, note? }
 PaymentProof = { id, name, contentType, sizeBytes, scanStatus }
 Case = { id, exceptionKey, summary, status, record, taskId?, resolution?, createdAt, resolvedAt? }
-PaymentMismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money, resolvedAt? }
+PaymentMismatch = { id, provider, day, kind, record?: { id, reference }, ours?: Money, providers?: Money,
+                    resolvedAt? }
 ```
 
 - Each task kind has exactly one closing action. Using another returns `invalid_state`.
@@ -547,8 +560,9 @@ PaymentMismatch = { id, provider, day, kind, reference, ours?: Money, providers?
 - `limit` in `facts` names the rule that made the approval necessary, such as "Discount above 10%".
 - **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. In phase 20, before the payment service exists, Finance only confirms, and no amount is recorded.
 - **Manual payments** (API-3, phase 21). Finance records a bank transfer or cash. Method, reference, amount, date and proof file are all required. The same method and reference cannot be recorded twice in a tenant (409).
-- The core passes the details to payments and keeps none of them. Proof files follow the four steps in section 6, but the links come from payments and lead to its own bucket. PDF, JPEG or PNG, 25 MB at most.
-- Every manual payment is written to the audit log, with the person, record, time and method. The amount and reference stay in payments, where Finance can open them from the record.
+- The core passes the method, reference, date, note and proof to payments and keeps none of them. It keeps only the new total paid. Proof files follow the four steps in section 6, but the links come from payments and lead to its own bucket. PDF, JPEG or PNG, 25 MB at most.
+- Every manual payment is written to the audit log, with the person, record, time and method, but no amount or reference. Finance can open both from the record.
+- `record` in a mismatch is missing when the payment is not known here. Finance then finds it in the provider's own dashboard by day and amount.
 
 ## 11. Agents
 
@@ -692,13 +706,15 @@ PortalRequest = PortalRequestSummary & {
   timeline: [{ at, title }],
   comments: [Comment], attachments: [Attachment],
   tasks: [{ id, title, form: Form, dueAt? }],
-  payment?: { taskId, status, due: Money, dueOn?, providers: ["paystack" | "opay"] }
+  amounts?: BusinessAmounts,
+  payment?: { taskId, providers: ["paystack" | "opay"] }     // only when the client can pay now
 }
 ```
 
 - The Blueprint says which states, fields and files a client may see. Everything else is left out by default.
 - A signed link opens one request. A link cannot create a request or list others. Its secret is removed from the address bar as soon as it is exchanged.
 - Files use the attachment endpoints in section 6. A client's file is always `shared`.
+- **The Pay button.** The web app calls `checkout` with the chosen provider and redirects to `checkoutUrl`. It does nothing else with payments. The payment service makes the address, and the core returns it only if it is `https` and on the provider's own domain.
 - Returning from checkout changes nothing. The page shows "Checking payment" until the server knows more.
 
 ## 16. Internal payment API
@@ -737,7 +753,7 @@ Only the core can reach this API. It has its own private address, separate from 
 PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidKobo, status, dueOn?,
                    transactions: [{ id, method, provider?, reference?, amountKobo, currency, status,
                                     paidAt?, proofId?, recordedBy? }] }
-ReconciliationItem = { id, provider, day, kind, reference, ourAmountKobo?, providerAmountKobo?, currency?,
+ReconciliationItem = { id, provider, day, kind, reference, recordId?, ourAmountKobo?, providerAmountKobo?, currency?,
                        resolvedAt?, resolvedBy? }
 ```
 
@@ -746,6 +762,7 @@ ReconciliationItem = { id, provider, day, kind, reference, ourAmountKobo?, provi
 - **One request per step.** Sending the same `runStepId` again returns the same payment request. A different amount returns 409.
 - **The link is made when the client selects Pay,** because only then is the provider known. An unexpired link for the same provider is returned again, so a double click never makes two.
 - **The amount** comes from the approved quote or instalment plan, worked out by the core. The browser never sends it.
+- **The core keeps the total paid.** After each `payment.status.changed` it reads the payment request, saves `paidKobo` and the status, and shows them as business amounts. It never keeps or passes on a provider's reference or transaction ID.
 - **Part payment.** Less than the amount due gives `part_paid`. The full amount or more gives `paid`, and Finance sees any extra.
 - **Manual transactions** need a clean proof file of the same payment request. The database refuses a repeated method and reference.
 - **Cancelling** a payment request does not close a checkout page that is already open, so money may still arrive. It is recorded and reported.
@@ -893,7 +910,7 @@ Requirements: BE-EVT-01, BE-EVT-02, BE-INT-01, BE-PAY-07, BE-RT-02.
 
 - `sequence` rises with each message for the same item, so a late message cannot undo a newer one.
 - The core validates a draft, output and questions again before saving them. Intelligence has already checked them, and is not trusted for that reason.
-- `input` holds only what the action was granted, with payment fields removed. These two agent subjects are deleted as soon as they are confirmed, and after 24 hours at most.
+- `input` holds only what the action was granted. Payment fields and every money field are removed, so an agent works with items and quantities, and the core adds prices and totals by rule. These two agent subjects are deleted as soon as they are confirmed, and after 24 hours at most.
 - `failed` and `reversed` never change a record by themselves.
 - If a payment is `reversed` after Finance confirmed it, the order does not move back by itself. The payment role is notified and decides.
 
@@ -968,8 +985,9 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 
 ## 22. Data privacy rules
 
-- **Payment details never go on the queue or to AI.** `payment.status.changed` carries a status and IDs. Fields marked as payment are removed from agent input, events and search, and the gateway checks again.
-- Payment amounts and references appear in exactly four public replies: `GET /records/{recordId}/payments`, a payment task, `GET /payment-mismatches`, and the client's own request. All are read live from payments and stored nowhere else.
+- **Payment details never go on the queue or to AI.** `payment.status.changed` carries a status and IDs. Intelligence receives no amounts at all: money fields, prices and fields marked as payment are removed from agent input, events and search, and the gateway checks again.
+- **Business amounts** appear only in `amounts`, record fields with an `amountKind`, `GET /records/{recordId}/payments` and `GET /payment-mismatches`, and only for the people in section 3.
+- **Provider references, account details, keys and webhook data** stay in payments. They are in no public answer, no live update and no message.
 - No API accepts or returns a card number, bank account, PIN or bank code.
 - Events and messages name people by ID. Agent input may contain names and business text the task needs, and is removed as section 19.3 says.
 - Secrets, tokens, cookies, signed links and message bodies are never logged. Addresses are logged without their query string, and without the token in invitation paths.
@@ -1071,7 +1089,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | File in `contracts/` | Covers | Generated for |
 | --- | --- | --- |
 | `openapi/core.yaml` | Sections 4 to 15 | Core, web app |
-| `openapi/core-payments.yaml` | The 11 payment operations of the public API, listed below | Core **only** |
+| `openapi/core-payments.yaml` | The 10 payment operations for Finance and admins, listed below | Core **only** |
 | `openapi/payments-internal.yaml` | Section 16 | Core, payments **only** |
 | `json-schema/envelope.json` | Section 19.1 | Every service on the queue |
 | `json-schema/messages/<type>.json` | One per message in section 19.3 | Its publisher and its readers. `payment.status.changed`: core and payments **only**. `events.domain.payment`: core **only** |
@@ -1081,10 +1099,10 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
-- `targets.json` decides which service gets each file. The build fails if a payment type reaches intelligence, real-time or the web app (`ARCHITECTURE.md`, section 7).
-- These 11 public operations are in `core-payments.yaml`, so the web app has no types for them: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, both for `/payment-mismatches`, and portal `checkout`.
+- `targets.json` decides which service gets each file. The build fails if a type or word of the payment service reaches intelligence, real-time or the web app, or if a business amount reaches intelligence or real-time (`ARCHITECTURE.md`, section 7).
+- These 10 public operations are in `core-payments.yaml`, so the web app has no types for them yet: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, and both for `/payment-mismatches`. Before phase 20, decide whether Finance's screens may have them. No answer contains a provider's reference.
 - Payment types have names that no other contract uses, such as `RecordPayment`, so that the build can find a copy of one in the wrong service.
-- **Held back:** the `paymentStatus` and `payment` values on records, tasks and portal requests. They are inside answers that the web app reads. Before phase 20, decide how screens that must show an amount get it without payment types in the web app.
+- Business amounts and portal `checkout` are in `core.yaml`, so the web app has types for them (API-10, API-11).
 
 ## 25. Not in the MVP
 
@@ -1115,5 +1133,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-7 | Process owners can cancel a record, as in section 9.1. While Finance decides, within 24 business hours, only steps that cannot be undone and have not started are held. There are still no endpoints for price lists, knowledge articles or pausing a process | A cancelled order would otherwise stay open for ever |
 | API-8 | Accept only Paystack's new signature. Check it against Paystack's live documents in phase 21. OPay stays off until a real test callback confirms its method in phase 22 | Paystack's old signature is deprecated and has no protection against replay |
 | API-9 | The checkout link is made when the client selects Pay, not when the step starts | The client chooses the provider at that moment |
+| API-10 | Business amounts are core data, shown on records, tasks and portal requests to roles allowed to see them | The isolation rule keeps payment details away from AI. It does not hide business amounts from people |
+| API-11 | The core returns the address of the hosted checkout, and the web app only redirects to it | The browser needs nothing else from the payment service |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

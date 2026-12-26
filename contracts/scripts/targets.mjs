@@ -4,10 +4,21 @@ import { join } from "node:path";
 
 export const PAYMENT_SERVICES = ["core", "payments"];
 
-// Words that only appear in contracts about payment data. Status labels such as
-// "payment_confirmation" and the "isPayment" marker are not payment data.
-export const PAYMENT_WORDS =
-  /paystack|opay|checkout[-_]?(?:url|link|session)|payment[-_]?(?:request|proof|status|mismatch|provider|transaction|link|method)|payment\.status|events\.domain\.payment|manual[-_]?(?:payment|transaction)|amount[-_]?paid|paid[-_]?kobo|payer[-_]?email/i;
+// Words of the payment service's own data. They may appear only in payment contracts. Status labels
+// such as "payment_confirmation" and the "isPayment" marker are not payment data.
+export const INTERNAL_PAYMENT_WORDS =
+  /payment[-_]?(?:request|proof|mismatch|provider|transaction|link|method)|payment\.status|events\.domain\.payment|manual[-_]?(?:payment|transaction|reference)|provider[-_]?(?:reference|transaction|account|secret|amount)|checkout[-_]?(?:link|session)|paid[-_]?kobo|payer[-_]?email/i;
+
+// Business amounts are for people. Services listed here must not see them either.
+export const NO_AMOUNT_SERVICES = ["intelligence", "realtime"];
+const AMOUNT_WORDS =
+  /paystack|opay|checkout[-_]?url|payment[-_]?status|quote[-_]?total|invoice[-_]?amount|amount[-_]?(?:due|paid)|business[-_]?amount/i;
+
+export function findPaymentWord(service, text) {
+  const word = text.match(INTERNAL_PAYMENT_WORDS)?.[0];
+  if (word || !NO_AMOUNT_SERVICES.includes(service)) return word;
+  return text.match(AMOUNT_WORDS)?.[0];
+}
 
 export function listContracts(root) {
   const walk = (directory) =>
@@ -41,14 +52,20 @@ export function validateTargets(targets, files, read) {
     const outside = contract.for.filter(
       (service) => !PAYMENT_SERVICES.includes(service),
     );
-    const word = read(file).match(PAYMENT_WORDS)?.[0];
     if (contract.payment && outside.length > 0)
       problems.push(
         `Payment isolation: ${file} is a payment contract and cannot be generated for ${outside.join(", ")}.`,
       );
-    if (!contract.payment && word)
+    if (contract.payment) continue;
+    const text = read(file);
+    const hits = new Map();
+    for (const service of contract.for) {
+      const word = findPaymentWord(service, text);
+      if (word) hits.set(word, [...(hits.get(word) ?? []), service]);
+    }
+    for (const [word, found] of hits)
       problems.push(
-        `Payment isolation: ${file} contains "${word}". Move it to a payment contract.`,
+        `Payment isolation: ${file} contains "${word}", which must not reach ${found.join(", ")}.`,
       );
   }
   return problems;
