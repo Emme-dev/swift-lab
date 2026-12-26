@@ -155,7 +155,7 @@ try {
   compose(["run", "--rm", "seaweedfs-buckets"]);
   step("Payment network");
   testPaymentNetwork();
-  step("Messages and NATS rights");
+  step("Messages, NATS rights and database users");
   await testMessages();
 } catch (error) {
   failed = true;

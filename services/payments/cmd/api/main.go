@@ -12,10 +12,15 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/swift-lab/swift-lab/services/payments/internal/platform"
 )
 
 const serviceName = "payments"
+
+type database interface {
+	Ping(context.Context) error
+}
 
 type messageBus interface {
 	IsConnected() bool
@@ -23,12 +28,26 @@ type messageBus interface {
 
 func main() {
 	logger := platform.NewLogger(os.Stdout, serviceName)
-	settings, err := platform.RequireSettings(append([]string{"HTTP_ADDR"}, platform.NATSSettings...)...)
+	settings, err := platform.RequireSettings(append([]string{"HTTP_ADDR", "DATABASE_URL"}, platform.NATSSettings...)...)
 	if err != nil {
 		logger.Error("read settings", "error", err)
 		os.Exit(1)
 	}
 	addr := settings["HTTP_ADDR"]
+
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancelStartup()
+
+	pool, err := pgxpool.New(startupCtx, settings["DATABASE_URL"])
+	if err != nil {
+		logger.Error("configure database connection", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+	if err := pool.Ping(startupCtx); err != nil {
+		logger.Error("connect to database", "error", err)
+		os.Exit(1)
+	}
 
 	nc, err := platform.ConnectNATS(settings, serviceName, logger)
 	if err != nil {
@@ -37,7 +56,7 @@ func main() {
 	}
 	defer nc.Close()
 
-	router := newRouter(nc, logger)
+	router := newRouter(pool, nc, logger)
 	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
 	serverErrors := make(chan error, 1)
 	go func() {
@@ -64,21 +83,33 @@ func main() {
 	}
 }
 
-func newRouter(message messageBus, logger *slog.Logger) http.Handler {
+func newRouter(db database, message messageBus, logger *slog.Logger) http.Handler {
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeStatus(w, r, logger, http.StatusOK, "ok")
 	})
 	router.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
-		if !message.IsConnected() {
-			logger.WarnContext(r.Context(), "service is not ready", "error", "message bus is disconnected")
+		if err := checkReady(r.Context(), db, message); err != nil {
+			logger.WarnContext(r.Context(), "service is not ready", "error", err)
 			writeStatus(w, r, logger, http.StatusServiceUnavailable, "not_ready")
 			return
 		}
 		writeStatus(w, r, logger, http.StatusOK, "ready")
 	})
 	return router
+}
+
+func checkReady(ctx context.Context, db database, message messageBus) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := db.Ping(ctx); err != nil {
+		return err
+	}
+	if !message.IsConnected() {
+		return errors.New("message bus is disconnected")
+	}
+	return nil
 }
 
 func writeStatus(w http.ResponseWriter, r *http.Request, logger *slog.Logger, code int, status string) {

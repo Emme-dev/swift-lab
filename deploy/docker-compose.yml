@@ -6,12 +6,20 @@ services:
     environment:
       POSTGRES_DB: swiftlab
       POSTGRES_USER: postgres
-      # Development only: no database ports are published and the network is private.
-      POSTGRES_HOST_AUTH_METHOD: trust
-      POSTGRES_INITDB_ARGS: --auth-host=trust --auth-local=trust
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
+      DB_CORE_PASSWORD: ${DB_CORE_PASSWORD:-}
+      DB_INTELLIGENCE_OWNER_PASSWORD: ${DB_INTELLIGENCE_OWNER_PASSWORD:-}
+      DB_INTELLIGENCE_PASSWORD: ${DB_INTELLIGENCE_PASSWORD:-}
+      DB_PAYMENTS_OWNER_PASSWORD: ${DB_PAYMENTS_OWNER_PASSWORD:-}
+      DB_PAYMENTS_PASSWORD: ${DB_PAYMENTS_PASSWORD:-}
+    entrypoint: ["/bin/sh", "/etc/swift-lab/start.sh"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./postgres/start.sh:/etc/swift-lab/start.sh:ro
+      - ./require-passwords.sh:/etc/swift-lab/require-passwords.sh:ro
     networks:
       - core_net
       - payments_net
@@ -36,6 +44,7 @@ services:
       - nats_data:/data
       - ./nats/nats.conf:/etc/nats/nats.conf:ro
       - ./nats/start.sh:/etc/nats/start.sh:ro
+      - ./require-passwords.sh:/etc/swift-lab/require-passwords.sh:ro
     networks:
       - core_net
       - payments_net
@@ -137,6 +146,49 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Migrations run once at each start, in this order, as the owner users. See docs/DATABASE.md section 15.
+  migrate-core:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+      target: migrate
+    environment:
+      MIGRATION_DATABASE_URL: pgx5://swiftlab_core_owner:${DB_CORE_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable&search_path=core
+    networks:
+      - core_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  migrate-intelligence:
+    build:
+      context: ..
+      dockerfile: services/intelligence/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql+asyncpg://swiftlab_intelligence_owner:${DB_INTELLIGENCE_OWNER_PASSWORD:-}@postgres:5432/swiftlab
+    networks:
+      - core_net
+    depends_on:
+      migrate-core:
+        condition: service_completed_successfully
+    restart: "no"
+
+  migrate-payments:
+    build:
+      context: ..
+      dockerfile: services/payments/Dockerfile
+      target: migrate
+    environment:
+      MIGRATION_DATABASE_URL: pgx5://swiftlab_payments_owner:${DB_PAYMENTS_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable&search_path=payments
+    networks:
+      - payments_net
+    depends_on:
+      migrate-intelligence:
+        condition: service_completed_successfully
+    restart: "no"
+
   core:
     build:
       context: ..
@@ -144,7 +196,7 @@ services:
       target: runtime
     environment:
       HTTP_ADDR: :8080
-      DATABASE_URL: postgres://swiftlab_core@postgres:5432/swiftlab?sslmode=disable
+      DATABASE_URL: postgres://swiftlab_core:${DB_CORE_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
       NATS_URL: nats://nats:4222
       NATS_USER: core
       NATS_PASSWORD: ${NATS_CORE_PASSWORD:-}
@@ -154,8 +206,8 @@ services:
       - core_net
       - payments_net
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate-core:
+        condition: service_completed_successfully
       nats:
         condition: service_healthy
     healthcheck:
@@ -173,12 +225,15 @@ services:
       target: runtime
     environment:
       HTTP_ADDR: :8000
+      DATABASE_URL: postgresql+asyncpg://swiftlab_intelligence:${DB_INTELLIGENCE_PASSWORD:-}@postgres:5432/swiftlab
       NATS_URL: nats://nats:4222
       NATS_USER: intelligence
       NATS_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
     networks:
       - core_net
     depends_on:
+      migrate-intelligence:
+        condition: service_completed_successfully
       nats:
         condition: service_healthy
     healthcheck:
@@ -200,12 +255,15 @@ services:
       target: runtime
     environment:
       HTTP_ADDR: :8081
+      DATABASE_URL: postgres://swiftlab_payments:${DB_PAYMENTS_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
       NATS_URL: nats://nats:4222
       NATS_USER: payments
       NATS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
     networks:
       - payments_net
     depends_on:
+      migrate-payments:
+        condition: service_completed_successfully
       nats:
         condition: service_healthy
     healthcheck:

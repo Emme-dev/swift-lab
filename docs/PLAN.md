@@ -6,7 +6,10 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Names.** Table, message, endpoint and folder names below were checked against the approved documents on 26 December 2026. If they ever differ, the approved documents win and this plan is updated.
 
-> **Reminder:** Make the repository private before the first real pilot.
+> **Reminders, both due before the first real pilot:**
+>
+> - Make the repository private.
+> - Get legal confirmation on permanent events and the right to deletion.
 
 ## 1. How to use this plan
 
@@ -1005,7 +1008,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Create production with live keys, backups, monitoring and a manual release step.
-2. Make the repository private before the first real pilot. Then get written approval from each pilot organisation, including permission to use its processes and data.
+2. Make the repository private, and get legal confirmation on permanent events and the right to deletion, before the first real pilot. Then get written approval from each pilot organisation, including permission to use its processes and data.
 3. Start procurement first, then customer service and HR onboarding. Fix problems weekly.
 4. Restore a backup every month and record the result.
 5. Audit agent actions, event completeness and KPI values with real use.
@@ -1065,7 +1068,7 @@ Each item has a proposed answer. An unapproved proposal is not a decision. The p
 | 1 | FR-GEN-01 and BE-BPS-06 speak of generated tables, but Backend SRS section 8 forbids tables per customer | Generate record type definitions and store data in the generic records table | Phase 0 ends |
 | 2 | The example limit `5000000` means naira, but money is stored in kobo, where it would be ₦50,000 | Give money values an explicit unit in the Blueprint schema and compile them to kobo | Phase 1 |
 | 3 | Example conditions use `or`, `approved` and `po.matches_quote`; CEL uses `\|\|` and needs defined variables | Store structured conditions in the schema, compile them to CEL and list the allowed variables | Phase 1 |
-| 4 | Append-only events conflict with a person's right to deletion | Keep personal data out of events and use pseudonymous actor IDs; confirm with a lawyer | Phase 2 |
+| 4 | Append-only events conflict with a person's right to deletion | Keep personal data out of events and use pseudonymous actor IDs. Settled on 26 December 2026: build it now with test data, and get a lawyer's confirmation before the first real pilot | First real pilot |
 | 5 | Payment amounts must not reach AI, but the Quotation Agent works with prices | Agents get items and quantities only. The core adds prices and totals by rule (PRD D34) | Phase 7 |
 | 6 | The same feature has different priorities across the specifications | Use the stricter priority; this applies to SLA timers, section cache, token budgets, email, sign-in with Google or Microsoft, SOP vs reality and version compare | Phase 0 ends |
 | 7 | The real-time service is listed as a direct consumer of `intake.job.progress`, but only the core knows who may see a job | Send browser updates only through `notify.user`, with recipients set by the core | Phase 0 ends |

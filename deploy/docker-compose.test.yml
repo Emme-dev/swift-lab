@@ -17,6 +17,12 @@ services:
     environment:
       NATS_URL: nats://nats:4222
       # Only this test signs in as every service, to check their rights. The passwords are throwaway.
+      DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
+      DB_CORE_PASSWORD: ${DB_CORE_PASSWORD:-}
+      DB_INTELLIGENCE_OWNER_PASSWORD: ${DB_INTELLIGENCE_OWNER_PASSWORD:-}
+      DB_INTELLIGENCE_PASSWORD: ${DB_INTELLIGENCE_PASSWORD:-}
+      DB_PAYMENTS_OWNER_PASSWORD: ${DB_PAYMENTS_OWNER_PASSWORD:-}
+      DB_PAYMENTS_PASSWORD: ${DB_PAYMENTS_PASSWORD:-}
       NATS_CORE_PASSWORD: ${NATS_CORE_PASSWORD:-}
       NATS_INTELLIGENCE_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
       NATS_PAYMENTS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
@@ -47,6 +53,7 @@ services:
       target: dev
     environment:
       HTTP_ADDR: :8000
+      DATABASE_URL: not-used-by-this-test
       NATS_URL: nats://nats:4222
       NATS_USER: intelligence
       NATS_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}

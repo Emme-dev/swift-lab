@@ -82,10 +82,12 @@ Each service has two database users, as AD-17 requires.
 | `swiftlab_intelligence` | Yes | Running intelligence | Reads and writes `intel` and `analytics`. Reads the `events` views |
 | `swiftlab_payments_owner` | Yes | Payments migrations | Owns `payments` |
 | `swiftlab_payments` | Yes | Running payments | Reads and writes `payments` only |
-| `swiftlab_core_dispatch`, `swiftlab_payments_dispatch` | No | Finding waiting work across tenants (section 4.3) | Reads a few columns of a few tables |
+| `swiftlab_core_dispatch`, `swiftlab_payments_dispatch` | No | Finding waiting work across tenants (section 4.3) | Runs the listed functions. No rights on any table |
+| `swiftlab_core_finder`, `swiftlab_payments_finder` | No | Owning those functions | Reads the few columns that the functions need. No service or person uses it directly |
 | `swiftlab_purge` | No | Deleting a closed tenant (section 14) | Deletes one tenant's rows at a time |
 
 - No service user is a superuser, owns a table or can bypass row-level security.
+- Every user that can sign in has its own password. The database accepts no connection without one.
 - Migration users are used only by the release step, never by a running service.
 - Real-time and the web app have no database user.
 - The core has no rights on `payments`, and payments has none on anything else.
@@ -1602,7 +1604,7 @@ The periods come from PRD section 10 and still need a lawyer's confirmation (D5)
 - Large tables get new indexes without blocking writes, and new checks in two steps: add, then validate.
 - Every migration is tested on an empty database and on the previous version with data.
 - To undo a release, go back to the old code and fix the database with a new migration. Down migrations are for development only.
-- **The current set-up script must change first.** `01-service-roles.sql` makes each running service the owner of its schema.
+- The set-up script runs only when a database is created. After a change to it, a development database must be recreated.
 
 ## 16. Seed data
 

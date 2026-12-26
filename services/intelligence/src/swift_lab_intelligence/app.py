@@ -7,8 +7,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from nats.aio.client import Client as NATS
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import JSONResponse
 
+from swift_lab_intelligence.database import check_database, create_engine
 from swift_lab_intelligence.logs import SERVICE_NAME, RequestLogs
 from swift_lab_intelligence.settings import Settings
 
@@ -48,12 +50,16 @@ async def connect_nats(settings: Settings) -> NATS:
 def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = create_engine(settings.database_url)
+        await check_database(engine, START_TIMEOUT_SECONDS)
         client = await connect_nats(settings)
+        app.state.engine = engine
         app.state.nats_client = client
         try:
             yield
         finally:
             await client.drain()
+            await engine.dispose()
 
     app = FastAPI(title="Swift Lab Intelligence", lifespan=lifespan)
     app.add_middleware(RequestLogs)
@@ -67,8 +73,13 @@ def health() -> dict[str, str]:
 
 
 async def ready(request: Request) -> JSONResponse:
-    client: NATS | None = getattr(request.app.state, "nats_client", None)
-    if client is None or not client.is_connected:
-        logger.warning("service is not ready: message bus is disconnected")
+    client: NATS = request.app.state.nats_client
+    problem = "" if client.is_connected else "message bus is disconnected"
+    try:
+        await check_database(request.app.state.engine)
+    except (OSError, SQLAlchemyError) as error:  # TimeoutError is an OSError.
+        problem = f"database does not answer: {type(error).__name__}"
+    if problem:
+        logger.warning("service is not ready", extra={"fields": {"error": problem}})
         return JSONResponse(status_code=503, content={"status": "not_ready"})
     return JSONResponse(status_code=200, content={"status": "ready"})

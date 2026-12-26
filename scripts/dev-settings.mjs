@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-// nats.conf reads a value that starts with a digit as a number, so passwords start with a letter.
+// The rules are in deploy/require-passwords.sh.
 const secret = () => `d${randomBytes(20).toString("hex")}`;
 
 export function newSettings() {
@@ -15,6 +15,13 @@ export function newSettings() {
     NATS_INTELLIGENCE_PASSWORD: secret(),
     NATS_PAYMENTS_PASSWORD: secret(),
     NATS_REALTIME_PASSWORD: secret(),
+    POSTGRES_PASSWORD: secret(),
+    DB_CORE_OWNER_PASSWORD: secret(),
+    DB_CORE_PASSWORD: secret(),
+    DB_INTELLIGENCE_OWNER_PASSWORD: secret(),
+    DB_INTELLIGENCE_PASSWORD: secret(),
+    DB_PAYMENTS_OWNER_PASSWORD: secret(),
+    DB_PAYMENTS_PASSWORD: secret(),
   };
 }
 

@@ -1,6 +1,6 @@
 # Swift Lab: Architecture
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026.
 **Based on:** `docs/PRD.md` and `docs/DESIGN.md` (both approved), and the Backend and Frontend SRS in `docs/source/`.
 
 This document says how Swift Lab is built: which services exist, what each one owns and how they work together. Tables and columns belong in `DATABASE.md`. Endpoints and message fields belong in `API.md`. If this document conflicts with the PRD, the PRD wins.
@@ -67,7 +67,7 @@ They share PostgreSQL, NATS JetStream, object storage and Redis, each with separ
 | --- | --- | --- |
 | Core and payments | Go, chi, pgx, sqlc, golang-migrate | Fast, simple to deploy, and SQL is checked when code is generated |
 | Rules | cel-go | Evaluates conditions safely and cannot run code |
-| Intelligence | Python, FastAPI, Pydantic, SQLAlchemy 2, Alembic | The strongest libraries for documents, AI and analytics |
+| Intelligence | Python, FastAPI, Pydantic, SQLAlchemy 2, asyncpg, Alembic | The strongest libraries for documents, AI and analytics |
 | Document conversion | Pandoc for Word. Docling or MarkItDown for PDF | Converts without AI. The PDF tool is chosen by test in phase 5 |
 | Model access | LiteLLM, used as a library | One interface to several providers, with no extra server to run |
 | Small models | scikit-learn, LightGBM | Cheap and explainable |
@@ -686,6 +686,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-24 | Process owners can cancel a record. Finance must approve if money was received, and steps that cannot be undone and have not started are held meanwhile. Deadlines use the tenant's working calendar | A cancelled order would otherwise stay open for ever (API-7) |
 | AD-25 | Business amounts are core data for people. Payment details never leave payments, and intelligence receives no amounts at all | People need amounts to work. AI does not (API-10) |
 | AD-26 | Conditions can compare two fields, decision paths and late steps can open a case for a named role, and a record's state changes when its step starts | The hand-made Blueprint could not say that a purchase order total must equal the quote, or open a case on a mismatch, and the documents did not say when the state changes |
+| AD-27 | `asyncpg` connects Python to PostgreSQL | Works with SQLAlchemy and Alembic, and its Apache-2.0 licence sets no conditions on our code. The main alternative, `psycopg`, is LGPL-3.0 |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -694,7 +695,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | 1, generated tables | One shared records model (section 9) |
 | 2, money units | Explicit unit, compiled to kobo (section 4.4) |
 | 3, conditions | Structured, compiled to CEL. A field can be compared with a value or with another field (section 4.4) |
-| 4, events and deletion | No personal data in events (section 8). Legal confirmation is still needed |
+| 4, events and deletion | No personal data in events (section 8). Legal confirmation is needed before the first real pilot |
 | 5, quote and payment data | Section 12 |
 | 7, real-time messages | AD-18 |
 | 9, message queue | AD-9 |
@@ -717,7 +718,6 @@ The repository already has a skeleton. These points differ from this document an
 
 | Item now | Change | Phase |
 | --- | --- | --- |
-| Each service user owns its database schema | Split migration and running users | 2 |
 | Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |
 | Payments has no route to storage or ClamAV, and there is no payment files bucket | Add both routes, the bucket and a limited account | 21 |

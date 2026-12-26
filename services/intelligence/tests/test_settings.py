@@ -4,6 +4,7 @@ from swift_lab_intelligence.settings import SettingsError, load_settings
 
 VALUES = {
     "HTTP_ADDR": ":8000",
+    "DATABASE_URL": "postgresql+asyncpg://user:synthetic@postgres/swiftlab",
     "NATS_URL": "nats://nats:4222",
     "NATS_USER": "intelligence",
     "NATS_PASSWORD": "synthetic",
