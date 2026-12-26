@@ -4,6 +4,7 @@ package platform_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -24,8 +25,9 @@ func TestPublishStatus(t *testing.T) {
 		t.Fatalf("connect: %v", err)
 	}
 	defer bus.Close()
+	fmt.Println("sending") // The script waits for this line.
 
-	for sequence := int64(1); sequence <= 300; sequence++ {
+	for sequence := int64(1); sequence <= 1500; sequence++ {
 		body, err := json.Marshal(schema.PaymentStatusChanged{
 			ID:            uuid.New().String(),
 			Type:          "payment.status.changed",

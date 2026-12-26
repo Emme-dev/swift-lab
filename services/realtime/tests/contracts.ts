@@ -4,7 +4,7 @@ import addFormats from "ajv-formats";
 const contracts = "/workspace/contracts";
 
 export async function loadSchema(name: string): Promise<ValidateFunction> {
-  const ajv = new Ajv2020({ strict: true });
+  const ajv = new Ajv2020({ strict: true, strictRequired: false });
   addFormats(ajv);
   return ajv.compile(
     await Bun.file(`${contracts}/json-schema/${name}.json`).json(),

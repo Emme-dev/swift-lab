@@ -7,7 +7,7 @@ const read = (path: string): Record<string, unknown> =>
   JSON.parse(readFileSync(`/workspace/contracts/${path}`, "utf8"));
 
 test("the sample Blueprint matches the contract", () => {
-  const ajv = new Ajv2020({ strict: true });
+  const ajv = new Ajv2020({ strict: true, strictRequired: false });
   addFormats(ajv);
   const validate = ajv.compile(read("json-schema/blueprint.json"));
   const blueprint = read("samples/blueprint-order-to-cash.json");

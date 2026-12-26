@@ -20,7 +20,7 @@ console.log("listening");
 const timer = setTimeout(() => {
   console.error("no message arrived");
   process.exit(1);
-}, 120_000);
+}, 300_000);
 for await (const message of subscription) {
   const update = message.json<BrowserUpdate>();
   if (!validate(update) || update.id !== expected.id) {

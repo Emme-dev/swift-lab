@@ -49,13 +49,13 @@ function step(name) {
   console.log(`\n==> ${name}`);
 }
 
-async function waitForListener(service) {
-  for (let second = 0; second < 60; second++) {
-    if (output(["logs", "--no-log-prefix", service]).includes("listening"))
-      return;
+// The tests compile when they start, which can take a while.
+async function waitForLine(service, line) {
+  for (let second = 0; second < 180; second++) {
+    if (output(["logs", "--no-log-prefix", service]).includes(line)) return;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error(`${service} did not start listening.`);
+  throw new Error(`${service} did not print "${line}".`);
 }
 
 // Each prints "connected" or "blocked". Any other result means that the probe itself broke.
@@ -121,9 +121,10 @@ async function testMessages() {
   compose(["up", "--detach", "test-intelligence", "test-realtime"], {
     quiet: true,
   });
-  await waitForListener("test-intelligence");
-  await waitForListener("test-realtime");
+  await waitForLine("test-intelligence", "listening");
+  await waitForLine("test-realtime", "listening");
   compose(["up", "--detach", "test-payments"], { quiet: true });
+  await waitForLine("test-payments", "sending");
   compose(["run", "--rm", "--no-deps", "test-core"]);
   for (const service of ["test-intelligence", "test-realtime"]) {
     const container = output(["ps", "--all", "--quiet", service]);

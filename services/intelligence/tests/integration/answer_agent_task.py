@@ -16,7 +16,7 @@ async def main() -> None:
     await client.flush()
     print("listening", flush=True)
 
-    message = await subscription.next_msg(timeout=120)
+    message = await subscription.next_msg(timeout=300)
     request = AgentTaskRequested.model_validate_json(message.data)
     answer = AgentTaskCompleted.model_validate(
         {

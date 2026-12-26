@@ -37,7 +37,7 @@ services:
       NATS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
     networks:
       - payments_net
-    command: ["go", "test", "-count=1", "-tags", "integration", "-run", "TestPublishStatus", "./internal/platform"]
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "-run", "TestPublishStatus", "./internal/platform"]
 
   test-intelligence:
     profiles: ["test"]
