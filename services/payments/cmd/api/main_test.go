@@ -1,28 +1,32 @@
 package main
 
 import (
-	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/go-chi/chi/v5"
 )
 
-func TestHealthEndpoint(t *testing.T) {
-	router := chi.NewRouter()
-	router.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if err := json.NewEncoder(w).Encode(map[string]string{"status": "ok"}); err != nil {
-			t.Fatalf("encode health response: %v", err)
+type fakeBus bool
+
+func (b fakeBus) IsConnected() bool { return bool(b) }
+
+func TestHealthEndpoints(t *testing.T) {
+	for _, test := range []struct {
+		path      string
+		connected bool
+		code      int
+		body      string
+	}{
+		{"/healthz", false, http.StatusOK, `{"status":"ok"}`},
+		{"/readyz", true, http.StatusOK, `{"status":"ready"}`},
+		{"/readyz", false, http.StatusServiceUnavailable, `{"status":"not_ready"}`},
+	} {
+		response := httptest.NewRecorder()
+		router := newRouter(fakeBus(test.connected), slog.New(slog.DiscardHandler))
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.path, nil))
+		if response.Code != test.code || response.Body.String() != test.body+"\n" {
+			t.Errorf("%s connected=%t: got %d %s", test.path, test.connected, response.Code, response.Body)
 		}
-	})
-
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/healthz", nil))
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 }

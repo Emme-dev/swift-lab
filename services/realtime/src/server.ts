@@ -1,22 +1,32 @@
-import { connect } from "nats";
 import { healthResponse } from "./health";
+import { errorText, log } from "./logs";
+import { connectNats, type MessageBus } from "./nats";
+import { withRequestLogs } from "./requests";
+import { loadSettings, type Settings } from "./settings";
 
-const nats = await connect({
-  servers: process.env.NATS_URL ?? "nats://nats:4222",
-});
-const port = Number(process.env.HTTP_ADDR?.split(":").at(-1) ?? "8082");
+let settings: Settings;
+try {
+  settings = loadSettings(process.env);
+} catch (error) {
+  log("ERROR", "read settings", { error: errorText(error) });
+  process.exit(1);
+}
+
+let nats: MessageBus;
+try {
+  nats = await connectNats(settings);
+} catch (error) {
+  log("ERROR", "connect to NATS", { error: errorText(error) });
+  process.exit(1);
+}
 
 const server = Bun.serve({
-  hostname: "0.0.0.0",
-  port,
-  fetch(request) {
-    return healthResponse(new URL(request.url).pathname, !nats.isClosed());
-  },
+  hostname: settings.hostname,
+  port: settings.port,
+  fetch: withRequestLogs((path) => healthResponse(path, nats.isConnected())),
 });
 
-console.info(
-  JSON.stringify({ message: "realtime service listening", port: server.port }),
-);
+log("INFO", "realtime service listening", { port: server.port });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

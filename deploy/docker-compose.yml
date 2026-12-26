@@ -25,11 +25,19 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["-js", "-sd", "/data", "-m", "8222"]
+    environment:
+      NATS_CORE_PASSWORD: ${NATS_CORE_PASSWORD:-}
+      NATS_INTELLIGENCE_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
+      NATS_PAYMENTS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
+      NATS_REALTIME_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
+    entrypoint: ["/bin/sh", "/etc/nats/start.sh"]
     volumes:
       - nats_data:/data
+      - ./nats/nats.conf:/etc/nats/nats.conf:ro
+      - ./nats/start.sh:/etc/nats/start.sh:ro
     networks:
       - core_net
+      - payments_net
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz >/dev/null"]
       interval: 5s
@@ -137,6 +145,8 @@ services:
       HTTP_ADDR: :8080
       DATABASE_URL: postgres://swiftlab_core@postgres:5432/swiftlab?sslmode=disable
       NATS_URL: nats://nats:4222
+      NATS_USER: core
+      NATS_PASSWORD: ${NATS_CORE_PASSWORD:-}
     ports:
       - "127.0.0.1:${CORE_PORT:-8080}:8080"
     networks:
@@ -161,7 +171,10 @@ services:
       dockerfile: services/intelligence/Dockerfile
       target: runtime
     environment:
+      HTTP_ADDR: :8000
       NATS_URL: nats://nats:4222
+      NATS_USER: intelligence
+      NATS_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
     networks:
       - core_net
     depends_on:
@@ -186,10 +199,16 @@ services:
       target: runtime
     environment:
       HTTP_ADDR: :8081
+      NATS_URL: nats://nats:4222
+      NATS_USER: payments
+      NATS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
     networks:
       - payments_net
+    depends_on:
+      nats:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/readyz"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -202,8 +221,10 @@ services:
       dockerfile: services/realtime/Dockerfile
       target: runtime
     environment:
-      HTTP_ADDR: 0.0.0.0:8082
+      HTTP_ADDR: :8082
       NATS_URL: nats://nats:4222
+      NATS_USER: realtime
+      NATS_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
     ports:
       - "127.0.0.1:8082:8082"
     networks:

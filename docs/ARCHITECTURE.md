@@ -615,11 +615,12 @@ swift-lab/
     internal/modules/     one folder per module, with handlers, services, domain, repositories
     internal/ports/       interfaces to the outside
     internal/adapters/    postgres, nats, storage, email, payments, scanner
+    internal/platform/    start-up settings, logs and request IDs, connections
     internal/generated/   from contracts
     migrations/  queries/
   services/payments/
     cmd/api/
-    internal/             handlers, services, domain, repositories, providers, generated
+    internal/             handlers, services, domain, repositories, providers, platform, generated
     migrations/  queries/
   services/intelligence/
     src/swift_lab_intelligence/
@@ -633,7 +634,7 @@ swift-lab/
     generator/            the container with the pinned generators
     scripts/              generate and check
   tests/fixtures/sops/    synthetic SOPs, each with its hand-made Blueprint
-  deploy/                 Compose files, database set-up, cloud configuration
+  deploy/                 Compose files, database and NATS set-up, cloud configuration
   docs/
 ```
 
@@ -716,8 +717,6 @@ The repository already has a skeleton. These points differ from this document an
 
 | Item now | Change | Phase |
 | --- | --- | --- |
-| The core falls back to default addresses when settings are missing | Stop with a clear error | 1 |
-| Payments has no connection to NATS | Join NATS to the payments network, with rights per service | 1 |
 | Each service user owns its database schema | Split migration and running users | 2 |
 | Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |

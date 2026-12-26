@@ -12,30 +12,36 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/swift-lab/swift-lab/services/payments/internal/platform"
 )
 
+const serviceName = "payments"
+
+type messageBus interface {
+	IsConnected() bool
+}
+
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	addr := os.Getenv("HTTP_ADDR")
-	if addr == "" {
-		addr = ":8081"
+	logger := platform.NewLogger(os.Stdout, serviceName)
+	settings, err := platform.RequireSettings(append([]string{"HTTP_ADDR"}, platform.NATSSettings...)...)
+	if err != nil {
+		logger.Error("read settings", "error", err)
+		os.Exit(1)
 	}
+	addr := settings["HTTP_ADDR"]
 
-	router := chi.NewRouter()
-	router.Use(middleware.RequestID, middleware.Recoverer)
-	router.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if err := json.NewEncoder(w).Encode(map[string]string{"status": "ok"}); err != nil {
-			logger.Error("write health response", "error", err)
-		}
-	})
+	nc, err := platform.ConnectNATS(settings, serviceName, logger)
+	if err != nil {
+		logger.Error("connect to NATS", "error", err)
+		os.Exit(1)
+	}
+	defer nc.Close()
 
+	router := newRouter(nc, logger)
 	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
 	serverErrors := make(chan error, 1)
 	go func() {
-		logger.Info("payments skeleton listening", "address", addr)
+		logger.Info("payments service listening", "address", addr)
 		serverErrors <- server.ListenAndServe()
 	}()
 
@@ -55,5 +61,30 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shut down HTTP server", "error", err)
 		os.Exit(1)
+	}
+}
+
+func newRouter(message messageBus, logger *slog.Logger) http.Handler {
+	router := chi.NewRouter()
+	router.Use(platform.Requests(logger))
+	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		writeStatus(w, r, logger, http.StatusOK, "ok")
+	})
+	router.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		if !message.IsConnected() {
+			logger.WarnContext(r.Context(), "service is not ready", "error", "message bus is disconnected")
+			writeStatus(w, r, logger, http.StatusServiceUnavailable, "not_ready")
+			return
+		}
+		writeStatus(w, r, logger, http.StatusOK, "ready")
+	})
+	return router
+}
+
+func writeStatus(w http.ResponseWriter, r *http.Request, logger *slog.Logger, code int, status string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	if err := json.NewEncoder(w).Encode(map[string]string{"status": status}); err != nil {
+		logger.ErrorContext(r.Context(), "write health response", "error", err)
 	}
 }

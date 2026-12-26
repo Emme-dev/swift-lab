@@ -21,7 +21,7 @@ func NewRouter(database services.Database, message services.MessageBus, logger *
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		if err := readiness.Check(ctx); err != nil {
-			logger.Warn("service is not ready", "error", err)
+			logger.WarnContext(r.Context(), "service is not ready", "error", err)
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready"})
 			return
 		}

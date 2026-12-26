@@ -12,4 +12,4 @@ COPY services/realtime/package.json services/realtime/bun.lock ./
 RUN bun install --production --frozen-lockfile
 COPY services/realtime/src ./src
 EXPOSE 8082
-CMD ["bun", "run", "start"]
+CMD ["bun", "src/server.ts"]
