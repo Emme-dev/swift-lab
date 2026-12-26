@@ -10,8 +10,8 @@ info:
     defined in docs/API.md section 3.
 
 
-    Operations that carry payment data are held back until code generation can choose its targets
-    per contract. See docs/API.md section 24.
+    Operations that carry payment data are in core-payments.yaml, which is generated for the core
+    only. See docs/API.md section 24.
 servers:
   - url: /api/v1
 tags:

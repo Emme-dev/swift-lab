@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swiftlab.example/contracts/json-schema/messages/events.domain.payment.json",
+  "title": "Payment event",
+  "description": "Core only. Says that a status changed or was confirmed, never an amount or a reference.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "schemaVersion",
+    "tenantId",
+    "occurredAt",
+    "correlationId",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "const": "events.domain.payment"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "action",
+        "subjectType",
+        "subjectId",
+        "actorType",
+        "isTest",
+        "metadata"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "status_changed",
+            "confirmed",
+            "manual_payment_recorded"
+          ]
+        },
+        "subjectType": {
+          "const": "payment"
+        },
+        "subjectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "processId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "blueprintVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "recordId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "stepKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stepVisit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "actorType": {
+          "type": "string",
+          "enum": [
+            "person",
+            "agent",
+            "system",
+            "operator"
+          ]
+        },
+        "actorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "roleKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fromState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toState": {
+          "type": "string",
+          "minLength": 1
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "departmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "branchId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "organisationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "isTest": {
+          "type": "boolean"
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "enum": [
+                "checkout",
+                "bank_transfer",
+                "cash"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

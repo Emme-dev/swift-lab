@@ -448,7 +448,7 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 | `GET /records/{recordId}/comments` | 13 | Comments | Section 3 rule | none | List of `Comment` |
 | `POST /records/{recordId}/comments` **K** | 13 | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
 | `DELETE /comments/{commentId}` | 13 | Remove own comment. Its place stays | The author | none | 204 |
-| `GET /records/{recordId}/payments` | 21 | Amounts and status, read live from payments | Payment role | none | `[Payment]` |
+| `GET /records/{recordId}/payments` | 21 | Amounts and status, read live from payments | Payment role | none | `[RecordPayment]` |
 | `POST /records/{recordId}/access-links` **K** | 20 | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
 | `POST /access-links/{linkId}/revoke` | 20 | Cancel a link | Role | none | 204 |
 | `GET /organisations` | 20 | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
@@ -472,8 +472,8 @@ TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, 
 Comment = { id, author, body?, visibility, createdAt, isRemoved }
 Organisation = { id, name, kind }
 Person = { id, name, email?, phone?, organisationId? }
-Payment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn?,
-            transactions: [{ method, provider?, reference?, paid: Money, paidAt, status, proofId?, recordedBy? }] }
+RecordPayment = { paymentRequestId, purpose, amount: Money, paid: Money, status, dueOn?,
+            transactions: [{ method, provider?, reference?, paid: Money, paidAt?, status, proofId?, recordedBy? }] }
 ```
 
 - Field `type` values are those of the Blueprint schema, such as `money`, `percent`, `file`, `enum`, `list` and `ref`.
@@ -526,19 +526,19 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 | `GET /tasks/{taskId}/assignees` | 13 | Who could take the task | Role | none | `[{ id, name }]` |
 | `POST /tasks/{taskId}/assignments` **K** | 13 | Take, reassign or delegate | Role, Owner, Manager | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task` |
 | `GET /cases` | 14 | Exception cases | Role, Owner, Manager | `status`, `processId` | List of `Case` |
-| `GET /payment-mismatches` | 22 | Daily reconciliation differences | Payment role | `isResolved` | List of `Mismatch` |
-| `POST /payment-mismatches/{mismatchId}/resolve` | 22 | Mark as dealt with | Payment role | none | `Mismatch` |
+| `GET /payment-mismatches` | 22 | Daily reconciliation differences | Payment role | `isResolved` | List of `PaymentMismatch` |
+| `POST /payment-mismatches/{mismatchId}/resolve` | 22 | Mark as dealt with | Payment role | none | `PaymentMismatch` |
 
 ```ts
 TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
                 assignee?, startedAt?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isTest }
 Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
-                agentAction?: AgentAction, payment?: Payment, allowedActions }
+                agentAction?: AgentAction, payment?: RecordPayment, allowedActions }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
 ManualPayment = { method: "bank_transfer" | "cash", reference, amount: Money, paidOn, proofId, note? }
 PaymentProof = { id, name, contentType, sizeBytes, scanStatus }
 Case = { id, exceptionKey, summary, status, record, taskId?, resolution?, createdAt, resolvedAt? }
-Mismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money, resolvedAt? }
+PaymentMismatch = { id, provider, day, kind, reference, ours?: Money, providers?: Money, resolvedAt? }
 ```
 
 - Each task kind has exactly one closing action. Using another returns `invalid_state`.
@@ -730,13 +730,15 @@ Only the core can reach this API. It has its own private address, separate from 
 | `GET /payment-requests` | 21 | **List payments** for a record | `recordId`, `limit`, `cursor` | List of `PaymentRequest` |
 | `GET /providers` | 22 | Providers of the tenant | none | `[{ provider, isEnabled, isReady }]` |
 | `PUT /providers/{provider}` | 22 | Switch on or off | `isEnabled` | Same item |
-| `GET /reconciliation-items` | 22 | Differences found | `isResolved`, `limit`, `cursor` | List of items |
-| `POST /reconciliation-items/{itemId}/resolve` | 22 | Mark as dealt with | `resolvedBy` | The item |
+| `GET /reconciliation-items` | 22 | Differences found | `isResolved`, `limit`, `cursor` | List of `ReconciliationItem` |
+| `POST /reconciliation-items/{itemId}/resolve` | 22 | Mark as dealt with | `resolvedBy` | `ReconciliationItem` |
 
 ```ts
 PaymentRequest = { id, recordId, runStepId, purpose, amountKobo, currency, paidKobo, status, dueOn?,
                    transactions: [{ id, method, provider?, reference?, amountKobo, currency, status,
-                                    paidAt, proofId?, recordedBy? }] }
+                                    paidAt?, proofId?, recordedBy? }] }
+ReconciliationItem = { id, provider, day, kind, reference, ourAmountKobo?, providerAmountKobo?, currency?,
+                       resolvedAt?, resolvedBy? }
 ```
 
 **Rules**
@@ -1081,6 +1083,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
 - `targets.json` decides which service gets each file. The build fails if a payment type reaches intelligence, real-time or the web app (`ARCHITECTURE.md`, section 7).
 - These 11 public operations are in `core-payments.yaml`, so the web app has no types for them: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, both for `/payment-mismatches`, and portal `checkout`.
+- Payment types have names that no other contract uses, such as `RecordPayment`, so that the build can find a copy of one in the wrong service.
 - **Held back:** the `paymentStatus` and `payment` values on records, tasks and portal requests. They are inside answers that the web app reads. Before phase 20, decide how screens that must show an amount get it without payment types in the web app.
 
 ## 25. Not in the MVP

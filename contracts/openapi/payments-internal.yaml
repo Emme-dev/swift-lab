@@ -1,0 +1,1007 @@
+openapi: 3.1.0
+info:
+  title: Swift Lab internal payment API
+  version: 1.0.0
+  description: Only the core may call this API, on its private address. Generated for the core and
+    payments only. See docs/API.md section 16.
+servers:
+  - url: /
+security:
+  - serviceToken: []
+paths:
+  /payment-requests:
+    post:
+      operationId: createPaymentRequest
+      summary: Say what a client should pay
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - recordId
+                - runStepId
+                - purpose
+                - amountKobo
+                - currency
+              properties:
+                recordId:
+                  $ref: "#/components/schemas/Uuid"
+                runStepId:
+                  $ref: "#/components/schemas/Uuid"
+                purpose:
+                  type: string
+                  enum:
+                    - full
+                    - down_payment
+                    - instalment
+                amountKobo:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                currency:
+                  $ref: "#/components/schemas/PaymentCurrency"
+                dueOn:
+                  $ref: "#/components/schemas/Date"
+              additionalProperties: false
+      responses:
+        "201":
+          description: Created, or the existing request for this step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    get:
+      operationId: listPaymentRequests
+      summary: Payments of a record
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: recordId
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PaymentRequest"
+                  nextCursor:
+                    type: string
+                    description: Missing on the last page.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /payment-requests/{paymentRequestId}:
+    get:
+      operationId: getPaymentRequest
+      summary: Current status and amounts
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: paymentRequestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /payment-requests/{paymentRequestId}/cancel:
+    post:
+      operationId: cancelPaymentRequest
+      summary: Allow no new checkout links
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: paymentRequestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /payment-requests/{paymentRequestId}/checkout-links:
+    post:
+      operationId: createCheckoutLink
+      summary: Create a checkout link
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: paymentRequestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - provider
+                - payerEmail
+                - returnUrl
+              properties:
+                provider:
+                  type: string
+                  enum:
+                    - paystack
+                    - opay
+                payerEmail:
+                  type: string
+                  minLength: 3
+                  maxLength: 254
+                  pattern: ^[^@\s]+@[^@\s]+$
+                  description: Passed to the provider. Never stored or logged.
+                returnUrl:
+                  type: string
+                  pattern: ^https?://
+                  description: Must be on our own address.
+              additionalProperties: false
+      responses:
+        "201":
+          description: Created, or the unexpired link for this provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /payment-requests/{paymentRequestId}/manual-transactions:
+    post:
+      operationId: createManualTransaction
+      summary: Record money received another way
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: paymentRequestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - method
+                - reference
+                - amountKobo
+                - currency
+                - paidOn
+                - proofId
+                - recordedBy
+              properties:
+                method:
+                  type: string
+                  enum:
+                    - bank_transfer
+                    - cash
+                reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                amountKobo:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                currency:
+                  $ref: "#/components/schemas/PaymentCurrency"
+                paidOn:
+                  $ref: "#/components/schemas/Date"
+                proofId:
+                  $ref: "#/components/schemas/Uuid"
+                recordedBy:
+                  $ref: "#/components/schemas/Uuid"
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /payment-requests/{paymentRequestId}/proof-files:
+    post:
+      operationId: createProofFile
+      summary: Start a proof file
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: paymentRequestId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - contentType
+                - sizeBytes
+                - sha256
+                - uploadedBy
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                contentType:
+                  type: string
+                  enum:
+                    - application/pdf
+                    - image/jpeg
+                    - image/png
+                sizeBytes:
+                  type: integer
+                  minimum: 1
+                  maximum: 26214400
+                sha256:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+                uploadedBy:
+                  $ref: "#/components/schemas/Uuid"
+              additionalProperties: false
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProofFile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /proof-files/{proofId}/upload-links:
+    post:
+      operationId: createProofFileUploadLinks
+      summary: Links for missing parts
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProofUploadLinks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /proof-files/{proofId}/complete:
+    post:
+      operationId: completeProofFile
+      summary: Check and scan
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProofFile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /proof-files/{proofId}/download:
+    get:
+      operationId: getProofFileDownload
+      summary: Link to open the file, for 5 minutes
+      x-phase: 21
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProofDownloadLink"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /providers:
+    get:
+      operationId: listProviders
+      summary: Providers of the tenant
+      x-phase: 22
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentProvider"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /providers/{provider}:
+    put:
+      operationId: setProvider
+      summary: Switch a provider on or off
+      x-phase: 22
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - paystack
+              - opay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - isEnabled
+              properties:
+                isEnabled:
+                  type: boolean
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /reconciliation-items:
+    get:
+      operationId: listReconciliationItems
+      summary: Differences found
+      x-phase: 22
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - name: isResolved
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReconciliationItem"
+                  nextCursor:
+                    type: string
+                    description: Missing on the last page.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /reconciliation-items/{itemId}/resolve:
+    post:
+      operationId: resolveReconciliationItem
+      summary: Mark as dealt with
+      x-phase: 22
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/CorrelationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - resolvedBy
+              properties:
+                resolvedBy:
+                  $ref: "#/components/schemas/Uuid"
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/BadToken"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      description: The service token. Two tokens may be valid during a change.
+  parameters:
+    TenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      description: Set by the core from the session. Used for row-level security.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: true
+      description: Follows one action through every service.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Makes a repeat safe for 24 hours.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The nextCursor of the previous page, unchanged.
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: The request cannot be read, or a header or filter is wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BadToken:
+      description: The service token is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Not found in this tenant
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Changed, already done, or not possible now
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Invalid:
+      description: One or more fields are wrong
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InternalError:
+      description: Unexpected error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unavailable:
+      description: A provider or another part is down
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Uuid:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      example: 0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11
+      x-go-type: string
+    Date:
+      type: string
+      pattern: ^\d{4}-\d{2}-\d{2}$
+      example: 2026-12-25
+      x-go-type: string
+    ErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+    Error:
+      description: The one error format, for every failure.
+      type: object
+      required:
+        - code
+        - message
+        - details
+        - requestId
+      properties:
+        code:
+          type: string
+          description: Never changes its meaning. New codes may be added.
+        message:
+          type: string
+          description: Plain English, safe to show.
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+        requestId:
+          $ref: "#/components/schemas/Uuid"
+    PaymentCurrency:
+      type: string
+      pattern: ^[A-Z]{3}$
+      example: NGN
+      x-go-type: string
+    PaymentRequest:
+      type: object
+      required:
+        - id
+        - recordId
+        - runStepId
+        - purpose
+        - amountKobo
+        - currency
+        - paidKobo
+        - status
+        - transactions
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        recordId:
+          $ref: "#/components/schemas/Uuid"
+        runStepId:
+          $ref: "#/components/schemas/Uuid"
+        purpose:
+          type: string
+          enum:
+            - full
+            - down_payment
+            - instalment
+        amountKobo:
+          type: integer
+          format: int64
+          minimum: 1
+        currency:
+          $ref: "#/components/schemas/PaymentCurrency"
+        paidKobo:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          type: string
+          enum:
+            - open
+            - part_paid
+            - paid
+            - cancelled
+        dueOn:
+          $ref: "#/components/schemas/Date"
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTransaction"
+    PaymentTransaction:
+      type: object
+      required:
+        - id
+        - method
+        - amountKobo
+        - currency
+        - status
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        method:
+          type: string
+          enum:
+            - checkout
+            - bank_transfer
+            - cash
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        reference:
+          type: string
+        amountKobo:
+          type: integer
+          format: int64
+          minimum: 1
+        currency:
+          $ref: "#/components/schemas/PaymentCurrency"
+        status:
+          type: string
+          enum:
+            - confirmed
+            - failed
+            - reversed
+        paidAt:
+          type: string
+          format: date-time
+        proofId:
+          $ref: "#/components/schemas/Uuid"
+        recordedBy:
+          $ref: "#/components/schemas/Uuid"
+    CheckoutLink:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PaymentProofFile:
+      type: object
+      required:
+        - id
+        - name
+        - contentType
+        - sizeBytes
+        - scanStatus
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        name:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        scanStatus:
+          type: string
+          enum:
+            - pending
+            - clean
+            - infected
+    ProofUploadLinks:
+      type: object
+      required:
+        - partSizeBytes
+        - expiresAt
+        - parts
+      properties:
+        partSizeBytes:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        parts:
+          type: array
+          items:
+            type: object
+            required:
+              - partNumber
+              - isUploaded
+            properties:
+              partNumber:
+                type: integer
+              url:
+                type: string
+                description: Missing when the part has arrived.
+              isUploaded:
+                type: boolean
+    ProofDownloadLink:
+      type: object
+      required:
+        - url
+        - expiresAt
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PaymentProvider:
+      type: object
+      required:
+        - provider
+        - isEnabled
+        - isReady
+      properties:
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        isEnabled:
+          type: boolean
+        isReady:
+          type: boolean
+          description: Whether a key is set. The key is never returned.
+    ReconciliationItem:
+      type: object
+      required:
+        - id
+        - provider
+        - day
+        - kind
+        - reference
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        day:
+          $ref: "#/components/schemas/Date"
+        kind:
+          type: string
+          enum:
+            - missing_here
+            - missing_at_provider
+            - different_amount
+        reference:
+          type: string
+        ourAmountKobo:
+          type: integer
+          format: int64
+          minimum: 0
+        providerAmountKobo:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          $ref: "#/components/schemas/PaymentCurrency"
+        resolvedAt:
+          type: string
+          format: date-time
+        resolvedBy:
+          $ref: "#/components/schemas/Uuid"

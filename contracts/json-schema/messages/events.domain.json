@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://swiftlab.example/contracts/json-schema/messages/events.domain.json",
   "title": "Domain event",
-  "description": "One subject per kind of item. Payment events are held back. See docs/API.md section 24.",
+  "description": "One subject per kind of item. Payment events have their own contract. See docs/API.md section 24.",
   "type": "object",
   "required": [
     "id",

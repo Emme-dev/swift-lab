@@ -1,6 +1,9 @@
 {
   "services": {
-    "core": { "language": "go", "output": "services/core/internal/generated" },
+    "core": {
+      "language": "go",
+      "output": "services/core/internal/generated"
+    },
     "payments": {
       "language": "go",
       "output": "services/payments/internal/generated"
@@ -19,39 +22,121 @@
     }
   },
   "contracts": {
-    "openapi/core.yaml": { "name": "api", "for": ["core", "web"] },
-    "json-schema/envelope.json": {
-      "for": ["core", "intelligence", "payments", "realtime"]
+    "openapi/core.yaml": {
+      "name": "api",
+      "for": [
+        "core",
+        "web"
+      ]
     },
-    "json-schema/blueprint.json": { "for": ["core", "intelligence", "web"] },
-    "json-schema/intake-result.json": { "for": ["core", "intelligence"] },
+    "openapi/core-payments.yaml": {
+      "name": "apipayments",
+      "payment": true,
+      "for": [
+        "core"
+      ]
+    },
+    "openapi/payments-internal.yaml": {
+      "name": "paymentsinternal",
+      "payment": true,
+      "for": [
+        "core",
+        "payments"
+      ]
+    },
+    "json-schema/envelope.json": {
+      "for": [
+        "core",
+        "intelligence",
+        "payments",
+        "realtime"
+      ]
+    },
+    "json-schema/blueprint.json": {
+      "for": [
+        "core",
+        "intelligence",
+        "web"
+      ]
+    },
+    "json-schema/intake-result.json": {
+      "for": [
+        "core",
+        "intelligence"
+      ]
+    },
     "json-schema/messages/agent.task.completed.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/agent.task.requested.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/events.domain.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
+    },
+    "json-schema/messages/events.domain.payment.json": {
+      "payment": true,
+      "for": [
+        "core"
+      ]
     },
     "json-schema/messages/intake.job.cancelled.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/intake.job.completed.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/intake.job.progress.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/intake.job.requested.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/intake.subjob.requested.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
     "json-schema/messages/knowledge.article.changed.json": {
-      "for": ["core", "intelligence"]
+      "for": [
+        "core",
+        "intelligence"
+      ]
     },
-    "json-schema/messages/notify.user.json": { "for": ["core", "realtime"] }
+    "json-schema/messages/notify.user.json": {
+      "for": [
+        "core",
+        "realtime"
+      ]
+    },
+    "json-schema/messages/payment.status.changed.json": {
+      "payment": true,
+      "for": [
+        "core",
+        "payments"
+      ]
+    }
   }
 }

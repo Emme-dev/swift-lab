@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/swift-lab/swift-lab/services/core/internal/generated/api"
+	"github.com/swift-lab/swift-lab/services/core/internal/generated/apipayments"
 )
 
 func TestNullableKeepsThreeStatesApart(t *testing.T) {
@@ -53,5 +54,20 @@ func TestNullableRefusesWrongType(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(`{"branchId":7}`), &got); err == nil {
 		t.Fatal("a number was accepted as text")
+	}
+}
+
+func TestPaymentAmountsKeepWholeKobo(t *testing.T) {
+	const kobo = 9007199254740993 // Above the range a float64 can hold exactly.
+	body, err := json.Marshal(apipayments.PaymentAmount{AmountKobo: kobo, Currency: "NGN"})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var got apipayments.PaymentAmount
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if got.AmountKobo != kobo {
+		t.Errorf("amount = %d, want %d", got.AmountKobo, int64(kobo))
 	}
 }

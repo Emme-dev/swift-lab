@@ -291,7 +291,8 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 | Contract | Location | Generated for |
 | --- | --- | --- |
 | Public API | `contracts/openapi/` | Core, web app |
-| Internal payment API | `contracts/openapi/` | Core, payments **only** |
+| Payment operations of the public API | `contracts/openapi/core-payments.yaml` | Core **only** |
+| Internal payment API | `contracts/openapi/payments-internal.yaml` | Core, payments **only** |
 | Blueprint | `contracts/json-schema/` | Core, intelligence, web app |
 | Message envelope and messages | `contracts/json-schema/` | Each publisher and consumer |
 | AI task inputs and results | `contracts/json-schema/` | Intelligence, and the core where it stores the result |

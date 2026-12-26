@@ -1,0 +1,764 @@
+openapi: 3.1.0
+info:
+  title: Swift Lab public API, payment operations
+  version: 1.0.0
+  description: The payment operations of the core's public API. Generated for the core only. Payment
+    types must never reach intelligence, real-time or the web app. See docs/API.md section 24.
+servers:
+  - url: /api/v1
+tags:
+  - name: Tenant and users
+  - name: Records
+  - name: Tasks
+  - name: Portal
+paths:
+  /settings/payment-providers:
+    get:
+      operationId: listPaymentProviders
+      tags:
+        - Tenant and users
+      summary: See which providers can be used
+      x-phase: 22
+      x-access: Admin
+      security:
+        - session: []
+      parameters: []
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentProviderSetting"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /settings/payment-providers/{provider}:
+    put:
+      operationId: setPaymentProvider
+      tags:
+        - Tenant and users
+      summary: Switch a provider on or off
+      x-phase: 22
+      x-access: Admin
+      security:
+        - session: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - paystack
+              - opay
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - isEnabled
+              properties:
+                isEnabled:
+                  type: boolean
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProviderSetting"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /records/{recordId}/payments:
+    get:
+      operationId: listRecordPayments
+      tags:
+        - Records
+      summary: Amounts and status, read live from payments
+      x-phase: 21
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecordPayment"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /tasks/{taskId}/payment-confirmation:
+    post:
+      operationId: confirmPayment
+      tags:
+        - Tasks
+      summary: Finance confirms a payment
+      x-phase: 20
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKeyRequired
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                manualPayment:
+                  $ref: "#/components/schemas/ManualPayment"
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: ./core.yaml#/components/schemas/TaskResult
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /tasks/{taskId}/payment-proofs:
+    post:
+      operationId: createPaymentProof
+      tags:
+        - Tasks
+      summary: Start the upload of a proof file
+      x-phase: 21
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKeyRequired
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - contentType
+                - sizeBytes
+                - sha256
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                contentType:
+                  type: string
+                  enum:
+                    - application/pdf
+                    - image/jpeg
+                    - image/png
+                sizeBytes:
+                  type: integer
+                  minimum: 1
+                  maximum: 26214400
+                sha256:
+                  type: string
+                  pattern: ^[0-9a-f]{64}$
+              additionalProperties: false
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProof"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /payment-proofs/{proofId}/upload-links:
+    post:
+      operationId: createPaymentProofUploadLinks
+      tags:
+        - Tasks
+      summary: Get links for missing parts
+      x-phase: 21
+      x-access: The uploader
+      security:
+        - session: []
+      parameters:
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: ./core.yaml#/components/schemas/UploadLinks
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /payment-proofs/{proofId}/complete:
+    post:
+      operationId: completePaymentProof
+      tags:
+        - Tasks
+      summary: Check and scan
+      x-phase: 21
+      x-access: The uploader
+      security:
+        - session: []
+      parameters:
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProof"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /payment-proofs/{proofId}/download:
+    get:
+      operationId: getPaymentProofDownload
+      tags:
+        - Tasks
+      summary: Open a proof file
+      x-phase: 21
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: proofId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: ./core.yaml#/components/schemas/DownloadLink
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /payment-mismatches:
+    get:
+      operationId: listPaymentMismatches
+      tags:
+        - Tasks
+      summary: Daily reconciliation differences
+      x-phase: 22
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: isResolved
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - $ref: ./core.yaml#/components/parameters/Limit
+        - $ref: ./core.yaml#/components/parameters/Cursor
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PaymentMismatch"
+                  nextCursor:
+                    type: string
+                    description: Missing on the last page.
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /payment-mismatches/{mismatchId}/resolve:
+    post:
+      operationId: resolvePaymentMismatch
+      tags:
+        - Tasks
+      summary: Mark as dealt with
+      x-phase: 22
+      x-access: Payment role
+      security:
+        - session: []
+      parameters:
+        - name: mismatchId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMismatch"
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+  /portal/requests/{recordId}/checkout:
+    post:
+      operationId: createCheckout
+      tags:
+        - Portal
+      summary: Get the address of the hosted checkout
+      x-phase: 21
+      x-access: Client
+      security:
+        - session: []
+        - link: []
+      parameters:
+        - name: recordId
+          in: path
+          required: true
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        - $ref: ./core.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - taskId
+                - provider
+              properties:
+                taskId:
+                  $ref: ./core.yaml#/components/schemas/Uuid
+                provider:
+                  type: string
+                  enum:
+                    - paystack
+                    - opay
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - checkoutUrl
+                properties:
+                  checkoutUrl:
+                    type: string
+        "400":
+          $ref: ./core.yaml#/components/responses/BadRequest
+        "401":
+          $ref: ./core.yaml#/components/responses/NotSignedIn
+        "403":
+          $ref: ./core.yaml#/components/responses/NotAllowed
+        "404":
+          $ref: ./core.yaml#/components/responses/NotFound
+        "409":
+          $ref: ./core.yaml#/components/responses/Conflict
+        "422":
+          $ref: ./core.yaml#/components/responses/Invalid
+        "429":
+          $ref: ./core.yaml#/components/responses/RateLimited
+        "500":
+          $ref: ./core.yaml#/components/responses/InternalError
+        "503":
+          $ref: "#/components/responses/PaymentsUnavailable"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-sl_access
+      description: Signed access token, valid for 10 minutes.
+    link:
+      type: apiKey
+      in: cookie
+      name: __Host-sl_link
+      description: Secret of a signed link. Opens one request.
+  responses:
+    PaymentsUnavailable:
+      description: Payment is not available now, or another part is down
+      headers:
+        X-Request-Id:
+          description: Reference code for support.
+          schema:
+            $ref: ./core.yaml#/components/schemas/Uuid
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: ./core.yaml#/components/schemas/Error
+  schemas:
+    PaymentAmount:
+      description: Money in whole kobo.
+      type: object
+      required:
+        - amountKobo
+        - currency
+      properties:
+        amountKobo:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: NGN
+      additionalProperties: false
+    PaymentProviderSetting:
+      type: object
+      required:
+        - provider
+        - isEnabled
+        - isReady
+      properties:
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        isEnabled:
+          type: boolean
+        isReady:
+          type: boolean
+          description: Whether a key is set. The key is never returned.
+    RecordPayment:
+      type: object
+      required:
+        - paymentRequestId
+        - purpose
+        - amount
+        - paid
+        - status
+        - transactions
+      properties:
+        paymentRequestId:
+          $ref: ./core.yaml#/components/schemas/Uuid
+        purpose:
+          type: string
+          enum:
+            - full
+            - down_payment
+            - instalment
+        amount:
+          $ref: "#/components/schemas/PaymentAmount"
+        paid:
+          $ref: "#/components/schemas/PaymentAmount"
+        status:
+          type: string
+          enum:
+            - open
+            - part_paid
+            - paid
+            - cancelled
+        dueOn:
+          $ref: ./core.yaml#/components/schemas/Date
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecordPaymentTransaction"
+    RecordPaymentTransaction:
+      type: object
+      required:
+        - method
+        - paid
+        - status
+      properties:
+        method:
+          type: string
+          enum:
+            - checkout
+            - bank_transfer
+            - cash
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        reference:
+          type: string
+        paid:
+          $ref: "#/components/schemas/PaymentAmount"
+        paidAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - confirmed
+            - failed
+            - reversed
+        proofId:
+          $ref: ./core.yaml#/components/schemas/Uuid
+        recordedBy:
+          $ref: ./core.yaml#/components/schemas/Ref
+    ManualPayment:
+      description: A bank transfer or cash recorded by Finance. From phase 21.
+      type: object
+      required:
+        - method
+        - reference
+        - amount
+        - paidOn
+        - proofId
+      properties:
+        method:
+          type: string
+          enum:
+            - bank_transfer
+            - cash
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 200
+        amount:
+          $ref: "#/components/schemas/PaymentAmount"
+        paidOn:
+          $ref: ./core.yaml#/components/schemas/Date
+        proofId:
+          $ref: ./core.yaml#/components/schemas/Uuid
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      additionalProperties: false
+    PaymentProof:
+      type: object
+      required:
+        - id
+        - name
+        - contentType
+        - sizeBytes
+        - scanStatus
+      properties:
+        id:
+          $ref: ./core.yaml#/components/schemas/Uuid
+        name:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        scanStatus:
+          type: string
+          enum:
+            - pending
+            - clean
+            - infected
+    PaymentMismatch:
+      type: object
+      required:
+        - id
+        - provider
+        - day
+        - kind
+        - reference
+      properties:
+        id:
+          $ref: ./core.yaml#/components/schemas/Uuid
+        provider:
+          type: string
+          enum:
+            - paystack
+            - opay
+        day:
+          $ref: ./core.yaml#/components/schemas/Date
+        kind:
+          type: string
+          enum:
+            - missing_here
+            - missing_at_provider
+            - different_amount
+        reference:
+          type: string
+        ours:
+          $ref: "#/components/schemas/PaymentAmount"
+        providers:
+          $ref: "#/components/schemas/PaymentAmount"
+        resolvedAt:
+          type: string
+          format: date-time

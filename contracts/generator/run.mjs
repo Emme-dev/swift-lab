@@ -1,7 +1,7 @@
 // Runs inside the generator container: reads /contracts and writes every service's types to /out.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { loadTargets } from "/contracts/scripts/targets.mjs";
 
 const HEADER =
@@ -94,13 +94,19 @@ function quicktype(files, language, simplify, options) {
 
 const generate = {
   go(output, openapi, schemas) {
+    const goPackage = (name) =>
+      `github.com/swift-lab/swift-lab/${relative("/out", output)}/${name}`;
+    // Lets one contract use the shared types of another, such as the error shape.
+    const imports = openapi
+      .map(({ file, name }) => `  ./${basename(file)}: ${goPackage(name)}\n`)
+      .join("");
     for (const { file, name } of openapi) {
       const path = join(output, name, `${name}.gen.go`);
       mkdirSync(dirname(path), { recursive: true });
       const config = join(work, `${name}.yaml`);
       writeFileSync(
         config,
-        `package: ${name}\ngenerate:\n  models: true\noutput: ${path}\noutput-options:\n  skip-prune: true\n`,
+        `package: ${name}\ngenerate:\n  models: true\noutput: ${path}\noutput-options:\n  skip-prune: true\nimport-mapping:\n${imports}`,
       );
       run("oapi-codegen", ["-config", config, join("/contracts", file)]);
       if (readFileSync(path, "utf8").includes("Nullable[")) {

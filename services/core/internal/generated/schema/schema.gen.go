@@ -246,8 +246,8 @@ type Loop struct {
 }
 
 type OnLimit struct {
-	Action Action `json:"action"`
-	RoleID string `json:"roleId"`
+	Action OnLimitAction `json:"action"`
+	RoleID string        `json:"roleId"`
 }
 
 type Question struct {
@@ -334,7 +334,8 @@ type SearchScope struct {
 	ProcessIDS []string `json:"processIds"`
 }
 
-// One subject per kind of item. Payment events are held back. See docs/API.md section 24.
+// One subject per kind of item. Payment events have their own contract. See docs/API.md
+// section 24.
 type DomainEvent struct {
 	CorrelationID string          `json:"correlationId"`
 	Data          DomainEventData `json:"data"`
@@ -368,8 +369,49 @@ type DomainEventData struct {
 	StepKey        *string               `json:"stepKey,omitempty"`
 	StepVisit      *int64                `json:"stepVisit,omitempty"`
 	SubjectID      string                `json:"subjectId"`
-	SubjectType    SubjectType           `json:"subjectType"`
+	SubjectType    PurpleSubjectType     `json:"subjectType"`
 	ToState        *string               `json:"toState,omitempty"`
+}
+
+// Core only. Says that a status changed or was confirmed, never an amount or a reference.
+type PaymentEvent struct {
+	CorrelationID string           `json:"correlationId"`
+	Data          PaymentEventData `json:"data"`
+	ID            string           `json:"id"`
+	OccurredAt    time.Time        `json:"occurredAt"`
+	SchemaVersion int64            `json:"schemaVersion"`
+	TenantID      string           `json:"tenantId"`
+	Type          PaymentEventType `json:"type"`
+}
+
+type PaymentEventData struct {
+	Action             DataAction        `json:"action"`
+	ActorID            *string           `json:"actorId,omitempty"`
+	ActorType          ActorType         `json:"actorType"`
+	BlueprintVersionID *string           `json:"blueprintVersionId,omitempty"`
+	BranchID           *string           `json:"branchId,omitempty"`
+	DepartmentID       *string           `json:"departmentId,omitempty"`
+	EndedAt            *time.Time        `json:"endedAt,omitempty"`
+	EventID            string            `json:"eventId"`
+	FromState          *string           `json:"fromState,omitempty"`
+	IsTest             bool              `json:"isTest"`
+	Metadata           Metadata          `json:"metadata"`
+	OrganisationID     *string           `json:"organisationId,omitempty"`
+	Outcome            *string           `json:"outcome,omitempty"`
+	ProcessID          *string           `json:"processId,omitempty"`
+	RecordID           *string           `json:"recordId,omitempty"`
+	RoleKey            *string           `json:"roleKey,omitempty"`
+	RunID              *string           `json:"runId,omitempty"`
+	StartedAt          *time.Time        `json:"startedAt,omitempty"`
+	StepKey            *string           `json:"stepKey,omitempty"`
+	StepVisit          *int64            `json:"stepVisit,omitempty"`
+	SubjectID          string            `json:"subjectId"`
+	SubjectType        FluffySubjectType `json:"subjectType"`
+	ToState            *string           `json:"toState,omitempty"`
+}
+
+type Metadata struct {
+	Method *Method `json:"method,omitempty"`
 }
 
 type IntakeJobCancelled struct {
@@ -515,6 +557,25 @@ type BrowserUpdateData struct {
 	SessionIDS       []string `json:"sessionIds,omitempty"`
 }
 
+// Payments tells the core. Status only, never an amount or a reference.
+type PaymentStatusChanged struct {
+	CorrelationID string                   `json:"correlationId"`
+	Data          PaymentStatusChangedData `json:"data"`
+	ID            string                   `json:"id"`
+	OccurredAt    time.Time                `json:"occurredAt"`
+	SchemaVersion int64                    `json:"schemaVersion"`
+	TenantID      string                   `json:"tenantId"`
+	Type          PaymentStatusChangedType `json:"type"`
+}
+
+type PaymentStatusChangedData struct {
+	PaymentRequestID string `json:"paymentRequestId"`
+	RecordID         string `json:"recordId"`
+	// Rises with each message for the same request.
+	Sequence int64           `json:"sequence"`
+	Status   TentacledStatus `json:"status"`
+}
+
 type Unit string
 
 const (
@@ -616,11 +677,11 @@ const (
 	NotEquals   OperatorEnum = "not_equals"
 )
 
-type Action string
+type OnLimitAction string
 
 const (
-	Escalate Action = "escalate"
-	OpenCase Action = "open_case"
+	Escalate OnLimitAction = "escalate"
+	OpenCase OnLimitAction = "open_case"
 )
 
 type AnswerType string
@@ -646,8 +707,8 @@ const (
 type PurpleStatus string
 
 const (
-	Failed    PurpleStatus = "failed"
-	Succeeded PurpleStatus = "succeeded"
+	PurpleFailed PurpleStatus = "failed"
+	Succeeded    PurpleStatus = "succeeded"
 )
 
 type AgentTaskCompletedType string
@@ -678,27 +739,27 @@ const (
 	System          ActorType = "system"
 )
 
-type SubjectType string
+type PurpleSubjectType string
 
 const (
-	Attachment          SubjectType = "attachment"
-	Comment             SubjectType = "comment"
-	Export              SubjectType = "export"
-	Intake              SubjectType = "intake"
-	Kpi                 SubjectType = "kpi"
-	Process             SubjectType = "process"
-	Record              SubjectType = "record"
-	Run                 SubjectType = "run"
-	Session             SubjectType = "session"
-	SubjectTypeAgent    SubjectType = "agent"
-	SubjectTypeApproval SubjectType = "approval"
-	SubjectTypeCase     SubjectType = "case"
-	SubjectTypeDraft    SubjectType = "draft"
-	SubjectTypePerson   SubjectType = "person"
-	SubjectTypeTask     SubjectType = "task"
-	Tenant              SubjectType = "tenant"
-	User                SubjectType = "user"
-	Version             SubjectType = "version"
+	Attachment          PurpleSubjectType = "attachment"
+	Comment             PurpleSubjectType = "comment"
+	Export              PurpleSubjectType = "export"
+	Intake              PurpleSubjectType = "intake"
+	Kpi                 PurpleSubjectType = "kpi"
+	Process             PurpleSubjectType = "process"
+	Record              PurpleSubjectType = "record"
+	Run                 PurpleSubjectType = "run"
+	Session             PurpleSubjectType = "session"
+	SubjectTypeAgent    PurpleSubjectType = "agent"
+	SubjectTypeApproval PurpleSubjectType = "approval"
+	SubjectTypeCase     PurpleSubjectType = "case"
+	SubjectTypeDraft    PurpleSubjectType = "draft"
+	SubjectTypePerson   PurpleSubjectType = "person"
+	SubjectTypeTask     PurpleSubjectType = "task"
+	Tenant              PurpleSubjectType = "tenant"
+	User                PurpleSubjectType = "user"
+	Version             PurpleSubjectType = "version"
 )
 
 type DomainEventType string
@@ -722,6 +783,34 @@ const (
 	EventsDomainTenant     DomainEventType = "events.domain.tenant"
 	EventsDomainUser       DomainEventType = "events.domain.user"
 	EventsDomainVersion    DomainEventType = "events.domain.version"
+)
+
+type DataAction string
+
+const (
+	Confirmed             DataAction = "confirmed"
+	ManualPaymentRecorded DataAction = "manual_payment_recorded"
+	StatusChanged         DataAction = "status_changed"
+)
+
+type Method string
+
+const (
+	BankTransfer Method = "bank_transfer"
+	Cash         Method = "cash"
+	Checkout     Method = "checkout"
+)
+
+type FluffySubjectType string
+
+const (
+	Payment FluffySubjectType = "payment"
+)
+
+type PaymentEventType string
+
+const (
+	EventsDomainPayment PaymentEventType = "events.domain.payment"
 )
 
 type IntakeJobCancelledType string
@@ -812,6 +901,22 @@ type BrowserUpdateType string
 
 const (
 	NotifyUser BrowserUpdateType = "notify.user"
+)
+
+type TentacledStatus string
+
+const (
+	Checking     TentacledStatus = "checking"
+	FluffyFailed TentacledStatus = "failed"
+	Paid         TentacledStatus = "paid"
+	PartPaid     TentacledStatus = "part_paid"
+	Reversed     TentacledStatus = "reversed"
+)
+
+type PaymentStatusChangedType string
+
+const (
+	TypePaymentStatusChanged PaymentStatusChangedType = "payment.status.changed"
 )
 
 type Target struct {
