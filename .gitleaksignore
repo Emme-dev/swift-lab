@@ -1,0 +1,2 @@
+# False alarm: the line passes shell variables to curl, not a key.
+e1a0f7fa0e587e8dd661e8c374fde6d804e39b48:deploy/docker-compose.yml:curl-auth-user:107
