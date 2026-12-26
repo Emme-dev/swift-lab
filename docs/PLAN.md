@@ -6,6 +6,8 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Provisional names.** Table, message and endpoint names below are provisional until `DATABASE.md` and `API.md` are approved. If they differ, the approved documents win and this plan is updated.
 
+> **Reminder:** Make the repository private before the first real pilot.
+
 ## 1. How to use this plan
 
 1. Work on one phase at a time, in order. With two people, run phases in parallel only when neither is a prerequisite of the other.
@@ -119,6 +121,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 8. Place payments on its own network that only the core can reach.
 9. Add pull-request checks: lint, types, unit tests, generated-code check, secret scan and dependency scan.
 10. Move both Go services to Go 1.27 and upgrade oapi-codegen from 2.4.1 to 2.9.0 in the same task. Remove the field markers (`x-go-type`) if they are no longer needed, and run all checks again.
+11. In the same phase, update the CI actions that still use Node.js 20 (`actions/checkout`, `actions/setup-node` and `gitleaks/gitleaks-action`) and move the web app from ESLint 9 to the current version. Check first that the Next.js rules support it.
 
 **Services and folders.** All of `services/`, `apps/web`, `contracts/`, `deploy/` and the CI configuration.
 
@@ -1002,7 +1005,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Create production with live keys, backups, monitoring and a manual release step.
-2. Get written approval from each pilot organisation, including permission to use its processes and data.
+2. Make the repository private before the first real pilot. Then get written approval from each pilot organisation, including permission to use its processes and data.
 3. Start procurement first, then customer service and HR onboarding. Fix problems weekly.
 4. Restore a backup every month and record the result.
 5. Audit agent actions, event completeness and KPI values with real use.

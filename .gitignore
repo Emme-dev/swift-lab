@@ -3,8 +3,20 @@
 .env.*
 **/.env
 **/.env.*
+*.env
+.envrc
 !.env.example
 !**/.env.example
+
+# Real SOPs and pilot documents never go into Git. Synthetic ones belong in tests/fixtures.
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+!tests/fixtures/**/*.pdf
+!tests/fixtures/**/*.docx
+!tests/fixtures/**/*.xlsx
 
 # JavaScript / TypeScript
 node_modules/
