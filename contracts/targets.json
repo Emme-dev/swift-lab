@@ -31,14 +31,15 @@
     },
     "openapi/core-payments.yaml": {
       "name": "apipayments",
-      "payment": true,
+      "payment": "finance",
       "for": [
-        "core"
+        "core",
+        "web"
       ]
     },
     "openapi/payments-internal.yaml": {
       "name": "paymentsinternal",
-      "payment": true,
+      "payment": "internal",
       "for": [
         "core",
         "payments"
@@ -84,7 +85,7 @@
       ]
     },
     "json-schema/messages/events.domain.payment.json": {
-      "payment": true,
+      "payment": "internal",
       "for": [
         "core"
       ]
@@ -132,7 +133,7 @@
       ]
     },
     "json-schema/messages/payment.status.changed.json": {
-      "payment": true,
+      "payment": "internal",
       "for": [
         "core",
         "payments"

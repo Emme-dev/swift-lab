@@ -60,24 +60,24 @@ const (
 	PartPaid  RecordPaymentStatus = "part_paid"
 )
 
-// Defines values for RecordPaymentTransactionMethod.
+// Defines values for RecordPaymentEntryMethod.
 const (
-	RecordPaymentTransactionMethodBankTransfer RecordPaymentTransactionMethod = "bank_transfer"
-	RecordPaymentTransactionMethodCash         RecordPaymentTransactionMethod = "cash"
-	RecordPaymentTransactionMethodCheckout     RecordPaymentTransactionMethod = "checkout"
+	RecordPaymentEntryMethodBankTransfer RecordPaymentEntryMethod = "bank_transfer"
+	RecordPaymentEntryMethodCash         RecordPaymentEntryMethod = "cash"
+	RecordPaymentEntryMethodCheckout     RecordPaymentEntryMethod = "checkout"
 )
 
-// Defines values for RecordPaymentTransactionProvider.
+// Defines values for RecordPaymentEntryProvider.
 const (
-	RecordPaymentTransactionProviderOpay     RecordPaymentTransactionProvider = "opay"
-	RecordPaymentTransactionProviderPaystack RecordPaymentTransactionProvider = "paystack"
+	RecordPaymentEntryProviderOpay     RecordPaymentEntryProvider = "opay"
+	RecordPaymentEntryProviderPaystack RecordPaymentEntryProvider = "paystack"
 )
 
-// Defines values for RecordPaymentTransactionStatus.
+// Defines values for RecordPaymentEntryStatus.
 const (
-	Confirmed RecordPaymentTransactionStatus = "confirmed"
-	Failed    RecordPaymentTransactionStatus = "failed"
-	Reversed  RecordPaymentTransactionStatus = "reversed"
+	Confirmed RecordPaymentEntryStatus = "confirmed"
+	Failed    RecordPaymentEntryStatus = "failed"
+	Reversed  RecordPaymentEntryStatus = "reversed"
 )
 
 // Defines values for SetPaymentProviderParamsProvider.
@@ -161,10 +161,10 @@ type RecordPayment struct {
 	Id     externalRef0.Uuid  `json:"id"`
 
 	// Paid Money in whole kobo.
-	Paid         externalRef0.Money         `json:"paid"`
-	Purpose      RecordPaymentPurpose       `json:"purpose"`
-	Status       RecordPaymentStatus        `json:"status"`
-	Transactions []RecordPaymentTransaction `json:"transactions"`
+	Paid         externalRef0.Money   `json:"paid"`
+	Purpose      RecordPaymentPurpose `json:"purpose"`
+	Status       RecordPaymentStatus  `json:"status"`
+	Transactions []RecordPaymentEntry `json:"transactions"`
 }
 
 // RecordPaymentPurpose defines model for RecordPayment.Purpose.
@@ -173,29 +173,29 @@ type RecordPaymentPurpose string
 // RecordPaymentStatus defines model for RecordPayment.Status.
 type RecordPaymentStatus string
 
-// RecordPaymentTransaction defines model for RecordPaymentTransaction.
-type RecordPaymentTransaction struct {
+// RecordPaymentEntry defines model for RecordPaymentEntry.
+type RecordPaymentEntry struct {
 	// ManualReference What Finance typed for a bank transfer or cash. A provider's reference is never returned.
-	ManualReference *string                        `json:"manualReference,omitempty"`
-	Method          RecordPaymentTransactionMethod `json:"method"`
+	ManualReference *string                  `json:"manualReference,omitempty"`
+	Method          RecordPaymentEntryMethod `json:"method"`
 
 	// Paid Money in whole kobo.
-	Paid       externalRef0.Money                `json:"paid"`
-	PaidAt     *time.Time                        `json:"paidAt,omitempty"`
-	ProofId    *externalRef0.Uuid                `json:"proofId,omitempty"`
-	Provider   *RecordPaymentTransactionProvider `json:"provider,omitempty"`
-	RecordedBy *externalRef0.Ref                 `json:"recordedBy,omitempty"`
-	Status     RecordPaymentTransactionStatus    `json:"status"`
+	Paid       externalRef0.Money          `json:"paid"`
+	PaidAt     *time.Time                  `json:"paidAt,omitempty"`
+	ProofId    *externalRef0.Uuid          `json:"proofId,omitempty"`
+	Provider   *RecordPaymentEntryProvider `json:"provider,omitempty"`
+	RecordedBy *externalRef0.Ref           `json:"recordedBy,omitempty"`
+	Status     RecordPaymentEntryStatus    `json:"status"`
 }
 
-// RecordPaymentTransactionMethod defines model for RecordPaymentTransaction.Method.
-type RecordPaymentTransactionMethod string
+// RecordPaymentEntryMethod defines model for RecordPaymentEntry.Method.
+type RecordPaymentEntryMethod string
 
-// RecordPaymentTransactionProvider defines model for RecordPaymentTransaction.Provider.
-type RecordPaymentTransactionProvider string
+// RecordPaymentEntryProvider defines model for RecordPaymentEntry.Provider.
+type RecordPaymentEntryProvider string
 
-// RecordPaymentTransactionStatus defines model for RecordPaymentTransaction.Status.
-type RecordPaymentTransactionStatus string
+// RecordPaymentEntryStatus defines model for RecordPaymentEntry.Status.
+type RecordPaymentEntryStatus string
 
 // PaymentsUnavailable The one error format, for every failure.
 type PaymentsUnavailable = externalRef0.Error

@@ -11,7 +11,7 @@ info:
 
 
     Business amounts and the payment status are here, for roles allowed to see them. The payment
-    operations of Finance and admins are in core-payments.yaml, which is generated for the core only. See docs/API.md section 24.
+    operations of Finance and admins are in core-payments.yaml. See docs/API.md section 24.
 servers:
   - url: /api/v1
 tags:

@@ -3,7 +3,7 @@ info:
   title: Swift Lab public API, payment operations
   version: 1.0.0
   description: The payment operations of the core's public API that only Finance and admins use. Generated for
-    the core only. No answer holds a provider's reference, account detail or key. See docs/API.md section 24.
+    the core and the web app. No answer holds a provider's reference, account detail or key. See docs/API.md section 24.
 servers:
   - url: /api/v1
 tags:
@@ -552,8 +552,8 @@ components:
         transactions:
           type: array
           items:
-            $ref: "#/components/schemas/RecordPaymentTransaction"
-    RecordPaymentTransaction:
+            $ref: "#/components/schemas/RecordPaymentEntry"
+    RecordPaymentEntry:
       type: object
       required:
         - method

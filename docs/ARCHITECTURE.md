@@ -291,7 +291,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 | Contract | Location | Generated for |
 | --- | --- | --- |
 | Public API | `contracts/openapi/` | Core, web app |
-| Payment operations of the public API | `contracts/openapi/core-payments.yaml` | Core **only** |
+| Payment operations of the public API | `contracts/openapi/core-payments.yaml` | Core, web app |
 | Internal payment API | `contracts/openapi/payments-internal.yaml` | Core, payments **only** |
 | Blueprint | `contracts/json-schema/` | Core, intelligence, web app |
 | Message envelope and messages | `contracts/json-schema/` | Each publisher and consumer |
@@ -301,7 +301,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 - Generated files are committed and never edited by hand. CI regenerates them and fails if they differ.
 - One command, `npm run contracts:generate`, runs every generator in one Docker container with pinned versions and no network. Only Node and Docker are needed. The same input always gives the same files.
 - `contracts/targets.json` lists the services that get each contract. A contract without an entry fails the build.
-- **Payment isolation is part of the build.** Payment types are generated only for the core and payments. The check fails if a payment contract is given to another service, or if a type or word of the payment service appears in an ordinary contract or in the code of intelligence, real-time or the web app. It also fails if a business amount appears in a contract or code of intelligence or real-time.
+- **Payment isolation is part of the build.** Types of the internal payment contracts are generated only for the core and payments. Types for Finance's own screens are generated only for the core and the web app, and hold no provider reference. The check fails if a payment contract is given to any other service, or if an internal payment type or word appears in the web app. It also fails if any payment type, payment word or business amount appears in intelligence or real-time.
 - Fields that a request can clear use a type with three states: not sent, `null` and a value.
 - Generated types do not replace checking. Incoming API data and messages are validated when they arrive.
 - The public API is `/api/v1`. New optional fields are allowed. A breaking change needs `/api/v2`.

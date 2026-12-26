@@ -1089,7 +1089,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | File in `contracts/` | Covers | Generated for |
 | --- | --- | --- |
 | `openapi/core.yaml` | Sections 4 to 15 | Core, web app |
-| `openapi/core-payments.yaml` | The 10 payment operations for Finance and admins, listed below | Core **only** |
+| `openapi/core-payments.yaml` | The 10 payment operations for Finance and admins, listed below | Core, web app |
 | `openapi/payments-internal.yaml` | Section 16 | Core, payments **only** |
 | `json-schema/envelope.json` | Section 19.1 | Every service on the queue |
 | `json-schema/messages/<type>.json` | One per message in section 19.3 | Its publisher and its readers. `payment.status.changed`: core and payments **only**. `events.domain.payment`: core **only** |
@@ -1099,8 +1099,8 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
-- `targets.json` decides which service gets each file. The build fails if a type or word of the payment service reaches intelligence, real-time or the web app, or if a business amount reaches intelligence or real-time (`ARCHITECTURE.md`, section 7).
-- These 10 public operations are in `core-payments.yaml`, so the web app has no types for them yet: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, and both for `/payment-mismatches`. Before phase 20, decide whether Finance's screens may have them. No answer contains a provider's reference.
+- `targets.json` decides which service gets each file. Payment contracts are marked `internal` (core and payments only) or `finance` (core and web app only). The build fails if an internal type or word reaches the web app, or if any payment type, payment word or business amount reaches intelligence or real-time (`ARCHITECTURE.md`, section 7).
+- These 10 public operations are in `core-payments.yaml`: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, and both for `/payment-mismatches`. The web app has their types for Finance's own screens. No answer contains a provider's reference, and intelligence and real-time never get this file.
 - Payment types have names that no other contract uses, such as `RecordPayment`, so that the build can find a copy of one in the wrong service.
 - Business amounts and portal `checkout` are in `core.yaml`, so the web app has types for them (API-10, API-11).
 
@@ -1135,5 +1135,6 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-9 | The checkout link is made when the client selects Pay, not when the step starts | The client chooses the provider at that moment |
 | API-10 | Business amounts are core data, shown on records, tasks and portal requests to roles allowed to see them | The isolation rule keeps payment details away from AI. It does not hide business amounts from people |
 | API-11 | The core returns the address of the hosted checkout, and the web app only redirects to it | The browser needs nothing else from the payment service |
+| API-12 | The web app has the types for Finance's own screens, but never those of the internal payment API | These screens call the public API, and no answer holds a provider reference |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

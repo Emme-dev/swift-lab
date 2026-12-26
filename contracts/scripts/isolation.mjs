@@ -34,14 +34,22 @@ function typeNames(file, text) {
   return [...section.matchAll(/^ {4}(\w+):/gm)].map((match) => match[1]);
 }
 
-// Names declared only by payment contracts. Shared names, such as an error shape, are left out.
-export function paymentTypeNames(contracts, read) {
-  const collect = (isPayment) =>
-    Object.keys(contracts)
-      .filter((file) => Boolean(contracts[file].payment) === isPayment)
-      .flatMap((file) => typeNames(file, read(file)));
-  const shared = new Set(collect(false));
-  return [...new Set(collect(true))].filter((name) => !shared.has(name)).sort();
+// Names from payment contracts that this service does not get. Names it also gets from another
+// contract, such as an error shape, are left out.
+export function paymentTypeNames(contracts, read, service) {
+  const collect = (keep) =>
+    Object.values(contracts).flatMap((contract, index) =>
+      keep(contract) ? texts[index] : [],
+    );
+  const texts = Object.keys(contracts).map((file) =>
+    typeNames(file, read(file)),
+  );
+  const isHidden = ({ payment, for: services }) =>
+    Boolean(payment) && !services.includes(service);
+  const known = new Set(collect((contract) => !isHidden(contract)));
+  return [...new Set(collect(isHidden))]
+    .filter((name) => !known.has(name))
+    .sort();
 }
 
 export function findPaymentTypes(files, names) {
@@ -73,17 +81,24 @@ function codeFiles(root, directory) {
 }
 
 export function checkIsolation(root, targets) {
-  const names = paymentTypeNames(targets.contracts, (file) =>
-    readFileSync(join(root, "contracts", file), "utf8"),
+  const read = (file) => readFileSync(join(root, "contracts", file), "utf8");
+  const results = Object.entries(CHECKED_DIRECTORIES).map(
+    ([directory, service]) => {
+      const names = paymentTypeNames(targets.contracts, read, service);
+      const files = codeFiles(root, directory).map((file) => ({
+        ...file,
+        service,
+      }));
+      return {
+        summary: `${service} (${files.length} files, ${names.length} type names)`,
+        problems: findPaymentTypes(files, names),
+      };
+    },
   );
-  const files = Object.entries(CHECKED_DIRECTORIES).flatMap(
-    ([directory, service]) =>
-      codeFiles(root, directory).map((file) => ({ ...file, service })),
-  );
-  const problems = findPaymentTypes(files, names);
+  const problems = results.flatMap((result) => result.problems);
   if (problems.length > 0)
     throw new Error(
       `Payment isolation: these words or types must not appear here. See docs/ARCHITECTURE.md section 12.\n${problems.join("\n")}`,
     );
-  return { files: files.length, names: names.length };
+  return results.map((result) => result.summary);
 }

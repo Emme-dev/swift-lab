@@ -13,18 +13,37 @@ const services = {
 const check = (contracts, text = "{}") =>
   validateTargets({ services, contracts }, Object.keys(contracts), () => text);
 
-test("a payment contract may go to core and payments only", () => {
+test("an internal payment contract may go to core and payments only", () => {
   const file = "json-schema/x.json";
   assert.deepEqual(
-    check({ [file]: { payment: true, for: ["core", "payments"] } }),
+    check({ [file]: { payment: "internal", for: ["core", "payments"] } }),
     [],
   );
   for (const service of ["intelligence", "web"]) {
     const problems = check({
-      [file]: { payment: true, for: ["core", service] },
+      [file]: { payment: "internal", for: ["core", service] },
     });
     assert.match(problems.join(), new RegExp(`cannot.*${service}`));
   }
+});
+
+test("Finance's contract may go to core and web only, without internal data", () => {
+  const file = "openapi/x.yaml";
+  const contract = { payment: "finance", for: ["core", "web"] };
+  assert.deepEqual(check({ [file]: contract }, "PaymentProof"), []);
+  assert.match(
+    check({ [file]: contract }, "providerReference").join(),
+    /must not reach .*web/,
+  );
+  for (const service of ["intelligence", "realtime"]) {
+    const problems = check({ [file]: { ...contract, for: ["core", service] } });
+    assert.match(problems.join(), new RegExp(`cannot.*${service}`));
+  }
+});
+
+test("an unknown payment kind is refused", () => {
+  const problems = check({ "a.json": { payment: true, for: ["web"] } });
+  assert.match(problems.join(), /unknown payment kind/);
 });
 
 test("the payment service's own data in an ordinary contract is refused", () => {
@@ -32,7 +51,7 @@ test("the payment service's own data in an ordinary contract is refused", () => 
     "paymentRequestId",
     "payment_link",
     "providerReference",
-    "manualReference",
+    "manual-transactions",
     "events.domain.payment",
   ]) {
     const problems = check({ "a.json": { for: ["core", "web"] } }, word);
@@ -49,6 +68,8 @@ test("business amounts may go to the web app, but not to intelligence or real-ti
     "BusinessAmounts",
     "paymentStatus",
     "checkoutUrl",
+    "PaymentMismatch",
+    "manualReference",
   ]) {
     assert.deepEqual(check({ "a.json": { for: ["core", "web"] } }, word), []);
     for (const service of ["intelligence", "realtime"]) {
@@ -73,17 +94,24 @@ test("payment types copied into another service are found by name", () => {
     "pay.yaml":
       "components:\n  schemas:\n    Money:\n      type: object\n    Settlement:\n      type: object\n  responses:\n    Other:\n",
     "message.json": '{"title":"Settlement changed","$defs":{"Payout":{}}}',
+    "finance.yaml":
+      "components:\n  schemas:\n    Receipt:\n      type: object\n",
     "core.yaml": "components:\n  schemas:\n    Money:\n      type: object\n",
   };
-  const names = paymentTypeNames(
-    {
-      "pay.yaml": { payment: true },
-      "message.json": { payment: true },
-      "core.yaml": {},
-    },
-    (file) => texts[file],
-  );
+  const namesFor = (service) =>
+    paymentTypeNames(
+      {
+        "pay.yaml": { payment: "internal", for: ["core"] },
+        "message.json": { payment: "internal", for: ["core"] },
+        "core.yaml": { for: ["core", "web"] },
+        "finance.yaml": { payment: "finance", for: ["core", "web"] },
+      },
+      (file) => texts[file],
+      service,
+    );
+  const names = namesFor("web");
   assert.deepEqual(names, ["Payout", "Settlement", "Settlementchanged"]);
+  assert.ok(namesFor("intelligence").includes("Receipt"));
   const files = [
     {
       path: "apps/web/a.ts",

@@ -2,22 +2,27 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const PAYMENT_SERVICES = ["core", "payments"];
+// Who may get each kind of payment contract. "finance" is the part of the public API that only
+// Finance and admins use. "internal" is everything between the core and the payment service.
+const ALLOWED_SERVICES = {
+  internal: ["core", "payments"],
+  finance: ["core", "web"],
+};
 
-// Words of the payment service's own data. They may appear only in payment contracts. Status labels
+// Words of the payment service's own data. They may appear only in internal payment contracts. Status labels
 // such as "payment_confirmation" and the "isPayment" marker are not payment data.
 export const INTERNAL_PAYMENT_WORDS =
-  /payment[-_]?(?:request|proof|mismatch|provider|transaction|link|method)|payment\.status|events\.domain\.payment|manual[-_]?(?:payment|transaction|reference)|provider[-_]?(?:reference|transaction|account|secret|amount)|checkout[-_]?(?:link|session)|paid[-_]?kobo|payer[-_]?email/i;
+  /payment[-_]?(?:request|transaction|link|method)|payment\.status|events\.domain\.payment|manual[-_]?transaction|provider[-_]?(?:reference|transaction|account|secret|amount)|checkout[-_]?(?:link|session)|paid[-_]?kobo|payer[-_]?email/i;
 
-// Business amounts are for people. Services listed here must not see them either.
+// Finance's screens and business amounts are for people. Services listed here must not see them.
 export const NO_AMOUNT_SERVICES = ["intelligence", "realtime"];
-const AMOUNT_WORDS =
-  /paystack|opay|checkout[-_]?url|payment[-_]?status|quote[-_]?total|invoice[-_]?amount|amount[-_]?(?:due|paid)|business[-_]?amount/i;
+const PEOPLE_ONLY_WORDS =
+  /payment[-_]?(?:proof|mismatch|provider)|manual[-_]?(?:payment|reference)|paystack|opay|checkout[-_]?url|payment[-_]?status|quote[-_]?total|invoice[-_]?amount|amount[-_]?(?:due|paid)|business[-_]?amount/i;
 
 export function findPaymentWord(service, text) {
   const word = text.match(INTERNAL_PAYMENT_WORDS)?.[0];
   if (word || !NO_AMOUNT_SERVICES.includes(service)) return word;
-  return text.match(AMOUNT_WORDS)?.[0];
+  return text.match(PEOPLE_ONLY_WORDS)?.[0];
 }
 
 export function listContracts(root) {
@@ -49,14 +54,21 @@ export function validateTargets(targets, files, read) {
       if (!targets.services[service])
         problems.push(`${file} names an unknown service: ${service}.`);
     }
-    const outside = contract.for.filter(
-      (service) => !PAYMENT_SERVICES.includes(service),
-    );
-    if (contract.payment && outside.length > 0)
+    const allowed = ALLOWED_SERVICES[contract.payment];
+    if (contract.payment && !allowed) {
+      problems.push(
+        `${file} has an unknown payment kind: ${contract.payment}.`,
+      );
+      continue;
+    }
+    const outside = allowed
+      ? contract.for.filter((service) => !allowed.includes(service))
+      : [];
+    if (outside.length > 0)
       problems.push(
         `Payment isolation: ${file} is a payment contract and cannot be generated for ${outside.join(", ")}.`,
       );
-    if (contract.payment) continue;
+    if (contract.payment === "internal") continue;
     const text = read(file);
     const hits = new Map();
     for (const service of contract.for) {

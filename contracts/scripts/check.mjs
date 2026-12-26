@@ -21,13 +21,11 @@ function readTree(root, base = root) {
 }
 
 function check() {
-  const { files, names } = checkIsolation(
+  const checked = checkIsolation(
     repoRoot,
     loadTargets(join(repoRoot, "contracts")),
   );
-  console.log(
-    `Payment isolation: ${files} files checked against ${names} payment type names.`,
-  );
+  console.log(`Payment isolation checked: ${checked.join(", ")}.`);
 
   const stale = withGenerated((targets, directory) =>
     Object.values(targets.services).flatMap(({ output }) => {
