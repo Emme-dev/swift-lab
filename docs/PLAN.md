@@ -2,9 +2,9 @@
 
 This plan takes Swift Lab from an empty repository to an accepted MVP in 29 small phases (0 to 28). It is written for a team of one or two people. Each phase ends with something you can run and test.
 
-**Basis.** The plan is based on the four specifications and the example Blueprint in `docs/source/`. When this plan was written, `PRD.md`, `DESIGN.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md` and the root `CLAUDE.md` held only the prompts for creating those documents. Phase 0 creates them.
+**Basis.** The plan is based on the four specifications and the example Blueprint in `docs/source/`. When this plan was written, `PRD.md`, `DESIGN.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md` and the root `CLAUDE.md` held only the prompts for creating those documents. Phase 0 created them, and all are approved.
 
-**Provisional names.** Table, message and endpoint names below are provisional until `DATABASE.md` and `API.md` are approved. If they differ, the approved documents win and this plan is updated.
+**Names.** Table, message, endpoint and folder names below were checked against the approved documents on 26 December 2026. If they ever differ, the approved documents win and this plan is updated.
 
 > **Reminder:** Make the repository private before the first real pilot.
 
@@ -89,7 +89,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 3. Generate and approve, in order: `PRD.md`, `DESIGN.md`, `ARCHITECTURE.md`, `DATABASE.md`, `API.md`.
 4. Generate the root `CLAUDE.md` and one each for `services/core`, `services/intelligence`, `services/payments`, `services/realtime` and `apps/web`.
 5. Decide the section 5 items that block phases 1 to 5, and record them in `ARCHITECTURE.md`.
-6. Turn one real, anonymised SOP into a Blueprint by hand. Use it to test the Blueprint fields and as the first quality reference.
+6. Turn one SOP into a Blueprint by hand. It is synthetic, because the repository is public, and is kept in `tests/fixtures/sops/`. Use it to test the Blueprint fields and as the first quality reference.
 7. Check this plan against the approved documents and correct any names.
 
 **Services and folders.** `docs/`, the root, and the `CLAUDE.md` location in each service.
@@ -111,7 +111,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Goal.** An empty but working system in which every service starts and shares generated types.
 
 **Tasks**
-1. Move the repository out of OneDrive to a folder that is not synced. Syncing can interfere with Git, `node_modules` and container mounts.
+1. Keep the repository in a folder that is not synced, never in OneDrive. Syncing can interfere with Git, `node_modules` and container mounts.
 2. Create the monorepo layout from Backend SRS section 11.
 3. Write the first contracts: error format, message envelope, health endpoint and Blueprint JSON Schema 1.0.
 4. Settle the Blueprint schema questions on money units and condition syntax (section 5, items 2 and 3).
@@ -193,7 +193,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phase 2.
 
-**Database and contract changes.** Tables: users, roles, role assignments, sessions, invitations, external identities, departments, processes, idempotency keys. OpenAPI: auth, current user, users, roles, departments and processes.
+**Database and contract changes.** Tables in `core`: `users`, `role_assignments`, `sessions`, `one_time_tokens` (invitations and password resets), `external_identities`, `departments`, `processes`, `idempotency_keys`. OpenAPI: auth, current user, users, roles, departments and processes.
 
 **Tests**
 - Unit: password hashing, token rotation, reuse of an old refresh token, permission rules.
@@ -222,11 +222,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Build the minimal outbox relay to NATS, delivering at least once.
 8. Build the upload screen with limits, progress, retry and error states.
 
-**Services and folders.** `services/core` (blueprints or intake module, storage and messaging adapters, events), `apps/web/features/intake`, `contracts/`, `deploy/`.
+**Services and folders.** `services/core` (blueprints or intake module, storage and messaging adapters, events), `apps/web/src/features/intake`, `contracts/`, `deploy/`.
 
 **Prerequisites.** Phase 3.
 
-**Database and contract changes.** Tables: SOP documents and intake job references in `core`. OpenAPI: create upload, complete upload, submit text, create intake job. Message: `intake.job.requested`, carrying a file reference and never the file content.
+**Database and contract changes.** Tables in `core`: `sop_documents`, `intake_jobs`. OpenAPI: create upload, complete upload, submit text, create intake job. Message: `intake.job.requested`, carrying a file reference and never the file content.
 
 **Tests**
 - Unit: type, size and hash checks.
@@ -254,11 +254,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Classify sections by rules. Mark payment sections as "no AI", and treat uncertain payment matches as payment.
 8. Save job state at each stage and publish `intake.job.progress` and `intake.job.completed`.
 
-**Services and folders.** `services/intelligence/intake`, `contracts/`, `deploy/` (sandboxed worker).
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/intake`, `contracts/`, `deploy/` (sandboxed worker).
 
 **Prerequisites.** Phase 4.
 
-**Database and contract changes.** Tables in `intel`: intake jobs, blocks, sections. The core gets read-only access for job status. Messages: `intake.job.progress`, `intake.job.completed`.
+**Database and contract changes.** Tables in `intel`: `intake_jobs`, `blocks`, `sections`. The core gets read-only access for job status. Messages: `intake.job.progress`, `intake.job.completed`.
 
 **Tests**
 - Unit: headings, numbering, tables, overlap, token limit and each section label.
@@ -280,17 +280,17 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 **Tasks**
 1. Add core endpoints for the job, its state and its sections. Report "Queued" until the intelligence service has picked up the job.
 2. Have the core receive progress messages, check who may see them and publish `notify.user` with the allowed recipients.
-3. Issue short-lived real-time tokens from the core.
+3. Set the 60-second real-time cookie from the core.
 4. Build the real-time service: server-sent events, delivery only to allowed users, reconnection and short replay.
 5. Build the intake job screen with all nine states, the section list, source links and the "set up manually, no AI" label.
 6. Fall back to polling every 30 seconds when the live connection drops.
 7. Render SOP text only as text.
 
-**Services and folders.** `services/core`, `services/realtime`, `apps/web/features/intake`, `apps/web/lib/realtime`, `contracts/`.
+**Services and folders.** `services/core`, `services/realtime`, `apps/web/src/features/intake`, `apps/web/src/lib/realtime`, `contracts/`.
 
 **Prerequisites.** Phase 5.
 
-**Database and contract changes.** No new tables. OpenAPI: get job, list sections, get real-time token. Message: `notify.user`.
+**Database and contract changes.** No new tables. OpenAPI: get job, list sections, `POST /live-sessions`. Message: `notify.user`.
 
 **Tests**
 - Integration: a user in another tenant, or without permission, receives no update.
@@ -321,11 +321,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 9. Log model, tokens, cost, latency and routing reason, without prompt content that holds personal data.
 10. Record which provider terms are approved. An unapproved provider is not eligible.
 
-**Services and folders.** `services/intelligence/gateway`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/gateway`, `contracts/`.
 
 **Prerequisites.** Phase 2, plus the decision on quote and payment data (section 5, item 5).
 
-**Database and contract changes.** Tables in `intel`: model call log, tenant budgets, provider health, model scores, response cache. Contract: task types with their input and output schemas.
+**Database and contract changes.** Tables in `intel`: `models` (with provider health), `model_scores`, `model_calls`, `tenant_settings` and `token_usage` (budgets), `response_cache`. Contract: task types with their input and output schemas.
 
 **Tests**
 - Unit: routing, budget thresholds, cool-down and redaction, including Nigerian account number formats.
@@ -353,11 +353,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Show the sub-job and its roles, with source links and confidence, on the intake job screen.
 7. Start the AI quality set with the hand-made Blueprint from phase 0.
 
-**Services and folders.** `services/intelligence/intake`, `services/core`, `apps/web/features/intake`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/intake`, `services/core`, `apps/web/src/features/intake`, `contracts/`.
 
 **Prerequisites.** Phases 6 and 7.
 
-**Database and contract changes.** Table in `intel`: sub-jobs. Contracts: roles-and-terms result schema, sub-job details in the job API.
+**Database and contract changes.** Table in `intel`: `sub_jobs`. Contracts: roles-and-terms result schema, sub-job details in the job API.
 
 **Tests**
 - Unit: anchor validation, including invented and out-of-section anchors.
@@ -383,11 +383,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Add cancel and re-run of failed sub-jobs.
 6. Show the sub-job list with status, model, tokens and cost.
 
-**Services and folders.** `services/intelligence/intake`, `services/core`, `apps/web/features/intake`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/intake`, `services/core`, `apps/web/src/features/intake`, `contracts/`.
 
 **Prerequisites.** Phase 8.
 
-**Database and contract changes.** Tables in `intel`: job plan, sub-job dependencies, section result cache. OpenAPI: cancel job, re-run sub-job. Messages for cancel and re-run, added to `API.md` first because the current subject list has none.
+**Database and contract changes.** Tables in `intel`: `section_results`. The job plan and its dependencies are rows in `sub_jobs`. OpenAPI: cancel job, re-run sub-job. Messages for cancel and re-run, as listed in `API.md`.
 
 **Tests**
 - Unit: dependency order and plan building.
@@ -415,11 +415,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Build the questions screen: up to 10 at a time, answer or skip, and show what each answer changed.
 8. Notify the owner in the app when the draft is ready.
 
-**Services and folders.** `services/intelligence/intake`, `services/core` (blueprints), `apps/web/features/intake`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/intake`, `services/core` (blueprints), `apps/web/src/features/intake`, `contracts/`.
 
 **Prerequisites.** Phase 9.
 
-**Database and contract changes.** Tables in `core`: Blueprint drafts, questions and answers. Contracts: draft and questions in `intake.job.completed`, plus the questions API. Large drafts are passed by reference.
+**Database and contract changes.** Tables in `core`: `blueprint_drafts`, `clarifying_questions` (with their answers). Contracts: draft and questions in `intake.job.completed`, plus the questions API. Large drafts are passed by reference.
 
 **Tests**
 - Unit: merge order, duplicate roles, each gap rule and each answer type.
@@ -449,11 +449,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 8. Lock payment steps and offer no agent option on them. Let the builder mark steps that cannot be undone, such as a delivery.
 9. Add autosave, undo and redo. Make the editor read-only on phones, and give it a keyboard-accessible list view.
 
-**Services and folders.** `apps/web/features/blueprint-editor`, `services/core` (blueprints), `contracts/`.
+**Services and folders.** `apps/web/src/features/blueprint-editor`, `services/core` (blueprints), `contracts/`.
 
 **Prerequisites.** Phase 10.
 
-**Database and contract changes.** Draft revision number for conflict detection, and seeded templates. OpenAPI: create, read and update a draft, and list templates.
+**Database and contract changes.** Table in `core`: `blueprint_templates`, with seed data. `blueprint_drafts.revision` detects conflicts. OpenAPI: create, read and update a draft, and list templates.
 
 **Tests**
 - Unit: editor state, undo, redo and the condition builder.
@@ -483,11 +483,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 8. Compare two versions, and compare a re-uploaded SOP with the current Blueprint.
 9. Build the approval and version compare screens. Compiling does not make a process live; phase 16 adds that step.
 
-**Services and folders.** `services/core` (blueprints, records), `apps/web/features/blueprint-editor`, `contracts/`.
+**Services and folders.** `services/core` (blueprints, records), `apps/web/src/features/blueprint-editor`, `contracts/`.
 
 **Prerequisites.** Phase 11.
 
-**Database and contract changes.** Tables in `core`: Blueprint versions, approvals, compiled plans, record type definitions, form definitions, generated roles. OpenAPI: validate, approve, publish, list versions, compare versions.
+**Database and contract changes.** Tables in `core`: `blueprint_versions`, `blueprint_reviews`, `blueprint_releases`, `compiled_plans` (with the forms), `record_types`, `process_roles`, `process_role_members`. OpenAPI: validate, approve, publish, list versions, compare versions.
 
 **Tests**
 - Unit: one passing and one failing Blueprint per validation rule.
@@ -519,11 +519,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 9. Handle a failed step with its defined fallback.
 10. Build the inbox, form renderer, record page with a basic timeline, and record list with search and filters.
 
-**Services and folders.** `services/core` (runtime, records), `apps/web/features/inbox`, `apps/web/features/records`, `contracts/`.
+**Services and folders.** `services/core` (runtime, records), `apps/web/src/features/inbox`, `apps/web/src/features/records`, `contracts/`.
 
 **Prerequisites.** Phase 12.
 
-**Database and contract changes.** Tables in `core`: records, runs, run steps, tasks, comments, attachments. Indexes for the inbox and record filters. OpenAPI: records, tasks, runs and comments.
+**Database and contract changes.** Tables in `core`: `branches`, `records`, `record_links`, `runs`, `run_steps`, `tasks`, `task_assignments`, `comments`, `attachments`. Indexes for the inbox and record filters. OpenAPI: records, tasks, runs and comments.
 
 **Tests**
 - Runtime: each node type, illegal transitions, step failure and the recursion guard.
@@ -552,11 +552,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Build the approvals screen and show exception cases in the inbox.
 8. Let a process owner cancel a record with a reason. Stop its runs, tasks and timers in one transaction. Phase 20 adds the Finance approval for records with money received.
 
-**Services and folders.** `services/core` (runtime), `apps/web/features/inbox`, `apps/web/features/records`, `contracts/`.
+**Services and folders.** `services/core` (runtime), `apps/web/src/features/inbox`, `apps/web/src/features/records`, `contracts/`.
 
 **Prerequisites.** Phase 13.
 
-**Database and contract changes.** Tables in `core`: approvals, parallel branches, loop counters, parent and child runs, cases. OpenAPI: approve, reject, delegate, list cases.
+**Database and contract changes.** Tables in `core`: `approvals`, `run_counters` (loops and parallel joins), `cases`, `record_cancellations`. Parallel paths use `run_steps.branch_key`, and child runs use `runs.parent_run_id`. OpenAPI: approve, reject, delegate, list cases.
 
 **Tests**
 - Runtime: every join mode with branches finishing in any order, loop limits, nested sub-processes and cancelled parents.
@@ -583,11 +583,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Resume waiting runs after a restart and catch up on timers missed while offline.
 7. Show due times and SLA status in the inbox.
 
-**Services and folders.** `services/core` (runtime, scheduler), `apps/web/features/inbox`, `contracts/`.
+**Services and folders.** `services/core` (runtime, scheduler), `apps/web/src/features/inbox`, `contracts/`.
 
 **Prerequisites.** Phase 14.
 
-**Database and contract changes.** Tables in `core`: timers, event waits, schedules. SLA fields in the task API.
+**Database and contract changes.** Tables in `core`: `timers`, `event_waits`, `schedules`. SLA fields in the task API.
 
 **Tests**
 - Runtime: timers with a controllable clock, cancelled timers and waits whose event arrives early.
@@ -612,11 +612,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Require the owner's explicit approval to publish live.
 6. Offer an optional migration of open runs to the new version. Show a preview, and refuse runs whose current step no longer exists.
 
-**Services and folders.** `services/core` (blueprints, runtime), `apps/web/app/studio`, `contracts/`.
+**Services and folders.** `services/core` (blueprints, runtime), `apps/web/src/app/studio`, `contracts/`.
 
 **Prerequisites.** Phase 15.
 
-**Database and contract changes.** Test marker on runs, records, tasks and events. Migration log for runs. OpenAPI: start test case, advance test time, publish live, preview and run migration.
+**Database and contract changes.** Test marker on runs, records, tasks and events. Table in `core`: `run_migrations`. OpenAPI: start test case, advance test time, publish live, preview and run migration.
 
 **Tests**
 - Integration: test data never appears in live lists or exports.
@@ -643,11 +643,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Build the audit log view and export by date, process and record.
 7. Create future monthly partitions automatically.
 
-**Services and folders.** `services/core` (events, audit), `services/realtime`, `services/intelligence` (consumer base), `apps/web/features/records`, `apps/web/features/admin`, `contracts/`.
+**Services and folders.** `services/core` (events, audit), `services/realtime`, `services/intelligence` (consumer base), `apps/web/src/features/records`, `apps/web/src/features/admin`, `contracts/`.
 
 **Prerequisites.** Phase 15.
 
-**Database and contract changes.** Processed-message table per consuming service, and indexes for timeline, audit and replay. Message schemas for each domain event. OpenAPI: timeline, audit list and export.
+**Database and contract changes.** A `processed_messages` table for each consuming service, and indexes for timeline, audit and replay. Message schemas for each domain event. OpenAPI: timeline, audit list and export.
 
 **Tests**
 - Integration: each write creates exactly one matching event or none.
@@ -678,7 +678,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phase 17.
 
-**Database and contract changes.** Tables in `core`: notifications, preferences, delivery attempts, inbound addresses, inbound messages. OpenAPI: notifications, preferences and the inbound email webhook.
+**Database and contract changes.** Tables in `core`: `notifications`, `notification_preferences`, `email_deliveries`, `inbound_addresses`, `inbound_messages`. OpenAPI: notifications, preferences and the inbound email webhook.
 
 **Tests**
 - Integration: retries send no duplicate, and preferences are respected.
@@ -708,11 +708,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 10. Log inputs, output, reasoning summary and approver for each action.
 11. Show agent drafts with approve, edit and reject. Show token use and action counts to admins.
 
-**Services and folders.** `services/intelligence/agents`, `services/core` (runtime, agents), `apps/web/features/records`, `apps/web/features/admin`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/agents`, `services/core` (runtime, agents), `apps/web/src/features/records`, `apps/web/src/features/admin`, `contracts/`.
 
 **Prerequisites.** Phases 7 and 17.
 
-**Database and contract changes.** Tables in `core`: agents, agent actions, kill switches. Table in `intel`: embeddings. Messages: `agent.task.requested`, `agent.task.completed`. OpenAPI: agents, kill switch, review draft, token use.
+**Database and contract changes.** Tables in `core`: `agents`, `agent_actions`, `knowledge_articles`. The kill switches are `agents.disabled_at` and `tenants.agents_disabled_at`. Table in `intel`: `search_chunks` (with the embeddings). Messages: `agent.task.requested`, `agent.task.completed`. OpenAPI: agents, kill switch, review draft, token use.
 
 **Tests**
 - Unit: every autonomy level against every action type.
@@ -748,11 +748,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 9. Record proof of delivery on a phone.
 10. Rehearse with the process owner and record problems.
 
-**Services and folders.** Blueprint and seed data, `services/core` (records, signed links), `services/intelligence/agents`, `apps/web/app/portal`, `contracts/`.
+**Services and folders.** Blueprint and seed data, `services/core` (records, signed links), `services/intelligence/src/swift_lab_intelligence/agents`, `apps/web/src/app/portal`, `contracts/`.
 
 **Prerequisites.** Phases 16, 18 and 19.
 
-**Database and contract changes.** Tables in `core`: people, organisations, price lists, external access links. Seed data for the pilot. Held steps, started tasks and paused timers for cancellations. Public holidays and calendar exceptions. OpenAPI: signed-link access to one request, starting a task and the working calendar.
+**Database and contract changes.** Tables in `core`: `people`, `organisations`, `price_lists`, `price_items`, `access_links`. Seed data for the pilot. Held steps, started tasks and paused timers for cancellations. `public_holidays` and `calendar_exceptions`. OpenAPI: signed-link access to one request, starting a task and the working calendar.
 
 **Tests**
 - End to end: full payment, instalments, rejected quote, PO mismatch, overdue payment and failed delivery.
@@ -790,11 +790,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 11. Let Finance record a bank transfer or cash payment with method, reference, amount, date and a proof file. Add the payment files bucket, which only the payment service can use.
 12. Check the Paystack signature rule in `API.md` section 17.2 against Paystack's live documents.
 
-**Services and folders.** `services/payments`, `services/core` (payment port, runtime), `apps/web/app/portal`, `apps/web/features/records`, `contracts/`, `deploy/`.
+**Services and folders.** `services/payments`, `services/core` (payment port, runtime), `apps/web/src/app/portal`, `apps/web/src/features/records`, `contracts/`, `deploy/`.
 
 **Prerequisites.** Phase 20.
 
-**Database and contract changes.** Tables in `payments`: links, transactions, webhook log. Contracts: internal payment OpenAPI file and `payment.status.changed`. Money is integer kobo with a currency code.
+**Database and contract changes.** Tables in `payments`: `provider_accounts`, `payment_requests`, `checkout_links`, `transactions`, `proof_files`, `webhook_inbox`, `outbox`. Table in `core`: `payment_steps`. Contracts: internal payment OpenAPI file and `payment.status.changed`. Money is integer kobo with a currency code.
 
 **Tests**
 - Contract: the provider interface test suite passes with Paystack test mode.
@@ -822,11 +822,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Compare local transactions with provider records every day.
 5. Give Finance a mismatch report in the app.
 
-**Services and folders.** `services/payments`, `services/core`, `apps/web/features/admin`, `contracts/`.
+**Services and folders.** `services/payments`, `services/core`, `apps/web/src/features/admin`, `contracts/`.
 
 **Prerequisites.** Phase 21, and OPay access. If access is late, build reconciliation for Paystack and continue; phase 27 cannot finish until OPay is resolved.
 
-**Database and contract changes.** Tables in `payments`: reconciliation runs and mismatches. Internal API: provider list and mismatch report.
+**Database and contract changes.** Tables in `payments`: `reconciliation_runs`, `reconciliation_items`. Internal API: provider list and mismatch report.
 
 **Tests**
 - Contract: OPay passes the same suite as Paystack.
@@ -853,11 +853,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 7. Export tables and reports to Excel and CSV, with protection against formula injection.
 8. Choose the charting library (section 5, item 12).
 
-**Services and folders.** `services/intelligence/analytics`, `services/core` (dashboards, export), `apps/web/features/dashboards`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/analytics`, `services/core` (dashboards, export), `apps/web/src/features/dashboards`, `contracts/`.
 
 **Prerequisites.** Phases 17 and 20.
 
-**Database and contract changes.** Tables in `analytics`: KPI results. KPI definitions and targets in `core`. Read-only rights as in Backend SRS section 8. OpenAPI: dashboards, KPIs and exports.
+**Database and contract changes.** Table in `analytics`: `kpi_results`. Table in `core`: `kpi_definitions` (with targets). Read-only rights as in Backend SRS section 8. OpenAPI: dashboards, KPIs and exports.
 
 **Tests**
 - Unit: durations, rates, open items and time-zone boundaries.
@@ -883,11 +883,11 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 5. Show "not enough data" when a process has too few completed runs.
 6. Limit results about individual people to permitted roles.
 
-**Services and folders.** `services/intelligence/analytics`, `services/core`, `apps/web/app/studio`, `contracts/`.
+**Services and folders.** `services/intelligence/src/swift_lab_intelligence/analytics`, `services/core`, `apps/web/src/app/studio`, `contracts/`.
 
 **Prerequisites.** Phase 23.
 
-**Database and contract changes.** Tables in `analytics`: conformance results, deviations, waiting times. OpenAPI: insights.
+**Database and contract changes.** Tables in `analytics`: `run_conformance`, `deviations`, `step_times`. OpenAPI: insights.
 
 **Tests**
 - Accuracy: made-up event logs with known deviations give the expected results, including parallel paths and allowed loops.
@@ -913,7 +913,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Apply the tenant's logo and company name. Colours come from the fixed Swift Lab theme.
 7. Tune load time and data use for slow connections.
 
-**Services and folders.** `apps/web/app/portal`, `apps/web/features/portal`, `apps/web/lib/theme`, `services/core` (auth, records), `contracts/`.
+**Services and folders.** `apps/web/src/app/portal`, `apps/web/src/features/portal`, `apps/web/src/lib/theme`, `services/core` (auth, records), `contracts/`.
 
 **Prerequisites.** Phases 20 and 21.
 
@@ -982,7 +982,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phases 22, 24 and 26, and the cloud provider decision.
 
-**Database and contract changes.** Tables for consent, data requests and operator access. Indexes from load-test results. OpenAPI: data export and deletion requests.
+**Database and contract changes.** Tables in `core`: `consents`, `data_requests`, `operators`, `operator_access`. Indexes from load-test results. OpenAPI: data export and deletion requests.
 
 **Tests**
 - Security: all suites above, plus an independent review where the budget allows.
@@ -1132,7 +1132,7 @@ Security (`BE-SEC-`) and non-functional (`NFR-`, `BE-NFR-`, `FE-NFR-`) requireme
 
 ## 7. Recommended first task
 
-**Create the PRD, on a branch named `docs/prd`.**
+**Create the PRD, on a branch named `docs/prd`.** Done on 25 December 2026. Phase 1 comes next.
 
 1. Initialise Git in the repository and commit the current files unchanged, so nothing can be lost.
 2. Move the six prompts to `docs/prompts/`.
