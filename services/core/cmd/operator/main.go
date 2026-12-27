@@ -17,6 +17,7 @@ import (
 
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/email"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
+	authdomain "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
 	authservices "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
 	tenantservices "github.com/swift-lab/swift-lab/services/core/internal/modules/tenants/services"
@@ -26,7 +27,13 @@ import (
 const usage = `Usage:
   operator create-workspace   Create a workspace and invite its first admin
   operator invite-admin-again Send a new link to an admin who has not accepted
+  operator reset-two-factor   Reset two-factor sign-in of a workspace's only admin
 Add -h to a command to see its options.`
+
+type modules struct {
+	workspaces *tenantservices.Workspaces
+	accounts   *authservices.Accounts
+}
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
@@ -45,7 +52,8 @@ func run(arguments []string, output io.Writer) error {
 	operator := flags.String("operator", "", "your operator ID")
 	var workspace tenantservices.NewWorkspace
 	var tenant string
-	var act func(context.Context, *tenantservices.Workspaces, uuid.UUID) error
+	var act func(context.Context, modules, uuid.UUID) error
+	done := "Done. The invitation was sent."
 
 	switch arguments[0] {
 	case "create-workspace":
@@ -58,8 +66,8 @@ func run(arguments []string, output io.Writer) error {
 		flags.Int64Var(&workspace.MonthlyTokens, "monthly-tokens", 0, "AI token budget per month")
 		flags.StringVar(&workspace.AdminName, "admin-name", "", "name of the first admin")
 		flags.StringVar(&workspace.AdminEmail, "admin-email", "", "email of the first admin")
-		act = func(ctx context.Context, workspaces *tenantservices.Workspaces, operatorID uuid.UUID) error {
-			id, err := workspaces.Create(ctx, operatorID, workspace)
+		act = func(ctx context.Context, in modules, operatorID uuid.UUID) error {
+			id, err := in.workspaces.Create(ctx, operatorID, workspace)
 			if id != uuid.Nil() {
 				_, _ = fmt.Fprintln(output, "Workspace ID:", id)
 			}
@@ -68,12 +76,27 @@ func run(arguments []string, output io.Writer) error {
 	case "invite-admin-again":
 		flags.StringVar(&tenant, "workspace", "", "workspace ID")
 		flags.StringVar(&workspace.AdminEmail, "admin-email", "", "email of the admin")
-		act = func(ctx context.Context, workspaces *tenantservices.Workspaces, operatorID uuid.UUID) error {
+		act = func(ctx context.Context, in modules, operatorID uuid.UUID) error {
 			id, err := uuid.Parse(tenant)
 			if err != nil {
 				return errors.New("-workspace needs a workspace ID")
 			}
-			return workspaces.InviteAdminAgain(ctx, operatorID, id, workspace.AdminEmail)
+			return in.workspaces.InviteAdminAgain(ctx, operatorID, id, workspace.AdminEmail)
+		}
+	case "reset-two-factor":
+		flags.StringVar(&tenant, "workspace", "", "workspace ID")
+		flags.StringVar(&workspace.AdminEmail, "admin-email", "", "email of the admin")
+		identityChecked := flags.Bool("identity-checked", false, "you have checked who is asking")
+		done = "Done. The admin sets up two-factor sign-in again at the next sign-in."
+		act = func(ctx context.Context, in modules, operatorID uuid.UUID) error {
+			id, err := uuid.Parse(tenant)
+			if err != nil {
+				return errors.New("-workspace needs a workspace ID")
+			}
+			if !*identityChecked {
+				return errors.New("check the person's identity first, then add -identity-checked")
+			}
+			return in.accounts.ResetLastAdmin(ctx, operatorID, id, workspace.AdminEmail)
 		}
 	default:
 		return errors.New(usage)
@@ -85,7 +108,7 @@ func run(arguments []string, output io.Writer) error {
 		return fmt.Errorf("unexpected %q", flags.Arg(0))
 	}
 
-	settings, err := platform.RequireSettings("APP_ENV", "DATABASE_URL", "PUBLIC_URL", "OPERATOR_IDS", "DEV_SMTP_ADDR")
+	settings, err := platform.RequireSettings("APP_ENV", "DATABASE_URL", "PUBLIC_URL", "OPERATOR_IDS", "DEV_SMTP_ADDR", "TOTP_ENCRYPTION_KEY")
 	if err != nil {
 		return err
 	}
@@ -101,6 +124,10 @@ func run(arguments []string, output io.Writer) error {
 	if err != nil {
 		return err
 	}
+	secrets, err := authdomain.NewSecretBox(settings["TOTP_ENCRYPTION_KEY"])
+	if err != nil {
+		return fmt.Errorf("read TOTP_ENCRYPTION_KEY: %w", err)
+	}
 	database, err := postgres.Open(ctx, settings["DATABASE_URL"])
 	if err != nil {
 		return err
@@ -110,10 +137,13 @@ func run(arguments []string, output io.Writer) error {
 	clock := platform.SystemClock{}
 	events := eventservices.NewRecorder(clock)
 	invitations := authservices.NewInvitations(clock, events, settings["PUBLIC_URL"])
-	if err := act(ctx, tenantservices.NewWorkspaces(database, events, invitations, mailer), operatorID); err != nil {
+	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, settings["PUBLIC_URL"], platform.NewLogger(os.Stderr, "operator"))
+	defer accounts.Close()
+	workspaces := tenantservices.NewWorkspaces(database, events, invitations, mailer)
+	if err := act(ctx, modules{workspaces, accounts}, operatorID); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(output, "Done. The invitation was sent.")
+	_, _ = fmt.Fprintln(output, done)
 	return nil
 }
 

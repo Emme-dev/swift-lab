@@ -36,6 +36,7 @@ services:
     environment:
       DATABASE_URL: postgres://swiftlab_core:${DB_CORE_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
       OWNER_DATABASE_URL: postgres://swiftlab_core_owner:${DB_CORE_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
       # Only this test signs in as every database user. The passwords are throwaway.
       DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
       DB_CORE_PASSWORD: ${DB_CORE_PASSWORD:-}

@@ -256,8 +256,11 @@ export interface components {
         Error: {
             /**
              * @description Never changes its meaning. New codes may be added.
+             * @example bad_request
              * @example validation_failed
              * @example not_signed_in
+             * @example sign_in_failed
+             * @example link_not_valid
              * @example session_expired
              * @example not_allowed
              * @example segregation_of_duties

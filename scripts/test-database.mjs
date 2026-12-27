@@ -81,7 +81,7 @@ await run(async () => {
   compose(["--profile", "test", "build", "test-intelligence-database"], {
     quiet: true,
   });
-  compose(["up", "--detach", "--wait", "postgres"], { quiet: true });
+  compose(["up", "--detach", "--wait", "postgres", "redis"], { quiet: true });
 
   step("Run every migration, one at a time");
   const before = new Map();

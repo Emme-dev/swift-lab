@@ -20,6 +20,7 @@ var platformTables = []string{"core.schema_migrations", "intel.alembic_version",
 // The only policies besides tenant_isolation (DB-19).
 var finderPolicies = map[string]string{
 	"events.outbox": "find_unpublished PERMISSIVE SELECT {swiftlab_core_finder} USING ((published_at IS NULL) AND (failed_at IS NULL)) CHECK none",
+	"core.tenants":  "find_tenant_by_slug PERMISSIVE SELECT {swiftlab_core_finder} USING (status <> 'suspended'::text) CHECK none",
 }
 
 // Every right that a user has on a table it does not own.
@@ -36,6 +37,13 @@ var tableRights = []string{
 	"swiftlab_core INSERT core.one_time_tokens",
 	"swiftlab_core SELECT core.one_time_tokens",
 	"swiftlab_core UPDATE(expires_at,updated_at,used_at) core.one_time_tokens",
+	"swiftlab_core INSERT core.sessions",
+	"swiftlab_core SELECT core.sessions",
+	"swiftlab_core UPDATE core.sessions",
+	"swiftlab_core DELETE core.recovery_codes",
+	"swiftlab_core INSERT core.recovery_codes",
+	"swiftlab_core SELECT core.recovery_codes",
+	"swiftlab_core UPDATE(updated_at,used_at) core.recovery_codes",
 	"swiftlab_core INSERT core.tenants",
 	"swiftlab_core INSERT events.event_log",
 	"swiftlab_core INSERT events.outbox",
@@ -45,10 +53,12 @@ var tableRights = []string{
 	"swiftlab_core UPDATE core.tenants",
 	"swiftlab_core UPDATE(attempts,failed_at,next_attempt_at,published_at,updated_at) events.outbox",
 	"swiftlab_core_finder SELECT(failed_at,id,next_attempt_at,published_at,tenant_id) events.outbox",
+	"swiftlab_core_finder SELECT(id,slug,status) core.tenants",
 }
 
 // Functions that run with the rights of their owner, and who may run them.
 var definerFunctions = []string{
+	"core.find_tenant_by_slug(text) as swiftlab_core_finder for swiftlab_core_dispatch",
 	"events.find_unpublished(integer) as swiftlab_core_finder for swiftlab_core_dispatch",
 	"events.prepare_event_partitions() as swiftlab_core_owner for swiftlab_core",
 }

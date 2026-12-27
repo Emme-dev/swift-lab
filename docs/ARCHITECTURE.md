@@ -1,6 +1,6 @@
 # Swift Lab: Architecture
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026, and AD-28 on 27 December 2026.
 **Based on:** `docs/PRD.md` and `docs/DESIGN.md` (both approved), and the Backend and Frontend SRS in `docs/source/`.
 
 This document says how Swift Lab is built: which services exist, what each one owns and how they work together. Tables and columns belong in `DATABASE.md`. Endpoints and message fields belong in `API.md`. If this document conflicts with the PRD, the PRD wins.
@@ -379,9 +379,10 @@ Authentication is built into the core (AD-10).
 | Topic | Rule |
 | --- | --- |
 | Methods | Email and password, plus a one-time code (TOTP). Google and Microsoft through OpenID Connect |
-| Two-factor | Required for tenant admins, including those using Google or Microsoft. Available to everyone |
+| Two-factor | Required for tenant admins, including those using Google or Microsoft. Available to everyone. Ten recovery codes help after a lost phone |
 | Passwords | Hashed with Argon2id. Repeated failures lock the account for a time |
-| Access token | Signed, valid for 10 minutes, in an HTTP-only cookie |
+| Workspace | Sign-in asks for the workspace address first. Accounts are looked up only inside that tenant |
+| Access token | Random, stored only as a hash, valid for 10 minutes, in an HTTP-only cookie |
 | Refresh token | Replaced at each use, stored only as a hash. Reusing an old one ends the session |
 | Ending a session | Takes effect at once, because the core checks the session on every request |
 | Inactivity | Sign-out after 60 minutes idle and 12 hours in total, with a warning one minute before |
@@ -544,7 +545,7 @@ Settings come from environment variables, checked at start-up. Each service has 
 | Service | Settings |
 | --- | --- |
 | All | Environment name, log level, telemetry address |
-| Core | Listening address, database, NATS, Redis, storage, ClamAV, public address, signing keys, Google and Microsoft sign-in, email, payments address and token |
+| Core | Listening address, database, NATS, Redis, storage, ClamAV, public address, two-factor encryption key, real-time signing key, Google and Microsoft sign-in, email, payments address and token |
 | Intelligence | Database, NATS, AI file areas, AI provider keys, approved providers, model preferences, limits |
 | Payments | Two listening addresses, database, NATS, its own storage account, ClamAV, service token, provider keys and webhook secrets |
 | Real-time | Listening address, NATS, public key for tokens |
@@ -687,6 +688,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-25 | Business amounts are core data for people. Payment details never leave payments, and intelligence receives no amounts at all | People need amounts to work. AI does not (API-10) |
 | AD-26 | Conditions can compare two fields, decision paths and late steps can open a case for a named role, and a record's state changes when its step starts | The hand-made Blueprint could not say that a purchase order total must equal the quote, or open a case on a mismatch, and the documents did not say when the state changes |
 | AD-27 | `asyncpg` connects Python to PostgreSQL | Works with SQLAlchemy and Alembic, and its Apache-2.0 licence sets no conditions on our code. The main alternative, `psycopg`, is LGPL-3.0 |
+| AD-28 | Sessions use random tokens checked in the database, not signed ones | The core reads the session on every request anyway. Ending it works at once, and there is no key to protect (API-20) |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 

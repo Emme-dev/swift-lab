@@ -15,25 +15,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check email and password */
+        /**
+         * Check workspace, email and password
+         * @description Every refusal has the code sign_in_failed and the same message, whether the workspace, the email or the password is wrong, or the account is locked.
+         */
         post: operations["signIn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/workspace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Choose one of several workspaces */
-        post: operations["chooseWorkspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -51,6 +37,23 @@ export interface paths {
         put?: never;
         /** Send the one-time code */
         post: operations["verifyTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use a recovery code instead of the one-time code */
+        post: operations["useRecoveryCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2182,6 +2185,8 @@ export interface components {
          * @example PT24H
          */
         Duration: string;
+        /** @description The workspace's own address, such as acme-foods. */
+        WorkspaceAddress: string;
         Email: string;
         ErrorDetail: {
             field?: string;
@@ -2192,8 +2197,11 @@ export interface components {
         Error: {
             /**
              * @description Never changes its meaning. New codes may be added.
+             * @example bad_request
              * @example validation_failed
              * @example not_signed_in
+             * @example sign_in_failed
+             * @example link_not_valid
              * @example session_expired
              * @example not_allowed
              * @example segregation_of_duties
@@ -2234,8 +2242,13 @@ export interface components {
         };
         SignInResult: {
             /** @enum {string} */
-            status: "signed_in" | "choose_workspace" | "two_factor_required" | "two_factor_setup_required";
-            workspaces?: components["schemas"]["Ref"][];
+            status: "signed_in" | "two_factor_required" | "two_factor_setup_required";
+        };
+        /** @description Shown once. Each recovery code works one time. */
+        TwoFactorConfirmed: {
+            /** @enum {string} */
+            status: "signed_in";
+            recoveryCodes: string[];
         };
         Session: {
             user: {
@@ -3199,6 +3212,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    workspace: components["schemas"]["WorkspaceAddress"];
                     email: components["schemas"]["Email"];
                     password: string;
                 };
@@ -3222,7 +3236,7 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
-    chooseWorkspace: {
+    verifyTwoFactor: {
         parameters: {
             query?: never;
             header?: never;
@@ -3232,7 +3246,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    workspaceId: components["schemas"]["Uuid"];
+                    code: string;
                 };
             };
         };
@@ -3248,14 +3262,13 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
         };
     };
-    verifyTwoFactor: {
+    useRecoveryCode: {
         parameters: {
             query?: never;
             header?: never;
@@ -3265,7 +3278,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    code: string;
+                    recoveryCode: string;
                 };
             };
         };
@@ -3307,6 +3320,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
@@ -3333,11 +3347,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SignInResult"];
+                    "application/json": components["schemas"]["TwoFactorConfirmed"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
@@ -3492,6 +3507,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    workspace: components["schemas"]["WorkspaceAddress"];
                     email: components["schemas"]["Email"];
                 };
             };

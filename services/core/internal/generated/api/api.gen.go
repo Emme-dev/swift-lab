@@ -904,22 +904,19 @@ func (e SettingsPlan) Valid() bool {
 
 // Defines values for SignInResultStatus.
 const (
-	ChooseWorkspace        SignInResultStatus = "choose_workspace"
-	SignedIn               SignInResultStatus = "signed_in"
-	TwoFactorRequired      SignInResultStatus = "two_factor_required"
-	TwoFactorSetupRequired SignInResultStatus = "two_factor_setup_required"
+	SignInResultStatusSignedIn               SignInResultStatus = "signed_in"
+	SignInResultStatusTwoFactorRequired      SignInResultStatus = "two_factor_required"
+	SignInResultStatusTwoFactorSetupRequired SignInResultStatus = "two_factor_setup_required"
 )
 
 // Valid indicates whether the value is a known member of the SignInResultStatus enum.
 func (e SignInResultStatus) Valid() bool {
 	switch e {
-	case ChooseWorkspace:
+	case SignInResultStatusSignedIn:
 		return true
-	case SignedIn:
+	case SignInResultStatusTwoFactorRequired:
 		return true
-	case TwoFactorRequired:
-		return true
-	case TwoFactorSetupRequired:
+	case SignInResultStatusTwoFactorSetupRequired:
 		return true
 	default:
 		return false
@@ -1139,6 +1136,21 @@ func (e TimelineEntryKind) Valid() bool {
 	case TimelineEntryKindComment:
 		return true
 	case TimelineEntryKindDocument:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TwoFactorConfirmedStatus.
+const (
+	TwoFactorConfirmedStatusSignedIn TwoFactorConfirmedStatus = "signed_in"
+)
+
+// Valid indicates whether the value is a known member of the TwoFactorConfirmedStatus enum.
+func (e TwoFactorConfirmedStatus) Valid() bool {
+	switch e {
+	case TwoFactorConfirmedStatusSignedIn:
 		return true
 	default:
 		return false
@@ -2537,7 +2549,7 @@ type Email = string
 type Error struct {
 	// Code Never changes its meaning. New codes may be added.
 	//
-	// Examples: validation_failed, not_signed_in, session_expired, not_allowed, segregation_of_duties, two_factor_required, not_found, stale_version, already_done, finance_approval_required, step_held, invalid_state, draft_exists, request_in_progress, idempotency_key_reused, file_type_not_allowed, file_infected, file_changed, file_too_large, export_too_large, rate_limited, dependency_unavailable, internal_error
+	// Examples: bad_request, validation_failed, not_signed_in, sign_in_failed, link_not_valid, session_expired, not_allowed, segregation_of_duties, two_factor_required, not_found, stale_version, already_done, finance_approval_required, step_held, invalid_state, draft_exists, request_in_progress, idempotency_key_reused, file_type_not_allowed, file_infected, file_changed, file_too_large, export_too_large, rate_limited, dependency_unavailable, internal_error
 	Code    string        `json:"code"`
 	Details []ErrorDetail `json:"details"`
 
@@ -3130,8 +3142,7 @@ type SettingsPlan string
 
 // SignInResult defines model for SignInResult.
 type SignInResult struct {
-	Status     SignInResultStatus `json:"status"`
-	Workspaces *[]Ref             `json:"workspaces,omitempty"`
+	Status SignInResultStatus `json:"status"`
 }
 
 // SignInResultStatus defines model for SignInResult.Status.
@@ -3322,6 +3333,15 @@ type TimelineEntry struct {
 // TimelineEntryKind defines model for TimelineEntry.Kind.
 type TimelineEntryKind string
 
+// TwoFactorConfirmed Shown once. Each recovery code works one time.
+type TwoFactorConfirmed struct {
+	RecoveryCodes []string                 `json:"recoveryCodes"`
+	Status        TwoFactorConfirmedStatus `json:"status"`
+}
+
+// TwoFactorConfirmedStatus defines model for TwoFactorConfirmed.Status.
+type TwoFactorConfirmedStatus string
+
 // TwoFactorSetup Shown once.
 type TwoFactorSetup struct {
 	OtpauthUri string `json:"otpauthUri"`
@@ -3461,6 +3481,9 @@ type WorkingDay struct {
 
 // WorkingDayWeekday defines model for WorkingDay.Weekday.
 type WorkingDayWeekday string
+
+// WorkspaceAddress The workspace's own address, such as acme-foods.
+type WorkspaceAddress = string
 
 // Cursor defines model for Cursor.
 type Cursor = string
@@ -3634,6 +3657,9 @@ type AcceptInvitationJSONBody struct {
 // RequestPasswordResetJSONBody defines body for RequestPasswordReset for application/json ContentType.
 type RequestPasswordResetJSONBody struct {
 	Email Email `json:"email"`
+
+	// Workspace The workspace's own address, such as acme-foods.
+	Workspace WorkspaceAddress `json:"workspace"`
 }
 
 // ConfirmPasswordResetJSONBody defines body for ConfirmPasswordReset for application/json ContentType.
@@ -3646,6 +3672,9 @@ type ConfirmPasswordResetJSONBody struct {
 type SignInJSONBody struct {
 	Email    Email  `json:"email"`
 	Password string `json:"password"`
+
+	// Workspace The workspace's own address, such as acme-foods.
+	Workspace WorkspaceAddress `json:"workspace"`
 }
 
 // SignOutJSONBody defines body for SignOut for application/json ContentType.
@@ -3663,10 +3692,9 @@ type ConfirmTwoFactorSetupJSONBody struct {
 	Code string `json:"code"`
 }
 
-// ChooseWorkspaceJSONBody defines body for ChooseWorkspace for application/json ContentType.
-type ChooseWorkspaceJSONBody struct {
-	// WorkspaceId Example: 00000000-0000-4000-8000-000000000001
-	WorkspaceId Uuid `json:"workspaceId"`
+// UseRecoveryCodeJSONBody defines body for UseRecoveryCode for application/json ContentType.
+type UseRecoveryCodeJSONBody struct {
+	RecoveryCode string `json:"recoveryCode"`
 }
 
 // FinishProviderSignInParams defines parameters for FinishProviderSignIn.
@@ -4963,8 +4991,8 @@ type VerifyTwoFactorJSONRequestBody VerifyTwoFactorJSONBody
 // ConfirmTwoFactorSetupJSONRequestBody defines body for ConfirmTwoFactorSetup for application/json ContentType.
 type ConfirmTwoFactorSetupJSONRequestBody ConfirmTwoFactorSetupJSONBody
 
-// ChooseWorkspaceJSONRequestBody defines body for ChooseWorkspace for application/json ContentType.
-type ChooseWorkspaceJSONRequestBody ChooseWorkspaceJSONBody
+// UseRecoveryCodeJSONRequestBody defines body for UseRecoveryCode for application/json ContentType.
+type UseRecoveryCodeJSONRequestBody UseRecoveryCodeJSONBody
 
 // CreateBranchJSONRequestBody defines body for CreateBranch for application/json ContentType.
 type CreateBranchJSONRequestBody CreateBranchJSONBody

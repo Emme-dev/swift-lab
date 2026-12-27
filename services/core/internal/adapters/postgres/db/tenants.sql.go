@@ -40,6 +40,17 @@ func (q *Queries) AddTenant(ctx context.Context, arg AddTenantParams) error {
 	return err
 }
 
+const findTenantBySlug = `-- name: FindTenantBySlug :one
+SELECT coalesce(core.find_tenant_by_slug($1)::text, '')::text AS id
+`
+
+func (q *Queries) FindTenantBySlug(ctx context.Context, slug string) (string, error) {
+	row := q.db.QueryRow(ctx, findTenantBySlug, slug)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getTenantName = `-- name: GetTenantName :one
 SELECT name FROM core.tenants WHERE id = $1
 `

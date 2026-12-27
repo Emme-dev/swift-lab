@@ -490,7 +490,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 
 | Screen | Pattern |
 | --- | --- |
-| Sign-in | One narrow column. Email and password, then the code, or a Google or Microsoft button. Never say which part was wrong |
+| Sign-in | One narrow column. The workspace address first, remembered in the browser. Then email and password, then the code, or a Google or Microsoft button. Never say which part was wrong |
 | Task inbox | List of task cards with tabs for "To do" and "Done". Filters for process and status |
 | Record page | Header with state and next actions. Fields and documents in the main column, with the timeline beside it. On phones, the next action comes first, then fields, then the timeline |
 | Record list | Table with saved filters in the URL, and export for users who may do so |

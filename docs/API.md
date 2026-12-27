@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-18 were added on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-22 were added on 27 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -98,8 +98,11 @@ Every error has the same shape:
 
 | Code | Status | Meaning |
 | --- | --- | --- |
+| `bad_request` | 400 | The request cannot be read, or did not come from our own pages |
 | `validation_failed` | 422 | One or more fields are wrong |
 | `not_signed_in`, `session_expired` | 401 | Go to sign-in and keep unsaved input |
+| `sign_in_failed` | 401 | Something entered at sign-in is wrong, or the account is locked. Never says which |
+| `link_not_valid` | 422 | A reset link has expired or was used |
 | `not_allowed` | 403 | The role does not allow it |
 | `segregation_of_duties` | 403 | This person did an earlier step that excludes them |
 | `two_factor_required` | 403 | A tenant admin has not set up two-factor sign-in |
@@ -208,38 +211,38 @@ Requirements: FR-TEN-01, FR-TEN-06, BE-TEN-01 to BE-TEN-03, BE-SEC-02, FE-AUTH-0
 
 | Cookie | Holds | Lasts | Sent to |
 | --- | --- | --- | --- |
-| `__Host-sl_access` | Signed access token | 10 minutes | Whole site |
+| `__Host-sl_access` | Random access token | 10 minutes | Whole site |
 | `__Secure-sl_refresh` | Refresh token | 60 minutes idle, 12 hours in total | `/api/v1/auth` |
 | `__Secure-sl_challenge` | Password accepted, next step still needed | 5 minutes | `/api/v1/auth` |
 | `__Secure-sl_live` | Signed real-time token | 60 seconds | `/live` |
 | `__Host-sl_link` | Signed-link secret | Until the link expires | Whole site |
 
-All are HTTP-only, secure and limited to this site. No token is ever returned in a response body.
+All are HTTP-only, secure and limited to this site. The access, refresh and challenge tokens are the tenant ID and 32 random bytes. The core stores only their hashes and checks them in the database on every request (API-20). No token is ever returned in a response body.
 
 ### 4.2 Endpoints
 
 | Endpoint | Phase | Purpose | Who | Request | Response |
 | --- | --- | --- | --- | --- | --- |
-| `POST /auth/sign-in` | 3 | Check email and password | Public | `email`, `password` | `SignInResult` |
-| `POST /auth/workspace` | 3 | Choose one of several workspaces | Challenge | `workspaceId` | `SignInResult` |
+| `POST /auth/sign-in` | 3 | Check workspace, email and password | Public | `workspace`, `email`, `password` | `SignInResult` |
 | `POST /auth/two-factor` | 3 | Send the one-time code | Challenge | `code` | `SignInResult` |
+| `POST /auth/two-factor/recovery` | 3 | Use a recovery code instead | Challenge | `recoveryCode` | `SignInResult` |
 | `POST /auth/two-factor/setup` | 3 | Start two-factor set-up | Challenge or signed in | none | `secret`, `otpauthUri`. Shown once |
-| `POST /auth/two-factor/confirm` | 3 | Finish set-up with a first code | Challenge or signed in | `code` | `SignInResult` |
+| `POST /auth/two-factor/confirm` | 3 | Finish set-up with a first code | Challenge or signed in | `code` | `TwoFactorConfirmed`. Shown once |
 | `GET /auth/{provider}/start` | 3 | Go to Google or Microsoft | Public | Query `returnPath` | Redirect |
 | `GET /auth/{provider}/callback` | 3 | Return from Google or Microsoft | Public | Set by the provider | Redirect |
 | `POST /auth/refresh` | 3 | Renew the session | Refresh cookie | none | `Session` |
 | `GET /auth/session` | 3 | Current user, roles, tenant and time left | Signed in, Client | none | `Session` |
 | `POST /auth/sign-out` | 3 | End this session or all of them | Signed in, Client | `everywhere` | 204 |
-| `POST /auth/password-reset` | 3 | Ask for a reset email | Public | `email` | 202, always the same |
+| `POST /auth/password-reset` | 3 | Ask for a reset email | Public | `workspace`, `email` | 202, always the same |
 | `POST /auth/password-reset/confirm` | 3 | Set a new password. Ends all sessions | Public | `token`, `newPassword` | 204 |
 | `GET /auth/invitations/{token}` | 3 | Show who invited the person | Public | none | `companyName`, `email` |
 | `POST /auth/invitations/{token}/accept` | 3 | Accept, with a password. Google or Microsoft users start at `/auth/{provider}/start` instead | Public | `name`, `password` | `SignInResult` |
 
 ```ts
 SignInResult = {
-  status: "signed_in" | "choose_workspace" | "two_factor_required" | "two_factor_setup_required",
-  workspaces?: [{ id, name }]        // only for choose_workspace
+  status: "signed_in" | "two_factor_required" | "two_factor_setup_required"
 }
+TwoFactorConfirmed = { status: "signed_in", recoveryCodes }   // ten codes
 Session = {
   user: { id, name, email, kind, timeZone },
   tenant: { id, name, logoUrl? },
@@ -249,14 +252,16 @@ Session = {
 }
 ```
 
-- **Same answer for everyone.** Sign-in and password reset never reveal whether an email exists. A wrong password, an unknown email and a locked account give the same message and take similar time.
-- **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. The user is told by email.
+- **Workspace first.** The sign-in page asks for the workspace address first and remembers it in the browser. Every account is then looked up inside that workspace only (API-19).
+- **Same answer for everyone.** Sign-in and password reset never reveal whether a workspace or an email exists. An unknown workspace, an unknown email, a wrong password and a locked account give the same message and take similar time. The work of a password reset starts after the answer.
+- **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. Both count together, and only a complete sign-in or a password reset starts the count again. The user is told by email.
+- **Codes.** A one-time code works once. Set-up shows ten recovery codes, once. Each works one time, and only a hash is stored.
 - **New workspaces.** There is no endpoint for this in the MVP (API-2). A Swift Lab operator runs a recorded command with the company name, workspace address, industry, country, data region, monthly token budget, and the admin's name and email. The command accepts only operator IDs from a configured list, and every event it causes holds that ID (API-16). It creates the workspace on the free `pilot` plan and sends the first admin an invitation. The admin accepts it like any other invitation and must set up two-factor sign-in. An invitation that is not accepted expires after 7 days, and the operator can send it again.
 - **Links in email.** An invitation lasts 7 days and a password reset 1 hour. Each works once, and a new one ends the earlier ones. Only a hash is stored. An invitation opens `/invitation#<token>` in the web app: browsers never send the part after `#`, so the token stays out of server logs (API-17).
 - **Several tabs.** Using an old refresh token ends the session, so the web app lets only one tab refresh at a time.
 - **Idle time.** `GET /auth/session` and automatic checks do not count as activity. Otherwise an open tab would never sign out.
 - **Return paths.** `returnPath` must be a path on our own site. Anything else is ignored.
-- **Lost phone.** A tenant admin resets a colleague's two-factor sign-in. If the only admin loses theirs, a Swift Lab operator helps after checking identity.
+- **Lost phone.** A person uses a recovery code. Without one, a tenant admin resets a colleague's two-factor sign-in, but never their own. If no other admin with two-factor sign-in is left, a Swift Lab operator resets it with a recorded command, after checking identity (API-21). A reset removes the recovery codes and ends every session. Every reset and every used recovery code is an event.
 
 ## 5. Tenant, users and settings
 
@@ -951,9 +956,9 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Reads | 300 a minute | User or signed link |
 | Changes | 60 a minute | User or signed link |
 | All requests | 3,000 a minute | Tenant |
-| Sign-in, codes | 10 in 15 minutes | Email |
+| Sign-in, codes | 10 in 15 minutes | Email in a workspace, or one sign-in for its codes |
 | Sign-in, codes | 60 in 15 minutes | Network address |
-| Password reset, link renewal | 3 an hour | Email or link |
+| Password reset, link renewal | 3 an hour | Email in a workspace, or link |
 | Opening signed links | 30 in 15 minutes | Network address |
 | Search | 60 a minute | User |
 | File uploads | 60 an hour | User or signed link |
@@ -963,7 +968,8 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Live connections | 5 at once | User |
 | Webhooks | 600 a minute | Provider |
 
-- Offices often share one network address, so address limits are looser than account limits.
+- Offices often share one network address, so address limits are looser than account limits. Opening an invitation and setting a new password count towards the sign-in limit of the address.
+- The address is the one that connects to the core. A forwarded address is trusted only when `TRUST_FORWARDED_ADDRESS` is on, and then only the last one, which our own forwarding layer wrote (API-22).
 - A tenant that reaches its limit does not slow other tenants.
 - AI use is limited by the token budget, not here.
 - If Redis is down, sign-in, codes, resets and signed links use a stricter limit in memory. Other limits are skipped and an alert is raised.
@@ -1026,8 +1032,8 @@ Names only. Every variable is required unless marked "optional", and a missing o
 | `NATS_URL` | Queue, with the core's account | Now | Yes |
 | `REDIS_URL` | Cache and limits | 3 | Yes |
 | `PUBLIC_URL` | Our public address, for links and the origin check | 3 | |
-| `SESSION_SIGNING_KEY` | Signs access tokens | 3 | Yes |
-| `TOTP_ENCRYPTION_KEY` | Encrypts two-factor secrets | 3 | Yes |
+| `TOTP_ENCRYPTION_KEY` | Encrypts two-factor secrets. 64 hexadecimal characters | 3 | Yes |
+| `TRUST_FORWARDED_ADDRESS` | Optional, off by default. `true` only when every request passes through our own forwarding layer | 3 | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | 3 | Yes |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Microsoft sign-in | 3 | Yes |
 | `S3_ENDPOINT`, `S3_REGION` | Storage | 4 | |
@@ -1151,5 +1157,9 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-16 | The operator command accepts only operator IDs from a configured list, and records the ID in its events. The operator types the workspace address | Operator accounts come in phase 27, and every new workspace must be traceable to a person |
 | API-17 | Invitation links last 7 days and reset links 1 hour. They work once, are stored only as hashes, and are never logged | A leaked database or log cannot be used to take over an account |
 | API-18 | Until phase 18, email goes to a test inbox that works only in development. It is sent after the change is saved. If that fails, the invitation can be sent again | Real email needs a provider, and a lost email must not undo the workspace |
+| API-19 | Sign-in starts with the workspace address. There is no list of workspaces to choose from | Accounts are never searched across tenants, and nobody can learn which emails exist |
+| API-20 | Access, refresh and challenge tokens are random and checked in the database. Nothing is signed | Ending a session works at once, and there is no signing key to protect |
+| API-21 | Ten recovery codes, shown once. An admin can reset another person's two-factor sign-in, and only an operator can reset that of the last admin | One stolen admin session must not be able to remove its own second factor |
+| API-22 | A forwarded network address is trusted only after switching it on | Otherwise a caller could choose their address and avoid the limits |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

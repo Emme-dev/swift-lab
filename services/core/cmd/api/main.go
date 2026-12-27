@@ -10,7 +10,12 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/email"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/redis"
+	authdomain "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
+	authhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/handlers"
+	authservices "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
 	healthhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/health/handlers"
 	"github.com/swift-lab/swift-lab/services/core/internal/platform"
@@ -20,12 +25,36 @@ const serviceName = "core"
 
 func main() {
 	logger := platform.NewLogger(os.Stdout, serviceName)
-	settings, err := platform.RequireSettings(append([]string{"HTTP_ADDR", "DATABASE_URL"}, platform.NATSSettings...)...)
+	settings, err := platform.RequireSettings(append([]string{
+		"HTTP_ADDR", "DATABASE_URL", "REDIS_URL", "APP_ENV", "PUBLIC_URL", "DEV_SMTP_ADDR", "TOTP_ENCRYPTION_KEY",
+	}, platform.NATSSettings...)...)
 	if err != nil {
 		logger.Error("read settings", "error", err)
 		os.Exit(1)
 	}
 	addr := settings["HTTP_ADDR"]
+	addresses, err := platform.NewAddresses()
+	if err != nil {
+		logger.Error("read settings", "error", err)
+		os.Exit(1)
+	}
+	secrets, err := authdomain.NewSecretBox(settings["TOTP_ENCRYPTION_KEY"])
+	if err != nil {
+		logger.Error("read TOTP_ENCRYPTION_KEY", "error", err)
+		os.Exit(1)
+	}
+	mailer, err := email.NewDevelopment(settings["APP_ENV"], settings["DEV_SMTP_ADDR"])
+	if err != nil {
+		logger.Error("prepare email", "error", err)
+		os.Exit(1)
+	}
+	clock := platform.SystemClock{}
+	limiter, err := redis.NewLimiter(settings["REDIS_URL"], clock, logger)
+	if err != nil {
+		logger.Error("prepare limits", "error", err)
+		os.Exit(1)
+	}
+	defer func() { _ = limiter.Close() }()
 
 	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelStartup()
@@ -48,11 +77,20 @@ func main() {
 	defer stop()
 	go eventservices.KeepPartitionsReady(stopCtx, database.PrepareEventPartitions, logger)
 
+	accounts := authservices.NewAccounts(database, clock, eventservices.NewRecorder(clock), mailer, secrets, settings["PUBLIC_URL"], logger)
+	defer accounts.Close() // Before the database closes.
+
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
 	router.Mount("/", healthhttp.NewRouter(database, nc, logger))
 
-	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
+	router.Route("/api/v1", func(public chi.Router) {
+		public.Use(platform.PublicAPI(settings["PUBLIC_URL"], logger))
+		public.NotFound(func(w http.ResponseWriter, r *http.Request) { platform.Fail(w, r, logger, platform.NotFound()) })
+		authhttp.New(accounts, limiter, addresses, logger).Register(public)
+	})
+
+	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second}
 	serverErrors := make(chan error, 1)
 	go func() {
 		logger.Info("core service listening", "address", addr)
@@ -72,6 +110,5 @@ func main() {
 	defer cancelShutdown()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shut down HTTP server", "error", err)
-		os.Exit(1)
 	}
 }

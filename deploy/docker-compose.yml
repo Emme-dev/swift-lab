@@ -211,11 +211,13 @@ services:
       NATS_URL: nats://nats:4222
       NATS_USER: core
       NATS_PASSWORD: ${NATS_CORE_PASSWORD:-}
-      # For the operator command.
+      REDIS_URL: redis://redis:6379/0
       APP_ENV: development
       PUBLIC_URL: http://localhost:3000
-      OPERATOR_IDS: ${OPERATOR_IDS:-}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
       DEV_SMTP_ADDR: mailpit:1025
+      # For the operator command.
+      OPERATOR_IDS: ${OPERATOR_IDS:-}
     ports:
       - "127.0.0.1:${CORE_PORT:-8080}:8080"
     networks:

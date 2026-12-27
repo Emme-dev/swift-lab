@@ -33,7 +33,10 @@ paths:
       operationId: signIn
       tags:
         - Sign-in
-      summary: Check email and password
+      summary: Check workspace, email and password
+      description: >-
+        Every refusal has the code sign_in_failed and the same message, whether the workspace, the email
+        or the password is wrong, or the account is locked.
       x-phase: 3
       x-access: Public
       security: []
@@ -44,9 +47,12 @@ paths:
             schema:
               type: object
               required:
+                - workspace
                 - email
                 - password
               properties:
+                workspace:
+                  $ref: "#/components/schemas/WorkspaceAddress"
                 email:
                   $ref: "#/components/schemas/Email"
                 password:
@@ -65,49 +71,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/NotSignedIn"
-        "422":
-          $ref: "#/components/responses/Invalid"
-        "429":
-          $ref: "#/components/responses/RateLimited"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/Unavailable"
-  /auth/workspace:
-    post:
-      operationId: chooseWorkspace
-      tags:
-        - Sign-in
-      summary: Choose one of several workspaces
-      x-phase: 3
-      x-access: Challenge
-      security:
-        - challenge: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - workspaceId
-              properties:
-                workspaceId:
-                  $ref: "#/components/schemas/Uuid"
-              additionalProperties: false
-      responses:
-        "200":
-          description: Done
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SignInResult"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/NotSignedIn"
-        "404":
-          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Invalid"
         "429":
@@ -158,6 +121,49 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /auth/two-factor/recovery:
+    post:
+      operationId: useRecoveryCode
+      tags:
+        - Sign-in
+      summary: Use a recovery code instead of the one-time code
+      x-phase: 3
+      x-access: Challenge
+      security:
+        - challenge: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - recoveryCode
+              properties:
+                recoveryCode:
+                  type: string
+                  minLength: 16
+                  maxLength: 40
+              additionalProperties: false
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /auth/two-factor/setup:
     post:
       operationId: startTwoFactorSetup
@@ -180,6 +186,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/NotSignedIn"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -216,11 +224,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SignInResult"
+                $ref: "#/components/schemas/TwoFactorConfirmed"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/NotSignedIn"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Invalid"
         "429":
@@ -431,8 +441,11 @@ paths:
             schema:
               type: object
               required:
+                - workspace
                 - email
               properties:
+                workspace:
+                  $ref: "#/components/schemas/WorkspaceAddress"
                 email:
                   $ref: "#/components/schemas/Email"
               additionalProperties: false
@@ -7652,7 +7665,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-sl_access
-      description: Signed access token, valid for 10 minutes.
+      description: Random access token, valid for 10 minutes.
     refresh:
       type: apiKey
       in: cookie
@@ -7835,6 +7848,11 @@ components:
       pattern: ^P(\d+D(T(\d+H(\d+M)?(\d+S)?|\d+M(\d+S)?|\d+S))?|T(\d+H(\d+M)?(\d+S)?|\d+M(\d+S)?|\d+S))$
       example: PT24H
       x-go-type: string
+    WorkspaceAddress:
+      description: The workspace's own address, such as acme-foods.
+      type: string
+      minLength: 1
+      maxLength: 100
     Email:
       type: string
       minLength: 3
@@ -7866,8 +7884,11 @@ components:
           type: string
           description: Never changes its meaning. New codes may be added.
           examples:
+            - bad_request
             - validation_failed
             - not_signed_in
+            - sign_in_failed
+            - link_not_valid
             - session_expired
             - not_allowed
             - segregation_of_duties
@@ -7935,13 +7956,25 @@ components:
           type: string
           enum:
             - signed_in
-            - choose_workspace
             - two_factor_required
             - two_factor_setup_required
-        workspaces:
+    TwoFactorConfirmed:
+      description: Shown once. Each recovery code works one time.
+      type: object
+      required:
+        - status
+        - recoveryCodes
+      properties:
+        status:
+          type: string
+          enum:
+            - signed_in
+        recoveryCodes:
           type: array
+          minItems: 10
+          maxItems: 10
           items:
-            $ref: "#/components/schemas/Ref"
+            type: string
     Session:
       type: object
       required:

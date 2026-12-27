@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const activateUser = `-- name: ActivateUser :exec
+UPDATE core.users SET name = $1, password_hash = $2, status = 'active', updated_at = $3
+WHERE tenant_id = $4 AND id = $5
+`
+
+type ActivateUserParams struct {
+	Name         string
+	PasswordHash *string
+	At           time.Time
+	TenantID     string
+	ID           string
+}
+
+func (q *Queries) ActivateUser(ctx context.Context, arg ActivateUserParams) error {
+	_, err := q.db.Exec(ctx, activateUser,
+		arg.Name,
+		arg.PasswordHash,
+		arg.At,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
 const addOneTimeToken = `-- name: AddOneTimeToken :exec
 INSERT INTO core.one_time_tokens (tenant_id, id, user_id, purpose, token_hash, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -36,6 +60,28 @@ func (q *Queries) AddOneTimeToken(ctx context.Context, arg AddOneTimeTokenParams
 	return err
 }
 
+const addRecoveryCode = `-- name: AddRecoveryCode :exec
+INSERT INTO core.recovery_codes (tenant_id, id, user_id, code_hash)
+VALUES ($1, $2, $3, $4)
+`
+
+type AddRecoveryCodeParams struct {
+	TenantID string
+	ID       string
+	UserID   string
+	CodeHash []byte
+}
+
+func (q *Queries) AddRecoveryCode(ctx context.Context, arg AddRecoveryCodeParams) error {
+	_, err := q.db.Exec(ctx, addRecoveryCode,
+		arg.TenantID,
+		arg.ID,
+		arg.UserID,
+		arg.CodeHash,
+	)
+	return err
+}
+
 const addRoleAssignment = `-- name: AddRoleAssignment :exec
 INSERT INTO core.role_assignments (tenant_id, id, user_id, role)
 VALUES ($1, $2, $3, $4)
@@ -54,6 +100,40 @@ func (q *Queries) AddRoleAssignment(ctx context.Context, arg AddRoleAssignmentPa
 		arg.ID,
 		arg.UserID,
 		arg.Role,
+	)
+	return err
+}
+
+const addSession = `-- name: AddSession :exec
+INSERT INTO core.sessions (tenant_id, id, user_id, access_hash, access_expires_at, refresh_hash,
+  last_seen_at, expires_at, user_agent)
+VALUES ($1, $2, $3, $4, $5, $6,
+  $7, $8, $9)
+`
+
+type AddSessionParams struct {
+	TenantID        string
+	ID              string
+	UserID          string
+	AccessHash      []byte
+	AccessExpiresAt time.Time
+	RefreshHash     []byte
+	LastSeenAt      time.Time
+	ExpiresAt       time.Time
+	UserAgent       *string
+}
+
+func (q *Queries) AddSession(ctx context.Context, arg AddSessionParams) error {
+	_, err := q.db.Exec(ctx, addSession,
+		arg.TenantID,
+		arg.ID,
+		arg.UserID,
+		arg.AccessHash,
+		arg.AccessExpiresAt,
+		arg.RefreshHash,
+		arg.LastSeenAt,
+		arg.ExpiresAt,
+		arg.UserAgent,
 	)
 	return err
 }
@@ -82,6 +162,20 @@ func (q *Queries) AddUser(ctx context.Context, arg AddUserParams) error {
 	return err
 }
 
+const deleteRecoveryCodes = `-- name: DeleteRecoveryCodes :exec
+DELETE FROM core.recovery_codes WHERE tenant_id = $1 AND user_id = $2
+`
+
+type DeleteRecoveryCodesParams struct {
+	TenantID string
+	UserID   string
+}
+
+func (q *Queries) DeleteRecoveryCodes(ctx context.Context, arg DeleteRecoveryCodesParams) error {
+	_, err := q.db.Exec(ctx, deleteRecoveryCodes, arg.TenantID, arg.UserID)
+	return err
+}
+
 const endOneTimeTokens = `-- name: EndOneTimeTokens :exec
 UPDATE core.one_time_tokens SET expires_at = $1, updated_at = $1
 WHERE tenant_id = $2 AND user_id = $3 AND purpose = $4
@@ -103,6 +197,272 @@ func (q *Queries) EndOneTimeTokens(ctx context.Context, arg EndOneTimeTokensPara
 		arg.Purpose,
 	)
 	return err
+}
+
+const endSession = `-- name: EndSession :exec
+UPDATE core.sessions SET revoked_at = $1::timestamptz, updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND revoked_at IS NULL
+`
+
+type EndSessionParams struct {
+	At       time.Time
+	TenantID string
+	ID       string
+}
+
+func (q *Queries) EndSession(ctx context.Context, arg EndSessionParams) error {
+	_, err := q.db.Exec(ctx, endSession, arg.At, arg.TenantID, arg.ID)
+	return err
+}
+
+const endSessionsOfUser = `-- name: EndSessionsOfUser :exec
+UPDATE core.sessions SET revoked_at = $1::timestamptz, updated_at = $1
+WHERE tenant_id = $2 AND user_id = $3 AND revoked_at IS NULL
+`
+
+type EndSessionsOfUserParams struct {
+	At       time.Time
+	TenantID string
+	UserID   string
+}
+
+func (q *Queries) EndSessionsOfUser(ctx context.Context, arg EndSessionsOfUserParams) error {
+	_, err := q.db.Exec(ctx, endSessionsOfUser, arg.At, arg.TenantID, arg.UserID)
+	return err
+}
+
+const getInvitation = `-- name: GetInvitation :one
+SELECT tenant.name AS company_name, invited.email FROM core.one_time_tokens AS token
+JOIN core.users AS invited ON invited.tenant_id = token.tenant_id AND invited.id = token.user_id
+JOIN core.tenants AS tenant ON tenant.id = token.tenant_id
+WHERE token.tenant_id = $1 AND token.purpose = 'invitation' AND token.token_hash = $2
+  AND token.used_at IS NULL AND token.expires_at > $3 AND invited.status = 'invited'
+  AND tenant.status <> 'suspended'
+`
+
+type GetInvitationParams struct {
+	TenantID  string
+	TokenHash []byte
+	At        time.Time
+}
+
+type GetInvitationRow struct {
+	CompanyName string
+	Email       string
+}
+
+func (q *Queries) GetInvitation(ctx context.Context, arg GetInvitationParams) (GetInvitationRow, error) {
+	row := q.db.QueryRow(ctx, getInvitation, arg.TenantID, arg.TokenHash, arg.At)
+	var i GetInvitationRow
+	err := row.Scan(&i.CompanyName, &i.Email)
+	return i, err
+}
+
+const getOpenToken = `-- name: GetOpenToken :one
+SELECT id, user_id FROM core.one_time_tokens
+WHERE tenant_id = $1 AND purpose = $2 AND token_hash = $3
+  AND used_at IS NULL AND expires_at > $4
+`
+
+type GetOpenTokenParams struct {
+	TenantID  string
+	Purpose   string
+	TokenHash []byte
+	At        time.Time
+}
+
+type GetOpenTokenRow struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) GetOpenToken(ctx context.Context, arg GetOpenTokenParams) (GetOpenTokenRow, error) {
+	row := q.db.QueryRow(ctx, getOpenToken,
+		arg.TenantID,
+		arg.Purpose,
+		arg.TokenHash,
+		arg.At,
+	)
+	var i GetOpenTokenRow
+	err := row.Scan(&i.ID, &i.UserID)
+	return i, err
+}
+
+const getSessionByAccess = `-- name: GetSessionByAccess :one
+SELECT session.id, session.user_id, session.last_seen_at, session.expires_at,
+  person.kind, person.email, person.name, person.totp_enabled_at,
+  coalesce(person.time_zone, tenant.time_zone)::text AS time_zone, tenant.name AS tenant_name
+FROM core.sessions AS session
+JOIN core.users AS person ON person.tenant_id = session.tenant_id AND person.id = session.user_id
+JOIN core.tenants AS tenant ON tenant.id = session.tenant_id
+WHERE session.tenant_id = $1 AND session.access_hash = $2
+  AND session.revoked_at IS NULL AND session.access_expires_at > $3 AND session.expires_at > $3
+  AND session.last_seen_at > $4 AND person.status = 'active' AND tenant.status <> 'suspended'
+`
+
+type GetSessionByAccessParams struct {
+	TenantID   string
+	AccessHash []byte
+	At         time.Time
+	IdleSince  time.Time
+}
+
+type GetSessionByAccessRow struct {
+	ID            string
+	UserID        string
+	LastSeenAt    time.Time
+	ExpiresAt     time.Time
+	Kind          string
+	Email         string
+	Name          string
+	TotpEnabledAt *time.Time
+	TimeZone      string
+	TenantName    string
+}
+
+func (q *Queries) GetSessionByAccess(ctx context.Context, arg GetSessionByAccessParams) (GetSessionByAccessRow, error) {
+	row := q.db.QueryRow(ctx, getSessionByAccess,
+		arg.TenantID,
+		arg.AccessHash,
+		arg.At,
+		arg.IdleSince,
+	)
+	var i GetSessionByAccessRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.Kind,
+		&i.Email,
+		&i.Name,
+		&i.TotpEnabledAt,
+		&i.TimeZone,
+		&i.TenantName,
+	)
+	return i, err
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, password_hash, status, locked_until FROM core.users
+WHERE tenant_id = $1 AND email = $2
+`
+
+type GetUserByEmailParams struct {
+	TenantID string
+	Email    string
+}
+
+type GetUserByEmailRow struct {
+	ID           string
+	PasswordHash *string
+	Status       string
+	LockedUntil  *time.Time
+}
+
+func (q *Queries) GetUserByEmail(ctx context.Context, arg GetUserByEmailParams) (GetUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, arg.TenantID, arg.Email)
+	var i GetUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.PasswordHash,
+		&i.Status,
+		&i.LockedUntil,
+	)
+	return i, err
+}
+
+const hasRole = `-- name: HasRole :one
+SELECT EXISTS (SELECT FROM core.role_assignments
+  WHERE tenant_id = $1 AND user_id = $2 AND role = $3)
+`
+
+type HasRoleParams struct {
+	TenantID string
+	UserID   string
+	Role     string
+}
+
+func (q *Queries) HasRole(ctx context.Context, arg HasRoleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRole, arg.TenantID, arg.UserID, arg.Role)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listRoleAssignments = `-- name: ListRoleAssignments :many
+SELECT role, department_id FROM core.role_assignments
+WHERE tenant_id = $1 AND user_id = $2 ORDER BY role, department_id
+`
+
+type ListRoleAssignmentsParams struct {
+	TenantID string
+	UserID   string
+}
+
+type ListRoleAssignmentsRow struct {
+	Role         string
+	DepartmentID *string
+}
+
+func (q *Queries) ListRoleAssignments(ctx context.Context, arg ListRoleAssignmentsParams) ([]ListRoleAssignmentsRow, error) {
+	rows, err := q.db.Query(ctx, listRoleAssignments, arg.TenantID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoleAssignmentsRow
+	for rows.Next() {
+		var i ListRoleAssignmentsRow
+		if err := rows.Scan(&i.Role, &i.DepartmentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAdmins = `-- name: LockAdmins :many
+SELECT admin.id, admin.email, admin.status, admin.totp_enabled_at FROM core.users AS admin
+WHERE admin.tenant_id = $1 AND EXISTS (
+  SELECT FROM core.role_assignments AS held
+  WHERE held.tenant_id = admin.tenant_id AND held.user_id = admin.id AND held.role = 'tenant_admin')
+ORDER BY admin.id FOR UPDATE
+`
+
+type LockAdminsRow struct {
+	ID            string
+	Email         string
+	Status        string
+	TotpEnabledAt *time.Time
+}
+
+func (q *Queries) LockAdmins(ctx context.Context, tenantID string) ([]LockAdminsRow, error) {
+	rows, err := q.db.Query(ctx, lockAdmins, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockAdminsRow
+	for rows.Next() {
+		var i LockAdminsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Status,
+			&i.TotpEnabledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockInvitedAdmin = `-- name: LockInvitedAdmin :one
@@ -129,4 +489,241 @@ func (q *Queries) LockInvitedAdmin(ctx context.Context, arg LockInvitedAdminPara
 	var i LockInvitedAdminRow
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
+}
+
+const lockSessionByRefresh = `-- name: LockSessionByRefresh :one
+SELECT id, user_id, refresh_hash, last_seen_at, expires_at FROM core.sessions
+WHERE tenant_id = $1 AND revoked_at IS NULL
+  AND (refresh_hash = $2 OR previous_refresh_hash = $2)
+FOR UPDATE
+`
+
+type LockSessionByRefreshParams struct {
+	TenantID    string
+	RefreshHash []byte
+}
+
+type LockSessionByRefreshRow struct {
+	ID          string
+	UserID      string
+	RefreshHash []byte
+	LastSeenAt  time.Time
+	ExpiresAt   time.Time
+}
+
+func (q *Queries) LockSessionByRefresh(ctx context.Context, arg LockSessionByRefreshParams) (LockSessionByRefreshRow, error) {
+	row := q.db.QueryRow(ctx, lockSessionByRefresh, arg.TenantID, arg.RefreshHash)
+	var i LockSessionByRefreshRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.RefreshHash,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const lockUser = `-- name: LockUser :one
+SELECT id, kind, email, name, password_hash, totp_secret, totp_enabled_at, totp_last_step, status,
+  failed_sign_ins, locked_until
+FROM core.users WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`
+
+type LockUserParams struct {
+	TenantID string
+	ID       string
+}
+
+type LockUserRow struct {
+	ID            string
+	Kind          string
+	Email         string
+	Name          string
+	PasswordHash  *string
+	TotpSecret    []byte
+	TotpEnabledAt *time.Time
+	TotpLastStep  *int64
+	Status        string
+	FailedSignIns int16
+	LockedUntil   *time.Time
+}
+
+func (q *Queries) LockUser(ctx context.Context, arg LockUserParams) (LockUserRow, error) {
+	row := q.db.QueryRow(ctx, lockUser, arg.TenantID, arg.ID)
+	var i LockUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
+		&i.Status,
+		&i.FailedSignIns,
+		&i.LockedUntil,
+	)
+	return i, err
+}
+
+const renewSession = `-- name: RenewSession :exec
+UPDATE core.sessions SET access_hash = $1, access_expires_at = $2,
+  previous_refresh_hash = refresh_hash, refresh_hash = $3, updated_at = $4
+WHERE tenant_id = $5 AND id = $6
+`
+
+type RenewSessionParams struct {
+	AccessHash      []byte
+	AccessExpiresAt time.Time
+	RefreshHash     []byte
+	At              time.Time
+	TenantID        string
+	ID              string
+}
+
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) error {
+	_, err := q.db.Exec(ctx, renewSession,
+		arg.AccessHash,
+		arg.AccessExpiresAt,
+		arg.RefreshHash,
+		arg.At,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
+const setPassword = `-- name: SetPassword :exec
+UPDATE core.users SET password_hash = $1, failed_sign_ins = 0, locked_until = NULL, updated_at = $2
+WHERE tenant_id = $3 AND id = $4
+`
+
+type SetPasswordParams struct {
+	PasswordHash *string
+	At           time.Time
+	TenantID     string
+	ID           string
+}
+
+func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) error {
+	_, err := q.db.Exec(ctx, setPassword,
+		arg.PasswordHash,
+		arg.At,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
+const setSignInFailures = `-- name: SetSignInFailures :exec
+UPDATE core.users SET failed_sign_ins = $1, locked_until = $2, updated_at = $3
+WHERE tenant_id = $4 AND id = $5
+`
+
+type SetSignInFailuresParams struct {
+	FailedSignIns int16
+	LockedUntil   *time.Time
+	At            time.Time
+	TenantID      string
+	ID            string
+}
+
+func (q *Queries) SetSignInFailures(ctx context.Context, arg SetSignInFailuresParams) error {
+	_, err := q.db.Exec(ctx, setSignInFailures,
+		arg.FailedSignIns,
+		arg.LockedUntil,
+		arg.At,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
+const setTwoFactor = `-- name: SetTwoFactor :exec
+UPDATE core.users SET totp_secret = $1, totp_enabled_at = $2,
+  totp_last_step = $3, updated_at = $4
+WHERE tenant_id = $5 AND id = $6
+`
+
+type SetTwoFactorParams struct {
+	TotpSecret    []byte
+	TotpEnabledAt *time.Time
+	TotpLastStep  *int64
+	At            time.Time
+	TenantID      string
+	ID            string
+}
+
+func (q *Queries) SetTwoFactor(ctx context.Context, arg SetTwoFactorParams) error {
+	_, err := q.db.Exec(ctx, setTwoFactor,
+		arg.TotpSecret,
+		arg.TotpEnabledAt,
+		arg.TotpLastStep,
+		arg.At,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE core.sessions SET last_seen_at = $1, updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND last_seen_at < $1
+`
+
+type TouchSessionParams struct {
+	At       time.Time
+	TenantID string
+	ID       string
+}
+
+func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
+	_, err := q.db.Exec(ctx, touchSession, arg.At, arg.TenantID, arg.ID)
+	return err
+}
+
+const useRecoveryCode = `-- name: UseRecoveryCode :execrows
+UPDATE core.recovery_codes SET used_at = $1::timestamptz, updated_at = $1
+WHERE tenant_id = $2 AND user_id = $3 AND code_hash = $4 AND used_at IS NULL
+`
+
+type UseRecoveryCodeParams struct {
+	At       time.Time
+	TenantID string
+	UserID   string
+	CodeHash []byte
+}
+
+func (q *Queries) UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useRecoveryCode,
+		arg.At,
+		arg.TenantID,
+		arg.UserID,
+		arg.CodeHash,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const useToken = `-- name: UseToken :execrows
+UPDATE core.one_time_tokens SET used_at = $1::timestamptz, updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND used_at IS NULL AND expires_at > $1
+`
+
+type UseTokenParams struct {
+	At       time.Time
+	TenantID string
+	ID       string
+}
+
+func (q *Queries) UseToken(ctx context.Context, arg UseTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useToken, arg.At, arg.TenantID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

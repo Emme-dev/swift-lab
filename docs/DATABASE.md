@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-17 to DB-22 were approved on 27 December 2026. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -68,7 +68,7 @@ These rules apply to every table, so the tables below do not repeat them.
 | Add only | Read and add rows. Changes and deletions are refused |
 | Platform | Shared by all tenants, with no tenant data. Protected by rights instead of row-level security |
 
-The service may delete rows only from `idempotency_keys`, `process_role_members`, `role_assignments`, `record_links`, unused `attachments` and `proof_files`, `response_cache`, `search_chunks`, `analytics` tables being recalculated, and outbox messages already published. Section 14 covers erasing a person or a tenant.
+The service may delete rows only from `idempotency_keys`, `process_role_members`, `role_assignments`, `recovery_codes`, `record_links`, unused `attachments` and `proof_files`, `response_cache`, `search_chunks`, `analytics` tables being recalculated, and outbox messages already published. Section 14 covers erasing a person or a tenant.
 
 ## 3. Schemas, users and rights
 
@@ -129,13 +129,12 @@ Refresh tokens, invitations and signed links contain the tenant ID next to the s
 
 Some work must be found before the tenant is known. A small set of database functions does this. The service switches to its `dispatch` user to run them. That user has no right on any table. Each function belongs to a `finder` user and runs with its rights, which cover only the columns the function needs. They return IDs, never content.
 
-A table that such a function reads has one extra policy, which lets the finder user read waiting rows and nothing else. No other table has an extra policy (DB-19).
+A table that such a function reads has one extra policy, which lets the finder user read the rows it may find and nothing else. No other table has an extra policy (DB-19). No function finds accounts: sign-in starts with the workspace address, and `core.find_tenant_by_slug` returns only the ID of a workspace that is not suspended (DB-23).
 
 | Function | Finds |
 | --- | --- |
 | `core.find_due_timers`, `core.find_due_schedules`, `core.find_due_emails` | Work whose time has come |
 | `core.find_unused_attachments`, `payments.find_unused_proofs` | Files not used within 24 hours |
-| `core.find_accounts_by_email`, `core.find_account_by_identity` | Accounts for a person signing in |
 | `core.find_tenant_by_slug`, `core.find_inbound_address` | The tenant for a workspace address or an incoming email |
 | `events.find_unpublished`, `payments.find_unpublished` | Outbox messages to publish |
 | `payments.find_checkout_link` | The tenant for a payment reference |
@@ -167,6 +166,7 @@ erDiagram
   departments ||--o{ processes : holds
   users ||--o{ role_assignments : has
   users ||--o{ sessions : opens
+  users ||--o{ recovery_codes : keeps
   processes ||--o{ process_roles : defines
   process_roles ||--o{ process_role_members : includes
   users ||--o{ process_role_members : joins
@@ -308,6 +308,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `password_hash` | text | Can be empty. Argon2id. Empty for Google or Microsoft only. |
 | `totp_secret` | bytea | Can be empty. Encrypted by the application. |
 | `totp_enabled_at` | timestamptz | Can be empty. Required before a tenant admin can use Admin. |
+| `totp_last_step` | bigint | Can be empty. Time step of the last accepted code, so that a code works once. |
 | `status` | text | One of `invited`, `active`, `deactivated`, `erased`. |
 | `time_zone` | text | Can be empty. |
 | `department_id` | uuid | Can be empty. Links to `departments`. |
@@ -333,6 +334,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | Column | Type | Notes |
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
+| `access_hash` | bytea | Hash of the current access token. |
+| `access_expires_at` | timestamptz | 10 minutes after each renewal. |
 | `refresh_hash` | bytea | Hash of the current refresh token. |
 | `previous_refresh_hash` | bytea | Can be empty. Use of an old token ends the session. |
 | `last_seen_at` | timestamptz | For the idle limit. |
@@ -340,16 +343,26 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `revoked_at` | timestamptz | Can be empty. |
 | `user_agent` | text | Can be empty. |
 
-**Unique:** `refresh_hash` within a tenant.
+**Unique:** `access_hash` within a tenant, and `refresh_hash` within a tenant.
 
-**`core.one_time_tokens`** (Editable). Invitations and password resets.
+**`core.recovery_codes`** (Editable). Ten codes for a person who has lost their phone. Deleted when two-factor sign-in is reset or set up again.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
-| `purpose` | text | One of `invitation`, `password_reset`. |
+| `code_hash` | bytea | SHA-256 of a code with 80 random bits. |
+| `used_at` | timestamptz | Can be empty. A code works once. |
+
+**Unique:** `code_hash` within a user.
+
+**`core.one_time_tokens`** (Editable). Invitations, password resets, and sign-ins that wait for the second step.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `user_id` | uuid | Links to `users`. |
+| `purpose` | text | One of `invitation`, `password_reset`, `sign_in_challenge`. |
 | `token_hash` | bytea | SHA-256 of a random 32-byte secret. |
-| `expires_at` | timestamptz | 7 days for an invitation, 1 hour for a reset. A newer link ends the earlier ones. |
+| `expires_at` | timestamptz | 7 days for an invitation, 1 hour for a reset, 5 minutes for a sign-in. A newer link ends the earlier ones. |
 | `used_at` | timestamptz | Can be empty. |
 | `created_by` | uuid | Can be empty. Links to `users`. |
 
@@ -1516,7 +1529,7 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Files and comments on a record | `core.comments` | `(tenant_id, record_id, created_at)` |
 | Unread notifications | `core.notifications` | `(tenant_id, user_id, created_at desc) where read_at is null` |
 | Email to send, all tenants | `core.email_deliveries` | `(next_attempt_at) where status = 'pending'` |
-| Find a person by email at sign-in | `core.users` | `(email)` |
+| Find a person by email at sign-in | `core.users` | `(tenant_id, email)`, unique |
 | Agent actions on a record | `core.agent_actions` | `(tenant_id, record_id, created_at desc)` |
 | Agent requests that have expired | `core.agent_actions` | `(expires_at) where status = 'requested'` |
 | Intake jobs of a process | `core.intake_jobs` | `(tenant_id, process_id, created_at desc)` |
@@ -1659,7 +1672,7 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | --- | --- | --- |
 | DB-1 | **Transactions, references and provider responses are stored only in `payments`.** The core keeps business amounts, the status and an ID | API-10. `docs/ARCHITECTURE.md` section 12 says the same |
 | DB-2 | Attachments are blocked from AI until known to be safe | Applies the rule that payment files must never reach a bucket that intelligence can read |
-| DB-3 | An email address is unique within a tenant, not across Swift Lab | A client may deal with two companies that both use Swift Lab. If a password matches several accounts, the person chooses the workspace |
+| DB-3 | An email address is unique within a tenant, not across Swift Lab | A client may deal with two companies that both use Swift Lab. Sign-in asks for the workspace first (API-19) |
 | DB-4 | Foreign keys always include the tenant | Stops a link into another tenant, which row-level security does not catch |
 | DB-5 | No GIN indexes for search | They have no effect with row-level security. See section 12 |
 | DB-6 | Only the `swiftlab_purge` procedure can delete a closed tenant's events | Events are add-only, but closed tenants must be deleted. A lawyer should confirm it with D4 and D5 |
@@ -1679,6 +1692,8 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-20 | `subject_type` and `subject_id` are required on every event | The contract `events.domain.json` already requires them |
 | DB-21 | The list of allowed metadata keys starts empty, so all metadata is refused. Each phase adds the keys it needs | Personal data, amounts and references cannot enter the permanent log by accident |
 | DB-22 | There is no second contract for the event record. `events.domain.json` and `events.domain.payment.json` cover it | Two contracts for one thing would drift apart |
+| DB-23 | No function finds accounts across tenants. `core.find_tenant_by_slug` gives sign-in the tenant ID and nothing else | API-19. Every account lookup stays under row-level security |
+| DB-24 | `sessions` holds the hash of the access token, and `recovery_codes` holds the hashes of recovery codes | API-20 and API-21 |
 
 **Open question**
 

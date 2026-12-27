@@ -42,6 +42,27 @@ func (d *Database) PrepareEventPartitions(ctx context.Context) error {
 	return db.New(d.pool).PrepareEventPartitions(ctx)
 }
 
+// FindTenant returns the ID of the workspace with this address, or false. It is the only way to
+// learn a tenant before anything is verified, and it returns nothing but the ID.
+func (d *Database) FindTenant(ctx context.Context, address string) (uuid.UUID, bool, error) {
+	var found string
+	err := pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) (err error) {
+		if _, err := tx.Exec(ctx, "SET LOCAL ROLE swiftlab_core_dispatch"); err != nil {
+			return fmt.Errorf("switch to the dispatch user: %w", err)
+		}
+		found, err = db.New(tx).FindTenantBySlug(ctx, address)
+		return err
+	})
+	if err != nil {
+		return uuid.Nil(), false, fmt.Errorf("find workspace: %w", err)
+	}
+	if found == "" {
+		return uuid.Nil(), false, nil
+	}
+	id, err := uuid.Parse(found)
+	return id, err == nil, err
+}
+
 // InTenant runs work in one transaction that sees only this tenant's rows. It saves everything when
 // work succeeds, and nothing when work returns an error or panics. The tenant ID must come from a
 // verified session, token or message, never from a value that the caller chose.

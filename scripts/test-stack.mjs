@@ -129,6 +129,87 @@ function testFirstInvitation() {
   if ((printed + output(["logs"])).includes(secret))
     throw new Error("The invitation link was printed or logged.");
   console.log("Only a listed operator can invite, and only by email.");
+  return email.Text.split("#")[1].split(/\s/)[0];
+}
+
+// Accepts the invitation as a browser would, and signs in with the running system.
+function testSignIn(invitation) {
+  // Runs where nothing but the network of the core is reachable. Prints one line of JSON.
+  const script = `
+const { createHmac } = require("node:crypto");
+const cookies = {};
+async function send(path, body, method = "POST") {
+  const response = await fetch("http://core:8080/api/v1" + path, {
+    method,
+    headers: {
+      Origin: "http://localhost:3000",
+      "Content-Type": "application/json",
+      Cookie: Object.entries(cookies).map(([k, v]) => k + "=" + v).join("; "),
+    },
+    body: body && JSON.stringify(body),
+  });
+  for (const line of response.headers.getSetCookie()) {
+    const [name, value] = line.split(";")[0].split("=");
+    if (value) cookies[name] = value;
+    else delete cookies[name];
+  }
+  const text = await response.text();
+  return { status: response.status, ...(text && JSON.parse(text)) };
+}
+function code(secret) {
+  const bits = [...secret].map((c) =>
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = createHmac("sha1", key).update(step).digest();
+  const value = (mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000;
+  return String(value).padStart(6, "0");
+}
+(async () => {
+  const password = "synthetic password 1";
+  const seen = [];
+  const accepted = await send("/auth/invitations/" + process.argv[1] + "/accept",
+    { name: "Synthetic Admin", password });
+  seen.push(accepted.status);
+  const { secret } = await send("/auth/two-factor/setup");
+  const { recoveryCodes } = await send("/auth/two-factor/confirm", { code: code(secret) });
+  seen.push((await send("/auth/session", undefined, "GET")).areas?.join());
+  await send("/auth/sign-out", { everywhere: true });
+  const details = { workspace: "synthetic-foods", email: "admin@example.test", password };
+  seen.push((await send("/auth/sign-in", details)).status);
+  seen.push((await send("/auth/two-factor/recovery", { recoveryCode: recoveryCodes[0] })).status);
+  seen.push((await send("/auth/session", undefined, "GET")).user?.email);
+  console.log(JSON.stringify(seen));
+})();`;
+  const seen = output([
+    ...["run", "--rm", "--no-deps", "-T", "--entrypoint", "node", "web"],
+    ...["-e", script, invitation],
+  ]);
+  const want = JSON.stringify([
+    "two_factor_setup_required",
+    "workspace,admin",
+    "two_factor_required",
+    "signed_in",
+    "admin@example.test",
+  ]);
+  if (seen !== want) throw new Error(`Sign-in gave ${seen}, not ${want}.`);
+
+  // Limits must really be in Redis, not in the memory of one copy.
+  const keys = output(["exec", "-T", "redis", "redis-cli", "keys", "limit:*"]);
+  if (!keys.includes("limit:")) throw new Error("Redis holds no limits.");
+  if (output(["logs"]).includes(invitation.split(".")[1]))
+    throw new Error("The invitation link was logged.");
+
+  output([
+    ...["exec", "-T", "core", "operator", "reset-two-factor"],
+    ...["-operator", settings.OPERATOR_IDS, "-identity-checked"],
+    ...["-workspace", invitation.split(".")[0]],
+    ...["-admin-email", "admin@example.test"],
+  ]);
+  console.log(
+    "The admin accepted, signed in, and could be helped by an operator.",
+  );
 }
 
 // ClamAV needs more than 1 GB of memory, so only CI, which starts from nothing, includes it.
@@ -149,7 +230,9 @@ await run(async () => {
   step("Payment network");
   testPaymentNetwork();
   step("Operator command and email");
-  testFirstInvitation();
+  const invitation = testFirstInvitation();
+  step("Sign-in");
+  testSignIn(invitation);
   step("Messages and NATS rights");
   await testMessages();
 });

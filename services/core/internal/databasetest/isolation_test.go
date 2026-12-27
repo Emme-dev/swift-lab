@@ -28,6 +28,12 @@ var sampleRows = []struct{ table, insert string }{
 	{"core.one_time_tokens", `INSERT INTO core.one_time_tokens (tenant_id, id, user_id, purpose, token_hash, expires_at)
 		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1), 'invitation',
 			sha256(gen_random_uuid()::text::bytea), now())`},
+	{"core.sessions", `INSERT INTO core.sessions
+		(tenant_id, id, user_id, access_hash, access_expires_at, refresh_hash, last_seen_at, expires_at)
+		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1),
+			sha256(gen_random_uuid()::text::bytea), now(), sha256(gen_random_uuid()::text::bytea), now(), now())`},
+	{"core.recovery_codes", `INSERT INTO core.recovery_codes (tenant_id, id, user_id, code_hash)
+		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1), sha256(gen_random_uuid()::text::bytea))`},
 	{"events.event_log", `INSERT INTO events.event_log
 		(tenant_id, id, recorded_at, subject_type, subject_id, actor_type, action, correlation_id, is_test, metadata)
 		VALUES ($1::text::uuid, gen_random_uuid(), now(), 'tenant', gen_random_uuid(), 'system', 'created',

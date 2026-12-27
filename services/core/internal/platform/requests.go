@@ -2,10 +2,10 @@ package platform
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 	"uuid"
 
@@ -44,17 +44,7 @@ func serve(w middleware.WrapResponseWriter, r *http.Request, next http.Handler, 
 		if w.Status() != 0 {
 			return // The answer has already started.
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		body := map[string]any{
-			"code":      "internal_error",
-			"message":   "Something went wrong. Try again, or contact support with the reference code.",
-			"details":   []any{},
-			"requestId": RequestID(r.Context()),
-		}
-		if err := json.NewEncoder(w).Encode(body); err != nil {
-			logger.ErrorContext(r.Context(), "write error answer", "error", err)
-		}
+		Fail(w, r, logger, unexpected())
 	}()
 	next.ServeHTTP(w, r)
 }
@@ -69,8 +59,20 @@ func logRequest(ctx context.Context, logger *slog.Logger, r *http.Request, statu
 	}
 	logger.Log(ctx, level, "http request",
 		"method", r.Method,
-		"path", r.URL.Path,
+		"path", loggedPath(r.URL.Path),
 		"status", status,
 		"duration_ms", time.Since(started).Milliseconds(),
 	)
+}
+
+// loggedPath leaves out the token of an invitation.
+func loggedPath(path string) string {
+	before, rest, found := strings.Cut(path, "/invitations/")
+	if !found {
+		return path
+	}
+	if _, action, found := strings.Cut(rest, "/"); found {
+		return before + "/invitations/{token}/" + action
+	}
+	return before + "/invitations/{token}"
 }

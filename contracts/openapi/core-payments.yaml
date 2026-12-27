@@ -483,7 +483,7 @@ components:
       type: apiKey
       in: cookie
       name: __Host-sl_access
-      description: Signed access token, valid for 10 minutes.
+      description: Random access token, valid for 10 minutes.
   responses:
     PaymentsUnavailable:
       description: Payment is not available now, or another part is down

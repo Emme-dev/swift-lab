@@ -182,7 +182,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Tasks**
 1. Create a tenant on the `pilot` plan with its first admin, by a recorded operator command that sends an invitation. There is no self-service sign-up in the MVP.
-2. Build sign-in with email, password and TOTP, plus lockout, password reset and session revocation.
+2. Build sign-in with workspace address, email, password and TOTP, plus recovery codes, two-factor reset, lockout, password reset and session revocation.
 3. Add Google and Microsoft sign-in.
 4. Use short-lived access tokens and rotating refresh tokens in HTTP-only cookies, with cross-site request protection.
 5. Add built-in roles, a permission check on every endpoint, and the user's allowed actions in responses.
@@ -196,7 +196,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phase 2.
 
-**Database and contract changes.** Tables in `core`: `users`, `role_assignments`, `sessions`, `one_time_tokens` (invitations and password resets), `external_identities`, `departments`, `processes`, `idempotency_keys`. OpenAPI: auth, current user, users, roles, departments and processes.
+**Database and contract changes.** Tables in `core`: `users`, `role_assignments`, `sessions`, `one_time_tokens` (invitations, password resets and sign-ins in progress), `recovery_codes`, `external_identities`, `departments`, `processes`, `idempotency_keys`. OpenAPI: auth, current user, users, roles, departments and processes.
 
 **Tests**
 - Unit: password hashing, token rotation, reuse of an old refresh token, permission rules.

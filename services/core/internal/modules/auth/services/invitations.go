@@ -20,7 +20,7 @@ var ErrNoOpenInvitation = errors.New("no invited admin has this email address")
 
 const (
 	invitation  = "invitation"
-	tenantAdmin = "tenant_admin"
+	tenantAdmin = domain.TenantAdmin
 )
 
 // Recorder saves an event in the transaction of the change it describes.

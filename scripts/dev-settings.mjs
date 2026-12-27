@@ -16,6 +16,7 @@ export function newSettings() {
     NATS_PAYMENTS_PASSWORD: secret(),
     NATS_REALTIME_PASSWORD: secret(),
     OPERATOR_IDS: randomUUID(),
+    TOTP_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
     POSTGRES_PASSWORD: secret(),
     DB_CORE_OWNER_PASSWORD: secret(),
     DB_CORE_PASSWORD: secret(),
