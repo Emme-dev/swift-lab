@@ -59,21 +59,23 @@ func (c *counter) UseIfUp(ctx context.Context, key string, limit int, window tim
 
 type client struct {
 	*testing.T
-	database *postgres.Database
-	handler  http.Handler
-	log      *bytes.Buffer
-	cookies  map[string]*http.Cookie
-	tenant   uuid.UUID
-	address  string
-	mail     inbox
-	router   chi.Router
-	accounts *services.Accounts
+	database  *postgres.Database
+	handler   http.Handler
+	log       *bytes.Buffer
+	cookies   map[string]*http.Cookie
+	tenant    uuid.UUID
+	address   string
+	mail      inbox
+	router    chi.Router
+	accounts  *services.Accounts
+	providers map[string]ports.IdentityProvider
 	// key is the Idempotency-Key. When it is empty, every change gets a new one. "none" sends none.
 	key string
 }
 
-func newClient(t *testing.T) *client {
+func newClient(t *testing.T, providers ...map[string]ports.IdentityProvider) *client {
 	t.Helper()
+	providers = append(providers, nil)
 	database := postgrestest.Open(t)
 	tenant, _ := postgrestest.TwoTenants(t, database)
 	box, err := domain.NewSecretBox(strings.Repeat("ab", 32))
@@ -84,14 +86,14 @@ func newClient(t *testing.T) *client {
 	log, clock := new(bytes.Buffer), platform.SystemClock{}
 	logger := platform.NewLogger(log, "test")
 	events := eventservices.NewRecorder(clock)
-	accounts := services.NewAccounts(database, clock, events, mail, box, origin, logger)
+	accounts := services.NewAccounts(database, clock, events, mail, box, providers[0], origin, logger)
 	t.Cleanup(accounts.Close)
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
 	router.Route("/api/v1", publicAPI{
 		publicURL: origin, database: database, accounts: accounts, events: events, limiter: &counter{uses: map[string]int{}}, logger: logger,
 	}.register)
-	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant, mail: mail, router: router, accounts: accounts}
+	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant, mail: mail, router: router, accounts: accounts, providers: providers[0]}
 	c.inTenant(func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT slug FROM core.tenants").Scan(&c.address)
 	})
@@ -158,6 +160,10 @@ func (c *client) send(method, path string, body any) *http.Response {
 		if strings.HasPrefix(cookie.Name, "__Host-") != (cookie.Path == "/") {
 			c.Errorf("%s has the path %s", cookie.Name, cookie.Path)
 		}
+		// The browser sends a strict cookie neither after a link in an email nor on the way back from Google.
+		if arrives := cookie.Name == "__Host-sl_access" || cookie.Name == "__Secure-sl_provider"; arrives != (cookie.SameSite == http.SameSiteLaxMode) {
+			c.Errorf("%s has the wrong SameSite rule: %s", cookie.Name, cookie)
+		}
 		if cookie.MaxAge < 0 {
 			delete(c.cookies, cookie.Name)
 		} else {
@@ -178,7 +184,7 @@ func expect[T any](c *client, response *http.Response, status int) (answer T) {
 		c.Fatalf("status %d, want %d: %s", response.StatusCode, status, text)
 	}
 	for _, cookie := range c.cookies {
-		if _, secret, _ := strings.Cut(cookie.Value, "."); strings.Contains(string(text), secret) {
+		if _, secret, isToken := strings.Cut(cookie.Value, "."); isToken && strings.Contains(string(text), secret) {
 			c.Errorf("%s is in the answer", cookie.Name)
 		}
 	}

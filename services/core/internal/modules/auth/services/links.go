@@ -46,26 +46,42 @@ func (a *Accounts) AcceptInvitation(ctx context.Context, token, name, password, 
 		return Outcome{}, err // Refused before the slow work.
 	}
 	var outcome Outcome
-	err = a.useLink(ctx, token, invitation, password, func(tx pgx.Tx, user person, hash string) error {
-		if user.Status != "invited" {
-			return ErrLinkNotValid
-		}
-		err := db.New(tx).ActivateUser(ctx, db.ActivateUserParams{
-			TenantID: user.tenantID.String(), ID: user.ID, Name: name, PasswordHash: &hash, At: a.clock.Now(),
-		})
-		if err != nil {
-			return fmt.Errorf("activate user: %w", err)
-		}
-		if err := a.record(ctx, tx, user.tenantID, &user.userID, schema.User, user.userID, "invitation_accepted"); err != nil {
-			return err
-		}
-		outcome, err = a.advance(ctx, tx, user, userAgent)
+	hash, err := a.hash(ctx, password)
+	if err != nil {
+		return Outcome{}, err
+	}
+	err = a.useLink(ctx, token, invitation, func(tx pgx.Tx, user person) error {
+		outcome, err = a.accept(ctx, tx, user, name, &hash, userAgent)
 		return err
 	})
 	if err != nil {
 		return Outcome{}, err
 	}
 	return outcome, nil
+}
+
+// accept makes an invited person active. Without a password, they sign in at a provider.
+func (a *Accounts) accept(ctx context.Context, tx pgx.Tx, user person, name string, passwordHash *string, userAgent string) (Outcome, error) {
+	if user.Status != invited {
+		return Outcome{}, ErrLinkNotValid
+	}
+	err := db.New(tx).ActivateUser(ctx, db.ActivateUserParams{
+		TenantID: user.tenantID.String(), ID: user.ID, Name: name, PasswordHash: passwordHash, At: a.clock.Now(),
+	})
+	if err != nil {
+		return Outcome{}, fmt.Errorf("activate user: %w", err)
+	}
+	if err := a.record(ctx, tx, user.tenantID, &user.userID, schema.User, user.userID, "invitation_accepted"); err != nil {
+		return Outcome{}, err
+	}
+	return a.advance(ctx, tx, user, userAgent)
+}
+
+func (a *Accounts) hash(ctx context.Context, password string) (hash string, err error) {
+	if err := a.withPasswordCheck(ctx, func() { hash = domain.HashPassword(password) }); err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return hash, nil
 }
 
 // RequestPasswordReset always succeeds, and does its work after the answer. Neither the answer nor
@@ -140,7 +156,11 @@ func (a *Accounts) ResetPassword(ctx context.Context, token, password string) er
 	if err != nil {
 		return err
 	}
-	return a.useLink(ctx, token, passwordReset, password, func(tx pgx.Tx, user person, hash string) error {
+	hash, err := a.hash(ctx, password)
+	if err != nil {
+		return err
+	}
+	return a.useLink(ctx, token, passwordReset, func(tx pgx.Tx, user person) error {
 		if user.Status != active {
 			return ErrLinkNotValid
 		}
@@ -158,15 +178,11 @@ func (a *Accounts) ResetPassword(ctx context.Context, token, password string) er
 	})
 }
 
-// useLink hashes the new password, uses the link, and runs work in the same transaction.
-func (a *Accounts) useLink(ctx context.Context, token, purpose, password string, work func(tx pgx.Tx, user person, passwordHash string) error) error {
+// useLink uses the link, and runs work in the same transaction.
+func (a *Accounts) useLink(ctx context.Context, token, purpose string, work func(tx pgx.Tx, user person) error) error {
 	tenantID, tokenHash, ok := domain.ReadToken(token)
 	if !ok {
 		return ErrLinkNotValid
-	}
-	var passwordHash string
-	if err := a.withPasswordCheck(ctx, func() { passwordHash = domain.HashPassword(password) }); err != nil {
-		return fmt.Errorf("hash password: %w", err)
 	}
 	return a.database.InTenant(ctx, tenantID, func(tx pgx.Tx) error {
 		found, ok, err := a.openToken(ctx, tx, tenantID, purpose, tokenHash)
@@ -183,6 +199,6 @@ func (a *Accounts) useLink(ctx context.Context, token, purpose, password string,
 		if used, err := a.useToken(ctx, tx, tenantID, found.ID); err != nil || !used {
 			return errors.Join(err, ErrLinkNotValid)
 		}
-		return work(tx, user, passwordHash)
+		return work(tx, user)
 	})
 }

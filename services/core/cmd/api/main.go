@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/email"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/oidc"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/redis"
 	authdomain "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
@@ -48,6 +49,11 @@ func main() {
 		logger.Error("prepare email", "error", err)
 		os.Exit(1)
 	}
+	providers, err := oidc.FromSettings(settings["PUBLIC_URL"])
+	if err != nil {
+		logger.Error("read the sign-in providers", "error", err)
+		os.Exit(1)
+	}
 	clock := platform.SystemClock{}
 	limiter, err := redis.NewLimiter(settings["REDIS_URL"], clock, logger)
 	if err != nil {
@@ -78,7 +84,7 @@ func main() {
 	go eventservices.KeepPartitionsReady(stopCtx, database.PrepareEventPartitions, logger)
 
 	events := eventservices.NewRecorder(clock)
-	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, settings["PUBLIC_URL"], logger)
+	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, providers, settings["PUBLIC_URL"], logger)
 	defer accounts.Close() // Before the database closes.
 
 	router := chi.NewRouter()

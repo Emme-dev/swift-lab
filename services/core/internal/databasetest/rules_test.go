@@ -44,6 +44,8 @@ var tableRights = []string{
 	"swiftlab_core INSERT core.recovery_codes",
 	"swiftlab_core SELECT core.recovery_codes",
 	"swiftlab_core UPDATE(updated_at,used_at) core.recovery_codes",
+	"swiftlab_core INSERT core.external_identities",
+	"swiftlab_core SELECT core.external_identities",
 	"swiftlab_core INSERT core.processes",
 	"swiftlab_core SELECT core.processes",
 	"swiftlab_core UPDATE core.processes",

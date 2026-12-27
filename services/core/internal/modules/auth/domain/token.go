@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"uuid"
+
+	"github.com/swift-lab/swift-lab/services/core/internal/ports"
 )
 
 // How long each secret works.
@@ -21,6 +23,16 @@ const (
 )
 
 const secretBytes = 32
+
+// NewSignInSecrets returns the random values for one sign-in at a provider.
+func NewSignInSecrets() ports.SignInSecrets {
+	random := func() string {
+		secret := make([]byte, secretBytes)
+		rand.Read(secret)
+		return base64.RawURLEncoding.EncodeToString(secret)
+	}
+	return ports.SignInSecrets{State: random(), Nonce: random(), Verifier: random()}
+}
 
 // NewToken returns a random token for a link or cookie, and the hash to store. The token starts with
 // the tenant ID, so the core knows where to look for the hash.

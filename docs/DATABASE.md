@@ -325,9 +325,9 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
 | `provider` | text | One of `google`, `microsoft`. |
-| `subject` | text | The provider's ID for the person. |
+| `subject` | text | The provider's ID for the person. For Microsoft it starts with the ID of the organisation, because the rest is unique only inside it. |
 
-**Unique:** `provider`, `subject` within a tenant.
+**Unique:** `provider`, `subject` within a tenant, and `user_id`, `provider` within a tenant. Rows are added when an invitation is accepted, and never changed.
 
 **`core.sessions`** (Editable). One row per signed-in device.
 

@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-24 were added on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -224,6 +224,7 @@ Requirements: FR-TEN-01, FR-TEN-06, BE-TEN-01 to BE-TEN-03, BE-SEC-02, FE-AUTH-0
 | `__Host-sl_access` | Random access token | 10 minutes | Whole site |
 | `__Secure-sl_refresh` | Refresh token | 60 minutes idle, 12 hours in total | `/api/v1/auth` |
 | `__Secure-sl_challenge` | Password accepted, next step still needed | 5 minutes | `/api/v1/auth` |
+| `__Secure-sl_provider` | Sign-in that continues at Google or Microsoft | 10 minutes | `/api/v1/auth` |
 | `__Secure-sl_live` | Signed real-time token | 60 seconds | `/live` |
 | `__Host-sl_link` | Signed-link secret | Until the link expires | Whole site |
 
@@ -238,8 +239,9 @@ All are HTTP-only, secure and limited to this site. The access, refresh and chal
 | `POST /auth/two-factor/recovery` | 3 | Use a recovery code instead | Challenge | `recoveryCode` | `SignInResult` |
 | `POST /auth/two-factor/setup` | 3 | Start two-factor set-up | Challenge or signed in | none | `secret`, `otpauthUri`. Shown once |
 | `POST /auth/two-factor/confirm` | 3 | Finish set-up with a first code | Challenge or signed in | `code` | `TwoFactorConfirmed`. Shown once |
-| `GET /auth/{provider}/start` | 3 | Go to Google or Microsoft | Public | Query `returnPath` | Redirect |
-| `GET /auth/{provider}/callback` | 3 | Return from Google or Microsoft | Public | Set by the provider | Redirect |
+| `GET /auth/providers` | 3 | See which other ways to sign in are switched on | Public | none | `providers`: `google`, `microsoft` or none |
+| `POST /auth/{provider}/start` | 3 | Get the address at Google or Microsoft to continue at | Public | `workspace` or `invitation`, `returnPath?` | `location` |
+| `GET /auth/{provider}/callback` | 3 | Return from Google or Microsoft | Public | Set by the provider | Redirect to our own page |
 | `POST /auth/refresh` | 3 | Renew the session | Refresh cookie | none | `Session` |
 | `GET /auth/session` | 3 | Current user, roles, tenant and time left | Signed in, Client | none | `Session` |
 | `POST /auth/sign-out` | 3 | End this session or all of them | Signed in, Client | `everywhere` | 204 |
@@ -271,6 +273,12 @@ Session = {
 - **Several tabs.** Using an old refresh token ends the session, so the web app lets only one tab refresh at a time.
 - **Idle time.** `GET /auth/session` and automatic checks do not count as activity. Otherwise an open tab would never sign out.
 - **Return paths.** `returnPath` must be a path on our own site. Anything else is ignored.
+- **Google and Microsoft.** Each is off until its keys are set. `GET /auth/providers` tells the sign-in page which buttons to show.
+  - **Linking.** A Google or Microsoft account is linked only when the person opens their own invitation and continues with it (API-25). Any account can be used, because the invitation proves who the person is. The core asks only for the account's ID and never uses its email address, which its owner could change.
+  - **Signing in.** The workspace address comes first here too. An account that is not linked in that workspace gets the same answer as an unknown workspace. Lockout, deactivation and two-factor sign-in apply as with a password.
+  - **Checks.** Each sign-in has its own random state, nonce and code verifier, kept in a cookie and used once. The invitation travels in the body and the cookie, never in a web address.
+  - **Problems.** After the return, the browser always lands on one of our own pages: the `returnPath`, `/sign-in?next=<status>` when a code is needed, or `/sign-in?problem=<code>&reference=<request ID>`. A problem with an invitation goes to `/invitation` instead.
+  - **Password.** Someone without a password can set one with a password reset.
 - **Lost phone.** A person uses a recovery code. Without one, a tenant admin resets a colleague's two-factor sign-in, but never their own. If no other admin with two-factor sign-in is left, a Swift Lab operator resets it with a recorded command, after checking identity (API-21). A reset removes the recovery codes and ends every session. Every reset and every used recovery code is an event.
 
 ## 5. Tenant, users and settings
@@ -1000,7 +1008,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Core to payments, read | 3 s | 1 | `payments_unavailable` |
 | Core to payments, create link | 12 s | 1, with the same key | `payments_unavailable` |
 | Payments to provider | 10 s | 1 for reads. None for creating a link | Reported to the core, or checked later |
-| Core to Google or Microsoft | 5 s | 1 | Offer another way to sign in |
+| Core to Google or Microsoft | 5 s | Settings: 1. Sign-in codes: none, because a code works once | Offer another way to sign in |
 | Core to email provider | 10 s | 5: after 1 min, 5 min, 30 min, 2 h and 12 h | Marked `failed` and shown to the admin |
 | Outbox to NATS | 5 s | Until sent, with growing delays up to 5 min | Alert when the oldest is over 2 min old |
 | Handling a message | 30 s. Intake work renews it | 5, with growing delays | Set aside, alert, replay by hand |
@@ -1049,8 +1057,8 @@ Names only. Every variable is required unless marked "optional", and a missing o
 | `PUBLIC_URL` | Our public address, for links and the origin check | 3 | |
 | `TOTP_ENCRYPTION_KEY` | Encrypts two-factor secrets. 64 hexadecimal characters | 3 | Yes |
 | `TRUST_FORWARDED_ADDRESS` | Optional, off by default. `true` only when every request passes through our own forwarding layer | 3 | |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | 3 | Yes |
-| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Microsoft sign-in | 3 | Yes |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Optional, but both or none | 3 | Yes |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Microsoft sign-in. Optional, but both or none | 3 | Yes |
 | `S3_ENDPOINT`, `S3_REGION` | Storage | 4 | |
 | `S3_PUBLIC_ENDPOINT` | Storage address used in signed links. The browser must be able to reach it | 4 | |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The core's own storage account | 4 | Yes |
@@ -1178,5 +1186,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-22 | A forwarded network address is trusted only after switching it on | Otherwise a caller could choose their address and avoid the limits |
 | API-23 | A person's roles decide which processes they see, as listed in section 3 | The PRD gives the roles but not this rule. Staff gain access through process roles in phase 12 |
 | API-24 | Deactivating a process owner always works at once. A tenant admin can then give the process a new owner, but cannot rename or edit it. The change is an event | Blocking a leaver must not wait for a handover, and a process must not stay without an owner |
+| API-25 | A Google or Microsoft account is linked only through the person's own invitation, and is found by its ID, never by email address | The email address of a Microsoft account is not proven and can change, so matching it would let someone take over an account |
+| API-26 | Starting at Google or Microsoft is a `POST` that returns the address | A `GET` would put the invitation in a web address, and so in logs and browser history (API-17) |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

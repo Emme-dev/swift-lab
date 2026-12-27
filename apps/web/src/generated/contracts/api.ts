@@ -94,6 +94,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** See which other ways to sign in are switched on */
+        get: operations["listSignInProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/{provider}/start": {
         parameters: {
             query?: never;
@@ -101,10 +118,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Go to Google or Microsoft */
-        get: operations["startProviderSignIn"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Get the address at Google or Microsoft to continue at
+         * @description Send either `workspace`, to sign in, or `invitation`, to accept an invitation with this account. A `returnPath` that is not a path on our own site is ignored. An unknown workspace gets the same answer as a known one.
+         */
+        post: operations["startProviderSignIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -118,7 +138,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Return from Google or Microsoft */
+        /**
+         * Return from Google or Microsoft
+         * @description Always continues at one of our own pages. After a sign-in that is `returnPath`. When a code is still needed it is `/sign-in` with `next`, a status of `SignInResult`. After a problem it is `/sign-in`, or `/invitation` for an invitation, with `problem` and `reference`. `problem` is `sign_in_failed`, `sign_in_cancelled`, `link_not_valid`, `already_exists`, `rate_limited`, `dependency_unavailable` or `internal_error`.
+         */
         get: operations["finishProviderSignIn"];
         put?: never;
         post?: never;
@@ -3366,29 +3389,64 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    listSignInProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        providers: ("google" | "microsoft")[];
+                    };
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     startProviderSignIn: {
         parameters: {
-            query?: {
-                returnPath?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 provider: "google" | "microsoft";
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    workspace?: string;
+                    invitation?: string;
+                    returnPath?: string;
+                };
+            };
+        };
         responses: {
-            /** @description Redirect */
-            302: {
+            /** @description Done */
+            200: {
                 headers: {
-                    Location: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        location: string;
+                    };
+                };
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Unavailable"];
@@ -3417,11 +3475,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            429: components["responses"]["RateLimited"];
-            500: components["responses"]["InternalError"];
-            503: components["responses"]["Unavailable"];
         };
     };
     refreshSession: {

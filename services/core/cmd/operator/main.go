@@ -137,7 +137,7 @@ func run(arguments []string, output io.Writer) error {
 	clock := platform.SystemClock{}
 	events := eventservices.NewRecorder(clock)
 	invitations := authservices.NewInvitations(clock, events, settings["PUBLIC_URL"])
-	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, settings["PUBLIC_URL"], platform.NewLogger(os.Stderr, "operator"))
+	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, nil, settings["PUBLIC_URL"], platform.NewLogger(os.Stderr, "operator"))
 	defer accounts.Close()
 	workspaces := tenantservices.NewWorkspaces(database, events, invitations, mailer)
 	if err := act(ctx, modules{workspaces, accounts}, operatorID); err != nil {

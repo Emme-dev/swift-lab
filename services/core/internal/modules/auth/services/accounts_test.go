@@ -79,6 +79,7 @@ type world struct {
 	tenant      uuid.UUID
 	address     string
 	adminInvite string
+	providers   map[string]ports.IdentityProvider
 }
 
 func newWorld(t *testing.T) *world {
@@ -88,12 +89,13 @@ func newWorld(t *testing.T) *world {
 		database: postgrestest.Open(t), clock: &clock{now: time.Now()}, mail: new(inbox),
 		address: "synthetic-" + strings.ToLower(rand.Text()),
 	}
+	w.providers = map[string]ports.IdentityProvider{}
 	box, err := domain.NewSecretBox(hex.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	events := eventservices.NewRecorder(w.clock)
-	w.accounts = services.NewAccounts(w.database, w.clock, events, w.mail, box, "https://swiftlab.example", slog.New(slog.DiscardHandler))
+	w.accounts = services.NewAccounts(w.database, w.clock, events, w.mail, box, w.providers, "https://swiftlab.example", slog.New(slog.DiscardHandler))
 	t.Cleanup(w.accounts.Close)
 	w.workspaces = tenantservices.NewWorkspaces(w.database, events, services.NewInvitations(w.clock, events, "https://swiftlab.example"), w.mail)
 	w.tenant, err = w.workspaces.Create(w.ctx, uuid.New(), tenantservices.NewWorkspace{

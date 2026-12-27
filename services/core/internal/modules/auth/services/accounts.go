@@ -38,6 +38,10 @@ var (
 	ErrTimeZone        = errors.New("unknown time zone")
 	ErrRequestRunning  = errors.New("the first request with this key is still running")
 	ErrKeyReused       = errors.New("this key was used for another request")
+	ErrNoProvider      = errors.New("this way to sign in is not switched on")
+	ErrProviderDown    = errors.New("the provider cannot be used now")
+	ErrCancelled       = errors.New("the person cancelled at the provider")
+	ErrIdentityTaken   = errors.New("another user of this workspace has this account")
 )
 
 // Statuses of a sign-in, as in the contract.
@@ -71,6 +75,7 @@ type Accounts struct {
 	events    Recorder
 	mailer    ports.Mailer
 	secrets   *domain.SecretBox
+	providers map[string]ports.IdentityProvider
 	publicURL string
 	invites   *Invitations
 	logger    *slog.Logger
@@ -80,14 +85,17 @@ type Accounts struct {
 }
 
 // NewAccounts connects the parts. Call Close before the database closes.
-func NewAccounts(database Database, clock ports.Clock, events Recorder, mailer ports.Mailer, secrets *domain.SecretBox, publicURL string, logger *slog.Logger) *Accounts {
+func NewAccounts(database Database, clock ports.Clock, events Recorder, mailer ports.Mailer, secrets *domain.SecretBox, providers map[string]ports.IdentityProvider, publicURL string, logger *slog.Logger) *Accounts {
 	return &Accounts{
-		database: database, clock: clock, events: events, mailer: mailer, secrets: secrets,
+		database: database, clock: clock, events: events, mailer: mailer, secrets: secrets, providers: providers,
 		publicURL: strings.TrimRight(publicURL, "/"), logger: logger,
 		invites: NewInvitations(clock, events, publicURL),
 		checks:  make(chan struct{}, passwordChecks),
 	}
 }
+
+// PublicURL is the address of the web app, without a slash at the end.
+func (a *Accounts) PublicURL() string { return a.publicURL }
 
 // Close waits for work that continues after an answer, such as sending email.
 func (a *Accounts) Close() { a.background.Wait() }

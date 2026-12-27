@@ -1358,6 +1358,24 @@ func (e ExportAuditEventsParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for ListSignInProviders200JSONResponseBodyProviders.
+const (
+	ListSignInProviders200JSONResponseBodyProvidersGoogle    ListSignInProviders200JSONResponseBodyProviders = "google"
+	ListSignInProviders200JSONResponseBodyProvidersMicrosoft ListSignInProviders200JSONResponseBodyProviders = "microsoft"
+)
+
+// Valid indicates whether the value is a known member of the ListSignInProviders200JSONResponseBodyProviders enum.
+func (e ListSignInProviders200JSONResponseBodyProviders) Valid() bool {
+	switch e {
+	case ListSignInProviders200JSONResponseBodyProvidersGoogle:
+		return true
+	case ListSignInProviders200JSONResponseBodyProvidersMicrosoft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FinishProviderSignInParamsProvider.
 const (
 	FinishProviderSignInParamsProviderGoogle    FinishProviderSignInParamsProvider = "google"
@@ -3668,6 +3686,9 @@ type ConfirmPasswordResetJSONBody struct {
 	Token       string `json:"token"`
 }
 
+// ListSignInProviders200JSONResponseBodyProviders defines model for ListSignInProviders200JSONResponseBody.Providers.
+type ListSignInProviders200JSONResponseBodyProviders string
+
 // SignInJSONBody defines body for SignIn for application/json ContentType.
 type SignInJSONBody struct {
 	Email    Email  `json:"email"`
@@ -3707,9 +3728,11 @@ type FinishProviderSignInParams struct {
 // FinishProviderSignInParamsProvider defines parameters for FinishProviderSignIn.
 type FinishProviderSignInParamsProvider string
 
-// StartProviderSignInParams defines parameters for StartProviderSignIn.
-type StartProviderSignInParams struct {
-	ReturnPath *string `form:"returnPath,omitempty" json:"returnPath,omitempty"`
+// StartProviderSignInJSONBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONBody struct {
+	Invitation *string `json:"invitation,omitempty"`
+	ReturnPath *string `json:"returnPath,omitempty"`
+	Workspace  *string `json:"workspace,omitempty"`
 }
 
 // StartProviderSignInParamsProvider defines parameters for StartProviderSignIn.
@@ -4993,6 +5016,9 @@ type ConfirmTwoFactorSetupJSONRequestBody ConfirmTwoFactorSetupJSONBody
 
 // UseRecoveryCodeJSONRequestBody defines body for UseRecoveryCode for application/json ContentType.
 type UseRecoveryCodeJSONRequestBody UseRecoveryCodeJSONBody
+
+// StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONRequestBody StartProviderSignInJSONBody
 
 // CreateBranchJSONRequestBody defines body for CreateBranch for application/json ContentType.
 type CreateBranchJSONRequestBody CreateBranchJSONBody

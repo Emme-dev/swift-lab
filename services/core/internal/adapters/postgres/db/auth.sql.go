@@ -34,6 +34,30 @@ func (q *Queries) ActivateUser(ctx context.Context, arg ActivateUserParams) erro
 	return err
 }
 
+const addIdentity = `-- name: AddIdentity :exec
+INSERT INTO core.external_identities (tenant_id, id, user_id, provider, subject)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type AddIdentityParams struct {
+	TenantID string
+	ID       string
+	UserID   string
+	Provider string
+	Subject  string
+}
+
+func (q *Queries) AddIdentity(ctx context.Context, arg AddIdentityParams) error {
+	_, err := q.db.Exec(ctx, addIdentity,
+		arg.TenantID,
+		arg.ID,
+		arg.UserID,
+		arg.Provider,
+		arg.Subject,
+	)
+	return err
+}
+
 const addOneTimeToken = `-- name: AddOneTimeToken :exec
 INSERT INTO core.one_time_tokens (tenant_id, id, user_id, purpose, token_hash, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -395,6 +419,24 @@ func (q *Queries) EndSessionsOfUser(ctx context.Context, arg EndSessionsOfUserPa
 	return err
 }
 
+const findIdentity = `-- name: FindIdentity :one
+SELECT user_id FROM core.external_identities
+WHERE tenant_id = $1 AND provider = $2 AND subject = $3
+`
+
+type FindIdentityParams struct {
+	TenantID string
+	Provider string
+	Subject  string
+}
+
+func (q *Queries) FindIdentity(ctx context.Context, arg FindIdentityParams) (string, error) {
+	row := q.db.QueryRow(ctx, findIdentity, arg.TenantID, arg.Provider, arg.Subject)
+	var user_id string
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const finishRequest = `-- name: FinishRequest :exec
 UPDATE core.idempotency_keys SET response_status = $1::smallint, response_body = $2, updated_at = $3
 WHERE tenant_id = $4 AND id = $5
@@ -596,6 +638,22 @@ func (q *Queries) GetUserByEmail(ctx context.Context, arg GetUserByEmailParams) 
 		&i.LockedUntil,
 	)
 	return i, err
+}
+
+const hasIdentity = `-- name: HasIdentity :one
+SELECT EXISTS (SELECT FROM core.external_identities WHERE tenant_id = $1 AND user_id = $2)
+`
+
+type HasIdentityParams struct {
+	TenantID string
+	UserID   string
+}
+
+func (q *Queries) HasIdentity(ctx context.Context, arg HasIdentityParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasIdentity, arg.TenantID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const hasRole = `-- name: HasRole :one

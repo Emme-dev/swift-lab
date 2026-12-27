@@ -415,7 +415,13 @@ func (a *Accounts) Reactivate(ctx context.Context, caller Principal, userID uuid
 		}
 		status := active
 		if user.PasswordHash == nil {
-			status = invited
+			accepted, err := db.New(tx).HasIdentity(ctx, db.HasIdentityParams{TenantID: caller.TenantID.String(), UserID: user.ID})
+			if err != nil {
+				return fmt.Errorf("find identity: %w", err)
+			}
+			if !accepted {
+				status = invited
+			}
 		}
 		if err := a.setStatus(ctx, tx, user, status); err != nil {
 			return err

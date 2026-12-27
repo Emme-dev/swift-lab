@@ -47,6 +47,9 @@ func New(accounts *services.Accounts, limiter ports.Limiter, addresses platform.
 func (h *Handlers) Register(router chi.Router) {
 	for address, handle := range map[string]func(http.ResponseWriter, *http.Request) error{
 		"POST /auth/sign-in":                    h.signIn,
+		"GET /auth/providers":                   h.providers,
+		"POST /auth/{provider}/start":           h.startAtProvider,
+		"GET /auth/{provider}/callback":         h.finishAtProvider,
 		"POST /auth/two-factor":                 h.enterCode,
 		"POST /auth/two-factor/recovery":        h.enterRecoveryCode,
 		"POST /auth/two-factor/setup":           h.startSetup,
@@ -85,6 +88,12 @@ func explain(err error) error {
 		services.ErrTwoFactorNeeded: {Status: http.StatusForbidden, Code: "two_factor_required",
 			Message: "Set up two-factor sign-in first."},
 		services.ErrNoSuchUser: platform.NotFound(),
+		services.ErrNoProvider: platform.NotFound(),
+		services.ErrCancelled:  {Status: http.StatusUnauthorized, Code: "sign_in_cancelled", Message: "Sign-in was cancelled."},
+		services.ErrIdentityTaken: platform.Conflict("already_exists",
+			"Someone in this workspace already uses this account."),
+		services.ErrProviderDown: {Status: http.StatusServiceUnavailable, Code: "dependency_unavailable", RetryAfter: time.Minute,
+			Message: "This way to sign in is not available now. Use another one, or try again soon."},
 		services.ErrWrongState: platform.Conflict("invalid_state", "This is not possible in the person's current state."),
 		services.ErrLastAdmin: platform.Conflict("invalid_state",
 			"This is the last active tenant admin. Make someone else an admin first."),
@@ -184,7 +193,8 @@ func clearSession(w http.ResponseWriter) {
 }
 
 // setCookie removes the cookie when it has no lifetime. The access cookie must also arrive with a
-// click on a link in an email. The others are sent only by our own pages.
+// click on a link in an email, and the provider cookie when the provider sends the browser back. The
+// others are sent only by our own pages.
 func setCookie(w http.ResponseWriter, name, value string, lifetime time.Duration) {
 	cookie := http.Cookie{
 		Name: name, Value: value, Path: authPath, MaxAge: int(lifetime.Seconds()),
@@ -192,6 +202,9 @@ func setCookie(w http.ResponseWriter, name, value string, lifetime time.Duration
 	}
 	if name == accessCookie {
 		cookie.Path, cookie.SameSite = "/", http.SameSiteLaxMode
+	}
+	if name == providerCookie {
+		cookie.SameSite = http.SameSiteLaxMode
 	}
 	if lifetime <= 0 {
 		cookie.MaxAge = -1

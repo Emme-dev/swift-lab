@@ -218,3 +218,13 @@ WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: ForgetRequest :exec
 DELETE FROM core.idempotency_keys WHERE tenant_id = @tenant_id AND id = @id;
+-- name: AddIdentity :exec
+INSERT INTO core.external_identities (tenant_id, id, user_id, provider, subject)
+VALUES (@tenant_id, @id, @user_id, @provider, @subject);
+
+-- name: FindIdentity :one
+SELECT user_id FROM core.external_identities
+WHERE tenant_id = @tenant_id AND provider = @provider AND subject = @subject;
+
+-- name: HasIdentity :one
+SELECT EXISTS (SELECT FROM core.external_identities WHERE tenant_id = @tenant_id AND user_id = @user_id);

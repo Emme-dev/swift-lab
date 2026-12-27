@@ -239,12 +239,46 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
-  /auth/{provider}/start:
+  /auth/providers:
     get:
+      operationId: listSignInProviders
+      tags:
+        - Sign-in
+      summary: See which other ways to sign in are switched on
+      x-phase: 3
+      x-access: Public
+      security: []
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - providers
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - google
+                        - microsoft
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /auth/{provider}/start:
+    post:
       operationId: startProviderSignIn
       tags:
         - Sign-in
-      summary: Go to Google or Microsoft
+      summary: Get the address at Google or Microsoft to continue at
+      description: >-
+        Send either `workspace`, to sign in, or `invitation`, to accept an invitation with this account.
+        A `returnPath` that is not a path on our own site is ignored. An unknown workspace gets the same
+        answer as a known one.
       x-phase: 3
       x-access: Public
       security: []
@@ -257,24 +291,43 @@ paths:
             enum:
               - google
               - microsoft
-        - name: returnPath
-          in: query
-          required: false
-          schema:
-            type: string
-            pattern: ^/([^/]|$)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                workspace:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                invitation:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                returnPath:
+                  type: string
+              additionalProperties: false
       responses:
-        "302":
-          description: Redirect
-          headers:
-            Location:
-              required: true
+        "200":
+          description: Done
+          content:
+            application/json:
               schema:
-                type: string
+                type: object
+                required:
+                  - location
+                properties:
+                  location:
+                    type: string
+                    format: uri
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -287,6 +340,12 @@ paths:
       tags:
         - Sign-in
       summary: Return from Google or Microsoft
+      description: >-
+        Always continues at one of our own pages. After a sign-in that is `returnPath`. When a code is
+        still needed it is `/sign-in` with `next`, a status of `SignInResult`. After a problem it is
+        `/sign-in`, or `/invitation` for an invitation, with `problem` and `reference`. `problem` is
+        `sign_in_failed`, `sign_in_cancelled`, `link_not_valid`, `already_exists`, `rate_limited`,
+        `dependency_unavailable` or `internal_error`.
       x-phase: 3
       x-access: Public
       security: []
@@ -322,16 +381,8 @@ paths:
               required: true
               schema:
                 type: string
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/RateLimited"
-        "500":
-          $ref: "#/components/responses/InternalError"
-        "503":
-          $ref: "#/components/responses/Unavailable"
   /auth/refresh:
     post:
       operationId: refreshSession
