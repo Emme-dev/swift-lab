@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
 	healthhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/health/handlers"
 	"github.com/swift-lab/swift-lab/services/core/internal/platform"
 )
@@ -29,16 +29,12 @@ func main() {
 	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelStartup()
 
-	pool, err := pgxpool.New(startupCtx, settings["DATABASE_URL"])
+	database, err := postgres.Open(startupCtx, settings["DATABASE_URL"])
 	if err != nil {
-		logger.Error("configure database connection", "error", err)
+		logger.Error("open database", "error", err)
 		os.Exit(1)
 	}
-	defer pool.Close()
-	if err := pool.Ping(startupCtx); err != nil {
-		logger.Error("connect to database", "error", err)
-		os.Exit(1)
-	}
+	defer database.Close()
 
 	nc, err := platform.ConnectNATS(settings, serviceName, logger)
 	if err != nil {
@@ -49,7 +45,7 @@ func main() {
 
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
-	router.Mount("/", healthhttp.NewRouter(pool, nc, logger))
+	router.Mount("/", healthhttp.NewRouter(database, nc, logger))
 
 	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
 	serverErrors := make(chan error, 1)

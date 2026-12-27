@@ -15,6 +15,8 @@ services:
       dockerfile: services/core/Dockerfile
       target: dev
     environment:
+      DATABASE_URL: postgres://swiftlab_core:${DB_CORE_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
+      OWNER_DATABASE_URL: postgres://swiftlab_core_owner:${DB_CORE_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
       NATS_URL: nats://nats:4222
       # Only this test signs in as every service, to check their rights. The passwords are throwaway.
       DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
@@ -29,7 +31,7 @@ services:
       NATS_REALTIME_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
     networks:
       - core_net
-    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/contracttest"]
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/adapters/...", "./internal/contracttest"]
 
   test-payments:
     profiles: ["test"]
@@ -60,6 +62,19 @@ services:
     networks:
       - core_net
     command: ["python", "tests/integration/answer_agent_task.py"]
+
+  test-intelligence-database:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/intelligence/Dockerfile
+      target: dev
+    environment:
+      DATABASE_URL: postgresql+asyncpg://swiftlab_intelligence:${DB_INTELLIGENCE_PASSWORD:-}@postgres:5432/swiftlab
+      OWNER_DATABASE_URL: postgresql+asyncpg://swiftlab_intelligence_owner:${DB_INTELLIGENCE_OWNER_PASSWORD:-}@postgres:5432/swiftlab
+    networks:
+      - core_net
+    command: ["pytest", "tests/integration/check_tenant_isolation.py"]
 
   test-realtime:
     profiles: ["test"]

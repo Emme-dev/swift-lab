@@ -126,6 +126,7 @@ async function testMessages() {
   compose(["up", "--detach", "test-payments"], { quiet: true });
   await waitForLine("test-payments", "sending");
   compose(["run", "--rm", "--no-deps", "test-core"]);
+  compose(["run", "--rm", "--no-deps", "test-intelligence-database"]);
   for (const service of ["test-intelligence", "test-realtime"]) {
     const container = output(["ps", "--all", "--quiet", service]);
     const status = docker(["wait", container], { quiet: true }).stdout.trim();
@@ -155,7 +156,7 @@ try {
   compose(["run", "--rm", "seaweedfs-buckets"]);
   step("Payment network");
   testPaymentNetwork();
-  step("Messages, NATS rights and database users");
+  step("Messages, NATS rights, database users and tenant isolation");
   await testMessages();
 } catch (error) {
   failed = true;

@@ -1,0 +1,53 @@
+// Package postgres gives the core its only access to the database.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// ErrNoTenant means that work was started without a tenant.
+var ErrNoTenant = errors.New("no tenant given")
+
+// Database offers no way to run a query outside a tenant's transaction.
+type Database struct{ pool *pgxpool.Pool }
+
+// Open connects, and fails when the database does not answer.
+func Open(ctx context.Context, url string) (*Database, error) {
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return nil, fmt.Errorf("configure database connection: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("connect to database: %w", err)
+	}
+	return &Database{pool: pool}, nil
+}
+
+// Ping reports whether the database answers.
+func (d *Database) Ping(ctx context.Context) error { return d.pool.Ping(ctx) }
+
+// Close waits for running work, then closes every connection.
+func (d *Database) Close() { d.pool.Close() }
+
+// InTenant runs work in one transaction that sees only this tenant's rows. It saves everything when
+// work succeeds, and nothing when work returns an error or panics. The tenant ID must come from a
+// verified session, token or message, never from a value that the caller chose.
+func (d *Database) InTenant(ctx context.Context, tenantID uuid.UUID, work func(pgx.Tx) error) error {
+	if tenantID == uuid.Nil() {
+		return ErrNoTenant
+	}
+	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		// "true" ends the setting with the transaction, so a reused connection does not keep it.
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantID.String()); err != nil {
+			return fmt.Errorf("set tenant: %w", err)
+		}
+		return work(tx)
+	})
+}
