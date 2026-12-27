@@ -10,7 +10,8 @@ export function step(name) {
 }
 
 export function testProject(name) {
-  const environment = { ...process.env, ...newSettings() };
+  const settings = newSettings();
+  const environment = { ...process.env, ...settings };
   const project = [
     "compose",
     "--project-name",
@@ -71,5 +72,5 @@ export function testProject(name) {
     process.exit(failed ? 1 : 0);
   }
 
-  return { docker, compose, output, run };
+  return { settings, docker, compose, output, run };
 }

@@ -9,7 +9,7 @@ COPY contracts/samples/ /workspace/contracts/samples/
 COPY contracts/json-schema/ /workspace/contracts/json-schema/
 
 FROM dev AS build
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/core ./cmd/api
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/operator
 
 # Runs once before the service starts, as the owner of the tables.
 FROM alpine:3.21 AS migrate
@@ -21,7 +21,8 @@ CMD ["sh", "-c", ": \"${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}\"; e
 
 FROM alpine:3.21 AS runtime
 RUN apk add --no-cache ca-certificates wget
-COPY --from=build /out/core /usr/local/bin/core
+COPY --from=build /out/api /usr/local/bin/core
+COPY --from=build /out/operator /usr/local/bin/operator
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/core"]

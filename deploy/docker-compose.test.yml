@@ -3,6 +3,8 @@
 services:
   core:
     ports: !reset []
+  mailpit:
+    ports: !reset []
   realtime:
     ports: !reset []
   web:
@@ -44,7 +46,7 @@ services:
     networks:
       - core_net
     # One package at a time: some tests lock whole tables.
-    command: ["go", "test", "-p", "1", "-count=1", "-v", "-tags", "integration", "./internal/databasetest", "./internal/adapters/...", "./internal/modules/events/..."]
+    command: ["go", "test", "-p", "1", "-count=1", "-v", "-tags", "integration", "./internal/databasetest", "./internal/adapters/...", "./internal/modules/..."]
 
   test-payments:
     profiles: ["test"]

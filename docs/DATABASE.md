@@ -311,8 +311,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `status` | text | One of `invited`, `active`, `deactivated`, `erased`. |
 | `time_zone` | text | Can be empty. |
 | `department_id` | uuid | Can be empty. Links to `departments`. |
-| `branch_id` | uuid | Can be empty. Links to `branches`. |
-| `organisation_id` | uuid | Can be empty. Links to `organisations`. For external users. |
+| `branch_id` | uuid | Can be empty. Links to `branches`. Added with that table. |
+| `organisation_id` | uuid | Can be empty. Links to `organisations`. For external users. Added with that table. |
 | `failed_sign_ins` | smallint |  |
 | `locked_until` | timestamptz | Can be empty. |
 
@@ -348,8 +348,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
 | `purpose` | text | One of `invitation`, `password_reset`. |
-| `token_hash` | bytea |  |
-| `expires_at` | timestamptz |  |
+| `token_hash` | bytea | SHA-256 of a random 32-byte secret. |
+| `expires_at` | timestamptz | 7 days for an invitation, 1 hour for a reset. A newer link ends the earlier ones. |
 | `used_at` | timestamptz | Can be empty. |
 | `created_by` | uuid | Can be empty. Links to `users`. |
 
@@ -362,7 +362,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `user_id` | uuid | Links to `users`. |
 | `role` | text | One of `tenant_admin`, `process_owner`, `builder`, `manager`, `staff`, `external`. |
 | `department_id` | uuid | Can be empty. Links to `departments`. Limits a manager to a team. |
-| `branch_id` | uuid | Can be empty. Links to `branches`. Limits a manager to a branch. |
+| `branch_id` | uuid | Can be empty. Links to `branches`. Limits a manager to a branch. Added with that table. |
 
 **Unique:** `user_id`, `role`, `department_id`, `branch_id` within a tenant.
 

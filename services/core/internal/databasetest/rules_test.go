@@ -24,6 +24,18 @@ var finderPolicies = map[string]string{
 
 // Every right that a user has on a table it does not own.
 var tableRights = []string{
+	"swiftlab_core INSERT core.departments",
+	"swiftlab_core SELECT core.departments",
+	"swiftlab_core UPDATE core.departments",
+	"swiftlab_core INSERT core.users",
+	"swiftlab_core SELECT core.users",
+	"swiftlab_core UPDATE core.users",
+	"swiftlab_core DELETE core.role_assignments",
+	"swiftlab_core INSERT core.role_assignments",
+	"swiftlab_core SELECT core.role_assignments",
+	"swiftlab_core INSERT core.one_time_tokens",
+	"swiftlab_core SELECT core.one_time_tokens",
+	"swiftlab_core UPDATE(expires_at,updated_at,used_at) core.one_time_tokens",
 	"swiftlab_core INSERT core.tenants",
 	"swiftlab_core INSERT events.event_log",
 	"swiftlab_core INSERT events.outbox",

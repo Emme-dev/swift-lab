@@ -1,5 +1,5 @@
 // Development settings for deploy/.env. They are random and work only on this computer.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 // The rules are in deploy/require-passwords.sh.
@@ -15,6 +15,7 @@ export function newSettings() {
     NATS_INTELLIGENCE_PASSWORD: secret(),
     NATS_PAYMENTS_PASSWORD: secret(),
     NATS_REALTIME_PASSWORD: secret(),
+    OPERATOR_IDS: randomUUID(),
     POSTGRES_PASSWORD: secret(),
     DB_CORE_OWNER_PASSWORD: secret(),
     DB_CORE_PASSWORD: secret(),

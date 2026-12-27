@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 )
 
 // RequireSettings reads environment variables. The error names every one that is missing, and never
@@ -24,3 +25,9 @@ func RequireSettings(names ...string) (map[string]string, error) {
 	}
 	return values, nil
 }
+
+// SystemClock tells the real time.
+type SystemClock struct{}
+
+// Now returns the current time.
+func (SystemClock) Now() time.Time { return time.Now() }

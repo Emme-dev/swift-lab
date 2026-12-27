@@ -19,6 +19,15 @@ var sampleRows = []struct{ table, insert string }{
 	{"core.tenants", `INSERT INTO core.tenants
 		(id, name, slug, industry, country, plan, data_region, monthly_token_budget)
 		VALUES ($1::text::uuid, 'SYNTHETIC', 'synthetic-' || left(gen_random_uuid()::text, 8), 'x', 'NG', 'pilot', 'local', 0)`},
+	{"core.departments", `INSERT INTO core.departments (tenant_id, id, name)
+		VALUES ($1::text::uuid, gen_random_uuid(), gen_random_uuid()::text)`},
+	{"core.users", `INSERT INTO core.users (tenant_id, id, kind, email, name)
+		VALUES ($1::text::uuid, gen_random_uuid(), 'staff', gen_random_uuid() || '@example.test', 'SYNTHETIC')`},
+	{"core.role_assignments", `INSERT INTO core.role_assignments (tenant_id, id, user_id, role)
+		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1), 'staff')`},
+	{"core.one_time_tokens", `INSERT INTO core.one_time_tokens (tenant_id, id, user_id, purpose, token_hash, expires_at)
+		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1), 'invitation',
+			sha256(gen_random_uuid()::text::bytea), now())`},
 	{"events.event_log", `INSERT INTO events.event_log
 		(tenant_id, id, recorded_at, subject_type, subject_id, actor_type, action, correlation_id, is_test, metadata)
 		VALUES ($1::text::uuid, gen_random_uuid(), now(), 'tenant', gen_random_uuid(), 'system', 'created',

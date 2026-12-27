@@ -1,7 +1,9 @@
 // Starts a separate copy of the system, tests it, and removes it.
+import { randomUUID } from "node:crypto";
 import { step, testProject } from "./test-project.mjs";
 
-const { docker, compose, output, run } = testProject("swift-lab-test");
+const { settings, docker, compose, output, run } =
+  testProject("swift-lab-test");
 
 // The tests compile when they start, which can take a while.
 async function waitForLine(service, line) {
@@ -91,10 +93,49 @@ async function testMessages() {
   console.log("Go, Python and TypeScript exchanged valid messages.");
 }
 
+// The link must reach the person by email, and appear nowhere else.
+function testFirstInvitation() {
+  const inCore = (...command) => output(["exec", "-T", "core", ...command]);
+  const create = (operator) =>
+    inCore(
+      "operator",
+      "create-workspace",
+      ...["-operator", operator],
+      ...["-name", "SYNTHETIC Foods", "-address", "synthetic-foods"],
+      ...["-industry", "Food", "-country", "NG", "-data-region", "local"],
+      ...["-monthly-tokens", "1000", "-admin-name", "Synthetic Admin"],
+      ...["-admin-email", "admin@example.test"],
+    );
+  let refused = false;
+  try {
+    create(randomUUID());
+  } catch (error) {
+    refused = error.message.includes("OPERATOR_IDS");
+  }
+  if (!refused) throw new Error("An unknown operator was not refused.");
+
+  const printed = create(settings.OPERATOR_IDS);
+  const mailpit = "http://mailpit:8025/api/v1";
+  const inbox = JSON.parse(inCore("wget", "-qO-", `${mailpit}/messages`));
+  if (inbox.total !== 1) throw new Error(`${inbox.total} emails arrived.`);
+  const email = JSON.parse(
+    inCore("wget", "-qO-", `${mailpit}/message/${inbox.messages[0].ID}`),
+  );
+  const [, secret] =
+    /http:\/\/localhost:3000\/invitation#[0-9a-f-]{36}\.([\w-]{43})\s/.exec(
+      email.Text,
+    ) ?? [];
+  if (!secret) throw new Error("The email has no invitation link.");
+  if ((printed + output(["logs"])).includes(secret))
+    throw new Error("The invitation link was printed or logged.");
+  console.log("Only a listed operator can invite, and only by email.");
+}
+
 // ClamAV needs more than 1 GB of memory, so only CI, which starts from nothing, includes it.
 const services = [
   "web",
   "intelligence",
+  "mailpit",
   "payments",
   "redis",
   "seaweedfs",
@@ -107,6 +148,8 @@ await run(async () => {
   compose(["run", "--rm", "seaweedfs-buckets"]);
   step("Payment network");
   testPaymentNetwork();
+  step("Operator command and email");
+  testFirstInvitation();
   step("Messages and NATS rights");
   await testMessages();
 });

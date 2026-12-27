@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 and API-15 were added on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-18 were added on 27 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -251,7 +251,8 @@ Session = {
 
 - **Same answer for everyone.** Sign-in and password reset never reveal whether an email exists. A wrong password, an unknown email and a locked account give the same message and take similar time.
 - **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. The user is told by email.
-- **New workspaces.** There is no endpoint for this in the MVP (API-2). A Swift Lab operator runs a recorded command with the company name, industry, country, and the admin's name and email. It creates the workspace on the free `pilot` plan and sends the first admin an invitation. The admin accepts it like any other invitation and must set up two-factor sign-in. An invitation that is not accepted expires after 7 days, and the operator can send it again.
+- **New workspaces.** There is no endpoint for this in the MVP (API-2). A Swift Lab operator runs a recorded command with the company name, workspace address, industry, country, data region, monthly token budget, and the admin's name and email. The command accepts only operator IDs from a configured list, and every event it causes holds that ID (API-16). It creates the workspace on the free `pilot` plan and sends the first admin an invitation. The admin accepts it like any other invitation and must set up two-factor sign-in. An invitation that is not accepted expires after 7 days, and the operator can send it again.
+- **Links in email.** An invitation lasts 7 days and a password reset 1 hour. Each works once, and a new one ends the earlier ones. Only a hash is stored. An invitation opens `/invitation#<token>` in the web app: browsers never send the part after `#`, so the token stays out of server logs (API-17).
 - **Several tabs.** Using an old refresh token ends the session, so the web app lets only one tab refresh at a time.
 - **Idle time.** `GET /auth/session` and automatic checks do not count as activity. Otherwise an open tab would never sign out.
 - **Return paths.** `returnPath` must be a path on our own site. Anything else is ignored.
@@ -1019,6 +1020,8 @@ Names only. Every variable is required unless marked "optional", and a missing o
 | Name | Use | Phase | Secret |
 | --- | --- | --- | --- |
 | `HTTP_ADDR` | Listening address | Now | |
+| `OPERATOR_IDS` | IDs that the operator command accepts, with commas between them. Only that command needs it | 3 | |
+| `DEV_SMTP_ADDR` | Test inbox (Mailpit). Refused unless `APP_ENV` is `development`. Phase 18 replaces it | 3 | |
 | `DATABASE_URL` | Running user. The release step has its own `MIGRATION_DATABASE_URL` | Now, 2 | Yes |
 | `NATS_URL` | Queue, with the core's account | Now | Yes |
 | `REDIS_URL` | Cache and limits | 3 | Yes |
@@ -1145,5 +1148,8 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-13 | Blueprint conditions can compare two fields, transitions and exceptions can open a case for a role, and a state applies when its step starts. The version stays 1.0, because no Blueprint has been published yet | The hand-made Blueprint showed that these were missing (PRD D35) |
 | API-14 | A workspace address uses lowercase letters, digits and single hyphens, is 3 to 40 characters long, and cannot be `admin`, `api`, `app`, `www`, `support`, `status` or `docs` | It may later become part of a web address, where these names belong to Swift Lab (DB-17) |
 | API-15 | Every consumer skips an event ID it has already handled | The database cannot rule out the same event ID in two months (DB-18) |
+| API-16 | The operator command accepts only operator IDs from a configured list, and records the ID in its events. The operator types the workspace address | Operator accounts come in phase 27, and every new workspace must be traceable to a person |
+| API-17 | Invitation links last 7 days and reset links 1 hour. They work once, are stored only as hashes, and are never logged | A leaked database or log cannot be used to take over an account |
+| API-18 | Until phase 18, email goes to a test inbox that works only in development. It is sent after the change is saved. If that fails, the invitation can be sent again | Real email needs a provider, and a lost email must not undo the workspace |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.
