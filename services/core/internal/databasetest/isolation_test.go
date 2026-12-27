@@ -34,6 +34,11 @@ var sampleRows = []struct{ table, insert string }{
 			sha256(gen_random_uuid()::text::bytea), now(), sha256(gen_random_uuid()::text::bytea), now(), now())`},
 	{"core.recovery_codes", `INSERT INTO core.recovery_codes (tenant_id, id, user_id, code_hash)
 		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.users LIMIT 1), sha256(gen_random_uuid()::text::bytea))`},
+	{"core.processes", `INSERT INTO core.processes (tenant_id, id, department_id, name, owner_user_id, record_prefix)
+		VALUES ($1::text::uuid, gen_random_uuid(), (SELECT id FROM core.departments LIMIT 1), gen_random_uuid()::text,
+			(SELECT id FROM core.users LIMIT 1), 'SYN')`},
+	{"core.idempotency_keys", `INSERT INTO core.idempotency_keys (tenant_id, id, actor_id, idempotency_key, request_hash, expires_at)
+		VALUES ($1::text::uuid, gen_random_uuid(), gen_random_uuid(), 'synthetic', sha256(gen_random_uuid()::text::bytea), now())`},
 	{"events.event_log", `INSERT INTO events.event_log
 		(tenant_id, id, recorded_at, subject_type, subject_id, actor_type, action, correlation_id, is_test, metadata)
 		VALUES ($1::text::uuid, gen_random_uuid(), now(), 'tenant', gen_random_uuid(), 'system', 'created',

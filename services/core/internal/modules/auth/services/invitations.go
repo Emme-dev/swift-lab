@@ -72,7 +72,7 @@ func (i *Invitations) InviteFirstAdmin(ctx context.Context, tx pgx.Tx, tenantID,
 	if err := i.events.Record(ctx, tx, tenantID, operatorEvent(operatorID, userID, "roles_changed", roles)); err != nil {
 		return ports.Email{}, err
 	}
-	return i.newInvitation(ctx, queries, tenantID, userID, companyName, name, email)
+	return i.newInvitation(ctx, queries, tenantID, userID, "manage", companyName, name, email)
 }
 
 // InviteAdminAgain replaces the link of an admin who has not accepted yet. Earlier links stop working.
@@ -96,7 +96,7 @@ func (i *Invitations) InviteAdminAgain(ctx context.Context, tx pgx.Tx, tenantID,
 	if err := i.events.Record(ctx, tx, tenantID, operatorEvent(operatorID, userID, "invited_again", nil)); err != nil {
 		return ports.Email{}, err
 	}
-	return i.newInvitation(ctx, queries, tenantID, userID, companyName, admin.Name, email)
+	return i.newInvitation(ctx, queries, tenantID, userID, "manage", companyName, admin.Name, email)
 }
 
 func operatorEvent(operatorID, userID uuid.UUID, action string, metadata map[string]*schema.Metadatum) schema.DomainEventData {
@@ -107,7 +107,8 @@ func operatorEvent(operatorID, userID uuid.UUID, action string, metadata map[str
 	}
 }
 
-func (i *Invitations) newInvitation(ctx context.Context, queries *db.Queries, tenantID, userID uuid.UUID, companyName, name, email string) (ports.Email, error) {
+// The verb says what the person is invited to do.
+func (i *Invitations) newInvitation(ctx context.Context, queries *db.Queries, tenantID, userID uuid.UUID, verb, companyName, name, email string) (ports.Email, error) {
 	now := i.clock.Now()
 	err := queries.EndOneTimeTokens(ctx, db.EndOneTimeTokensParams{
 		At: now, TenantID: tenantID.String(), UserID: userID.String(), Purpose: invitation,
@@ -130,11 +131,11 @@ func (i *Invitations) newInvitation(ctx context.Context, queries *db.Queries, te
 		// Browsers never send the part after "#", so the token stays out of server logs.
 		Text: fmt.Sprintf(`Hello %s,
 
-You are invited to manage %s on Swift Lab. Open this link to set up your account:
+You are invited to %s %s on Swift Lab. Open this link to set up your account:
 
 %s/invitation#%s
 
 The link works once, until %s. If you did not expect this email, ignore it.
-`, name, companyName, i.publicURL, token, expiresAt.UTC().Format("2 January 2006, 15:04 UTC")),
+`, name, verb, companyName, i.publicURL, token, expiresAt.UTC().Format("2 January 2006, 15:04 UTC")),
 	}, nil
 }

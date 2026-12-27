@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/swift-lab/swift-lab/services/core/internal/generated/api"
@@ -59,7 +58,6 @@ func (h *Handlers) Register(router chi.Router) {
 		"POST /auth/password-reset/confirm":     h.confirmReset,
 		"GET /auth/invitations/{token}":         h.invitation,
 		"POST /auth/invitations/{token}/accept": h.acceptInvitation,
-		"POST /users/{userId}/two-factor-reset": h.resetTwoFactor,
 	} {
 		method, path, _ := strings.Cut(address, " ")
 		router.Method(method, path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +84,19 @@ func explain(err error) error {
 		services.ErrNotAllowed: {Status: http.StatusForbidden, Code: "not_allowed", Message: "Your role does not allow this."},
 		services.ErrTwoFactorNeeded: {Status: http.StatusForbidden, Code: "two_factor_required",
 			Message: "Set up two-factor sign-in first."},
-		services.ErrNoSuchUser:    platform.NotFound(),
+		services.ErrNoSuchUser: platform.NotFound(),
+		services.ErrWrongState: platform.Conflict("invalid_state", "This is not possible in the person's current state."),
+		services.ErrLastAdmin: platform.Conflict("invalid_state",
+			"This is the last active tenant admin. Make someone else an admin first."),
+		services.ErrEmailTaken:     platform.Conflict("already_exists", "Someone in this workspace already has this email address."),
+		services.ErrNoDepartment:   platform.Invalid("departmentId", "not_found", "This department does not exist."),
+		services.ErrWrongPassword:  platform.Invalid("currentPassword", "wrong", "This is not your current password."),
+		services.ErrTimeZone:       platform.Invalid("timeZone", "invalid", "Choose a time zone, such as Africa/Lagos."),
+		services.ErrRequestRunning: platform.Conflict("request_in_progress", "The first request is still running. Try again in a moment."),
+		services.ErrKeyReused: {Status: http.StatusUnprocessableEntity, Code: "idempotency_key_reused",
+			Message: "This key was already used for another request."},
+		domain.ErrInvalidEmail:    platform.Invalid("email", "invalid", "Enter a valid email address."),
+		domain.ErrInvalidRoles:    platform.Invalid("roles", "invalid", "Choose each role once. Only a manager can be limited to a department."),
 		services.ErrWrongCode:     platform.Invalid("code", "wrong", "This code is not right. Enter the newest code from your app."),
 		domain.ErrInvalidPassword: platform.Invalid("password", "length", "Use 12 to 200 characters."),
 		domain.ErrInvalidName:     platform.Invalid("name", "invalid", "Enter a name of 1 to 200 characters."),
@@ -342,7 +352,7 @@ func (h *Handlers) session(w http.ResponseWriter, r *http.Request) error {
 
 func (h *Handlers) answerSession(w http.ResponseWriter, r *http.Request, caller services.Principal) {
 	session := api.Session{
-		Roles: []api.RoleAssignment{}, IdleExpiresAt: caller.IdleExpiresAt.UTC(), ExpiresAt: caller.ExpiresAt.UTC(),
+		Roles: showRoles(caller.Roles), IdleExpiresAt: caller.IdleExpiresAt.UTC(), ExpiresAt: caller.ExpiresAt.UTC(),
 	}
 	if session.IdleExpiresAt.After(session.ExpiresAt) {
 		session.IdleExpiresAt = session.ExpiresAt
@@ -350,9 +360,6 @@ func (h *Handlers) answerSession(w http.ResponseWriter, r *http.Request, caller 
 	session.Tenant.Id, session.Tenant.Name = caller.TenantID.String(), caller.TenantName
 	session.User.Id, session.User.Name, session.User.Email = caller.UserID.String(), caller.UserName, caller.Email
 	session.User.Kind, session.User.TimeZone = api.SessionUserKind(caller.Kind), caller.TimeZone
-	for _, role := range caller.Roles {
-		session.Roles = append(session.Roles, api.RoleAssignment{Role: api.RoleAssignmentRole(role.Name), DepartmentId: role.DepartmentID})
-	}
 	for _, area := range domain.Areas(caller.Kind, caller.RoleNames(), caller.HasTwoFactor) {
 		session.Areas = append(session.Areas, api.SessionAreas(area))
 	}
@@ -450,27 +457,4 @@ func invitationProblem(err error) error {
 		return platform.NotFound()
 	}
 	return err
-}
-
-func (h *Handlers) resetTwoFactor(w http.ResponseWriter, r *http.Request) error {
-	caller, err := h.caller(r, true)
-	if err != nil {
-		return err
-	}
-	if caller.Kind == domain.External {
-		return platform.NotFound()
-	}
-	// Checked before the ID, so that nobody else learns which IDs exist.
-	if err := caller.RequireAdmin(); err != nil {
-		return err
-	}
-	userID, err := uuid.Parse(chi.URLParam(r, "userId"))
-	if err != nil {
-		return platform.NotFound()
-	}
-	if err := h.accounts.ResetTwoFactor(r.Context(), caller, userID); err != nil {
-		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
 }

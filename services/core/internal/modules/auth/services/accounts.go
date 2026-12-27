@@ -30,6 +30,14 @@ var (
 	ErrOwnTwoFactor    = errors.New("another admin must reset your two-factor sign-in")
 	ErrAnotherAdmin    = errors.New("another admin of this workspace can do this")
 	ErrNoSuchUser      = errors.New("no such user")
+	ErrEmailTaken      = errors.New("another user has this email address")
+	ErrNoDepartment    = errors.New("no such department")
+	ErrLastAdmin       = errors.New("this is the last active tenant admin")
+	ErrWrongState      = errors.New("not possible in the current state")
+	ErrWrongPassword   = errors.New("the current password is wrong")
+	ErrTimeZone        = errors.New("unknown time zone")
+	ErrRequestRunning  = errors.New("the first request with this key is still running")
+	ErrKeyReused       = errors.New("this key was used for another request")
 )
 
 // Statuses of a sign-in, as in the contract.
@@ -56,7 +64,7 @@ type Database interface {
 	FindTenant(ctx context.Context, address string) (uuid.UUID, bool, error)
 }
 
-// Accounts signs people in and out.
+// Accounts manages people: how they sign in, and what an admin may change about them.
 type Accounts struct {
 	database  Database
 	clock     ports.Clock
@@ -64,6 +72,7 @@ type Accounts struct {
 	mailer    ports.Mailer
 	secrets   *domain.SecretBox
 	publicURL string
+	invites   *Invitations
 	logger    *slog.Logger
 
 	checks     chan struct{}
@@ -75,7 +84,8 @@ func NewAccounts(database Database, clock ports.Clock, events Recorder, mailer p
 	return &Accounts{
 		database: database, clock: clock, events: events, mailer: mailer, secrets: secrets,
 		publicURL: strings.TrimRight(publicURL, "/"), logger: logger,
-		checks: make(chan struct{}, passwordChecks),
+		invites: NewInvitations(clock, events, publicURL),
+		checks:  make(chan struct{}, passwordChecks),
 	}
 }
 

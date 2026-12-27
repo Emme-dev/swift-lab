@@ -18,7 +18,8 @@ var ErrMetadataNotAllowed = errors.New("metadata key not allowed")
 // Metadata keys per "subject.action". A key is added by the phase that needs it. It must never hold a
 // name, contact detail, text, amount or reference (docs/API.md section 19.4).
 var allowedMetadata = map[string][]string{
-	"user.roles_changed": {"addedRoles", "removedRoles", "departmentId"},
+	"user.roles_changed":    {"addedRoles", "removedRoles", "departmentId"},
+	"process.owner_changed": {"ownerUserId"},
 }
 
 // NewEvent completes an event. The ID also identifies its message, so a consumer that skips an ID it

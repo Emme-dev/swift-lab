@@ -7,6 +7,7 @@ const (
 	TenantAdmin  = "tenant_admin"
 	ProcessOwner = "process_owner"
 	Builder      = "builder"
+	Manager      = "manager"
 )
 
 // Kinds of account.

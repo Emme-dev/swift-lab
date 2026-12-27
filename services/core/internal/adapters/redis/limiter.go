@@ -33,7 +33,7 @@ type window struct {
 	ends time.Time
 }
 
-// Limiter counts in Redis. While Redis is down, it allows half as much and counts in memory.
+// Limiter counts in Redis, and in memory while Redis is down.
 type Limiter struct {
 	client *redis.Client
 	clock  ports.Clock
@@ -59,20 +59,36 @@ func NewLimiter(url string, clock ports.Clock, logger *slog.Logger) (*Limiter, e
 // Close ends the connections.
 func (l *Limiter) Close() error { return l.client.Close() }
 
-// Use counts one use of a key.
+// Use counts one use of a key. While Redis is down, it allows half as much.
 func (l *Limiter) Use(ctx context.Context, key string, limit int, length time.Duration) ports.Allowance {
+	key = hashed(key)
+	if left, ok := l.tryRedis(ctx, key, limit, length); ok {
+		return left
+	}
+	return l.useMemory(key, limit, length)
+}
+
+// UseIfUp counts one use of a key. While Redis is down, it allows everything.
+func (l *Limiter) UseIfUp(ctx context.Context, key string, limit int, length time.Duration) ports.Allowance {
+	if left, ok := l.tryRedis(ctx, hashed(key), limit, length); ok {
+		return left
+	}
+	return ports.Allowance{Allowed: true}
+}
+
+func hashed(key string) string {
 	// Keys may hold an email address, so only a hash leaves the core.
 	sum := sha256.Sum256([]byte(key))
-	key = "limit:" + base64.RawURLEncoding.EncodeToString(sum[:])
+	return "limit:" + base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+func (l *Limiter) tryRedis(ctx context.Context, key string, limit int, length time.Duration) (ports.Allowance, bool) {
 	if l.isPaused() {
-		return l.useMemory(key, limit, length)
+		return ports.Allowance{}, false
 	}
 	uses, left, err := l.useRedis(ctx, key, length)
 	l.note(ctx, err)
-	if err != nil {
-		return l.useMemory(key, limit, length)
-	}
-	return allowance(uses, limit, left)
+	return allowance(uses, limit, left), err == nil
 }
 
 func (l *Limiter) useRedis(ctx context.Context, key string, length time.Duration) (int, time.Duration, error) {
@@ -103,7 +119,7 @@ func (l *Limiter) note(ctx context.Context, err error) {
 		return
 	}
 	l.failures++
-	l.logger.WarnContext(ctx, "Redis is down, so limits are stricter and counted in memory", "error", err)
+	l.logger.WarnContext(ctx, "Redis is down, so sign-in limits are stricter and general limits are off", "error", err)
 	if l.failures >= failuresToStop {
 		l.failures, l.pausedUntil = 0, l.clock.Now().Add(pause)
 	}

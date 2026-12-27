@@ -16,10 +16,7 @@ import (
 )
 
 // Role is a built-in role, and the department that limits it.
-type Role struct {
-	Name         string
-	DepartmentID *string
-}
+type Role = domain.Role
 
 // Principal is the signed-in person behind a request, read from the database each time.
 type Principal struct {
@@ -39,9 +36,14 @@ func (p Principal) RoleNames() []string {
 	return names
 }
 
+// Has reports whether the person holds a role.
+func (p Principal) Has(role string) bool {
+	return slices.Contains(p.RoleNames(), role)
+}
+
 // RequireAdmin allows a tenant admin who has two-factor sign-in.
 func (p Principal) RequireAdmin() error {
-	if p.Kind != domain.Staff || !slices.Contains(p.RoleNames(), domain.TenantAdmin) {
+	if p.Kind != domain.Staff || !p.Has(domain.TenantAdmin) {
 		return ErrNotAllowed
 	}
 	if !p.HasTwoFactor {
@@ -103,7 +105,7 @@ func (a *Accounts) principal(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID,
 	}
 	roles := make([]Role, len(held))
 	for i, role := range held {
-		roles[i] = Role{role.Role, role.DepartmentID}
+		roles[i] = Role{Name: role.Role, DepartmentID: role.DepartmentID}
 	}
 	return Principal{
 		TenantID: tenantID, UserID: userID, SessionID: sessionID,

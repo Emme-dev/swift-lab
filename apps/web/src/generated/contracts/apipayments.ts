@@ -267,6 +267,7 @@ export interface components {
              * @example two_factor_required
              * @example not_found
              * @example stale_version
+             * @example already_exists
              * @example already_done
              * @example finance_approval_required
              * @example step_held

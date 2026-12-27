@@ -29,7 +29,7 @@ WHERE tenant_id = @tenant_id AND email = @email;
 
 -- name: LockUser :one
 SELECT id, kind, email, name, password_hash, totp_secret, totp_enabled_at, totp_last_step, status,
-  failed_sign_ins, locked_until
+  failed_sign_ins, locked_until, department_id, time_zone
 FROM core.users WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
 
 -- name: SetSignInFailures :exec
@@ -131,3 +131,90 @@ WHERE tenant_id = @tenant_id AND id = @id AND revoked_at IS NULL;
 -- name: EndSessionsOfUser :exec
 UPDATE core.sessions SET revoked_at = @at::timestamptz, updated_at = @at
 WHERE tenant_id = @tenant_id AND user_id = @user_id AND revoked_at IS NULL;
+
+-- name: EndOtherSessions :exec
+UPDATE core.sessions SET revoked_at = @at::timestamptz, updated_at = @at
+WHERE tenant_id = @tenant_id AND user_id = @user_id AND id <> @keep AND revoked_at IS NULL;
+
+-- name: InviteUser :exec
+INSERT INTO core.users (tenant_id, id, kind, email, name, department_id)
+VALUES (@tenant_id, @id, 'staff', @email, @name, sqlc.narg('department_id'));
+
+-- name: AddRole :exec
+INSERT INTO core.role_assignments (tenant_id, id, user_id, role, department_id)
+VALUES (@tenant_id, @id, @user_id, @role, sqlc.narg('department_id'));
+
+-- name: RemoveRole :exec
+DELETE FROM core.role_assignments
+WHERE tenant_id = @tenant_id AND user_id = @user_id AND role = @role
+  AND department_id IS NOT DISTINCT FROM sqlc.narg('department_id')::uuid;
+
+-- name: ChangeUser :exec
+UPDATE core.users SET name = @name, department_id = sqlc.narg('department_id'), updated_at = @at
+WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: ChangeOwnProfile :exec
+UPDATE core.users SET name = @name, time_zone = sqlc.narg('time_zone'), updated_at = @at
+WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: CountActiveAdmins :one
+SELECT count(*) FROM core.users AS admin
+WHERE admin.tenant_id = @tenant_id AND admin.status = 'active' AND EXISTS (
+  SELECT FROM core.role_assignments AS held
+  WHERE held.tenant_id = admin.tenant_id AND held.user_id = admin.id AND held.role = 'tenant_admin');
+
+-- name: SetUserStatus :exec
+UPDATE core.users SET status = @status, updated_at = @at WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: ListUsers :many
+SELECT person.id, person.name, person.email, person.kind, person.status, person.department_id,
+  (person.totp_enabled_at IS NOT NULL)::boolean AS has_two_factor
+FROM core.users AS person
+WHERE person.tenant_id = @tenant_id
+  AND (sqlc.narg('id')::uuid IS NULL OR person.id = sqlc.narg('id'))
+  AND (sqlc.narg('search')::text IS NULL
+    OR strpos(lower(person.name), lower(sqlc.narg('search'))) > 0
+    OR strpos(person.email, lower(sqlc.narg('search'))) > 0)
+  AND (@statuses::text[] IS NULL OR person.status = ANY (@statuses::text[]))
+  AND (@departments::uuid[] IS NULL OR person.department_id = ANY (@departments::uuid[]))
+  AND (@roles::text[] IS NULL OR EXISTS (
+    SELECT FROM core.role_assignments AS held
+    WHERE held.tenant_id = person.tenant_id AND held.user_id = person.id AND held.role = ANY (@roles::text[])))
+  AND (sqlc.narg('after_id')::uuid IS NULL
+    OR (person.name, person.id) > (sqlc.narg('after_name')::text, sqlc.narg('after_id')::uuid))
+ORDER BY person.name, person.id LIMIT @size;
+
+-- name: ListLastSeen :many
+SELECT user_id, max(last_seen_at)::timestamptz AS last_seen_at FROM core.sessions
+WHERE tenant_id = @tenant_id AND user_id = ANY (@user_ids::uuid[]) GROUP BY user_id;
+
+-- name: ListRolesOf :many
+SELECT user_id, role, department_id FROM core.role_assignments
+WHERE tenant_id = @tenant_id AND user_id = ANY (@user_ids::uuid[]) ORDER BY role, department_id;
+
+-- name: ListStaff :many
+SELECT person.id, person.name,
+  EXISTS (SELECT FROM core.role_assignments AS held
+    WHERE held.tenant_id = person.tenant_id AND held.user_id = person.id AND held.role = 'process_owner') AS is_process_owner,
+  (person.kind = 'staff' AND person.status IN ('invited', 'active'))::boolean AS is_current
+FROM core.users AS person WHERE person.tenant_id = @tenant_id AND person.id = ANY (@ids::uuid[]);
+
+-- name: DeleteOldRequests :exec
+DELETE FROM core.idempotency_keys WHERE tenant_id = @tenant_id AND (expires_at <= @at
+  OR (response_status IS NULL AND actor_id = @actor_id AND idempotency_key = @idempotency_key AND created_at <= @abandoned));
+
+-- name: AddRequest :execrows
+INSERT INTO core.idempotency_keys (tenant_id, id, actor_id, idempotency_key, request_hash, expires_at, created_at)
+VALUES (@tenant_id, @id, @actor_id, @idempotency_key, @request_hash, @expires_at, @at)
+ON CONFLICT (tenant_id, actor_id, idempotency_key) DO NOTHING;
+
+-- name: GetRequest :one
+SELECT request_hash, response_status, response_body FROM core.idempotency_keys
+WHERE tenant_id = @tenant_id AND actor_id = @actor_id AND idempotency_key = @idempotency_key;
+
+-- name: FinishRequest :exec
+UPDATE core.idempotency_keys SET response_status = @response_status::smallint, response_body = @response_body, updated_at = @at
+WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: ForgetRequest :exec
+DELETE FROM core.idempotency_keys WHERE tenant_id = @tenant_id AND id = @id;

@@ -1,6 +1,6 @@
 //go:build integration
 
-package handlers_test
+package main
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -20,7 +21,6 @@ import (
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres/postgrestest"
 	"github.com/swift-lab/swift-lab/services/core/internal/generated/api"
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
-	"github.com/swift-lab/swift-lab/services/core/internal/modules/auth/handlers"
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/auth/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
 	"github.com/swift-lab/swift-lab/services/core/internal/platform"
@@ -32,16 +32,29 @@ const (
 	password = "synthetic password 1"
 )
 
-type noMail struct{}
+type inbox struct{ emails chan ports.Email }
 
-func (noMail) Send(context.Context, ports.Email) error { return nil }
+func (i inbox) Send(_ context.Context, email ports.Email) error {
+	i.emails <- email
+	return nil
+}
 
 // Counts, and never forgets.
-type counter map[string]int
+type counter struct {
+	mutex sync.Mutex
+	uses  map[string]int
+}
 
-func (c counter) Use(_ context.Context, key string, limit int, window time.Duration) ports.Allowance {
-	c[key]++
-	return ports.Allowance{Allowed: c[key] <= limit, Limit: limit, Remaining: max(limit-c[key], 0), Reset: window}
+func (c *counter) Use(_ context.Context, key string, limit int, window time.Duration) ports.Allowance {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.uses[key]++
+	uses := c.uses[key]
+	return ports.Allowance{Allowed: uses <= limit, Limit: limit, Remaining: max(limit-uses, 0), Reset: window}
+}
+
+func (c *counter) UseIfUp(ctx context.Context, key string, limit int, window time.Duration) ports.Allowance {
+	return c.Use(ctx, key, limit, window)
 }
 
 type client struct {
@@ -52,6 +65,11 @@ type client struct {
 	cookies  map[string]*http.Cookie
 	tenant   uuid.UUID
 	address  string
+	mail     inbox
+	router   chi.Router
+	accounts *services.Accounts
+	// key is the Idempotency-Key. When it is empty, every change gets a new one. "none" sends none.
+	key string
 }
 
 func newClient(t *testing.T) *client {
@@ -62,17 +80,18 @@ func newClient(t *testing.T) *client {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mail := inbox{make(chan ports.Email, 100)}
 	log, clock := new(bytes.Buffer), platform.SystemClock{}
 	logger := platform.NewLogger(log, "test")
-	accounts := services.NewAccounts(database, clock, eventservices.NewRecorder(clock), noMail{}, box, origin, logger)
+	events := eventservices.NewRecorder(clock)
+	accounts := services.NewAccounts(database, clock, events, mail, box, origin, logger)
 	t.Cleanup(accounts.Close)
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
-	router.Route("/api/v1", func(public chi.Router) {
-		public.Use(platform.PublicAPI(origin, logger))
-		handlers.New(accounts, counter{}, platform.Addresses{}, logger).Register(public)
-	})
-	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant}
+	router.Route("/api/v1", publicAPI{
+		publicURL: origin, database: database, accounts: accounts, events: events, limiter: &counter{uses: map[string]int{}}, logger: logger,
+	}.register)
+	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant, mail: mail, router: router, accounts: accounts}
 	c.inTenant(func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT slug FROM core.tenants").Scan(&c.address)
 	})
@@ -117,6 +136,12 @@ func (c *client) send(method, path string, body any) *http.Response {
 	request.Header.Set("Origin", origin)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
+	}
+	switch {
+	case c.key == "" && method != http.MethodGet:
+		request.Header.Set("Idempotency-Key", uuid.New().String())
+	case c.key != "none" && method != http.MethodGet:
+		request.Header.Set("Idempotency-Key", c.key)
 	}
 	for _, cookie := range c.cookies {
 		if strings.HasPrefix(request.URL.Path, cookie.Path) {

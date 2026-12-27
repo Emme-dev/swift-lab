@@ -12,7 +12,10 @@ type Allowance struct {
 	Reset            time.Duration
 }
 
-// Limiter counts uses. It always answers: when its store is down, it counts more strictly itself.
+// Limiter counts uses. It always answers.
 type Limiter interface {
 	Use(ctx context.Context, key string, limit int, window time.Duration) Allowance
+	// UseIfUp is for limits that protect against load, not against guessing. It allows everything
+	// while the store is down.
+	UseIfUp(ctx context.Context, key string, limit int, window time.Duration) Allowance
 }

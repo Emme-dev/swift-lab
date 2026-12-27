@@ -3,8 +3,10 @@ package domain
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // RFC 6238 and every authenticator app use HMAC-SHA-1.
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
@@ -80,7 +82,10 @@ func HashRecoveryCode(code string) []byte {
 }
 
 // SecretBox encrypts two-factor secrets with AES-256-GCM.
-type SecretBox struct{ aead cipher.AEAD }
+type SecretBox struct {
+	aead           cipher.AEAD
+	fingerprintKey []byte
+}
 
 // NewSecretBox reads a key of 64 hexadecimal characters.
 func NewSecretBox(key string) (*SecretBox, error) {
@@ -96,7 +101,20 @@ func NewSecretBox(key string) (*SecretBox, error) {
 	if err != nil {
 		return nil, fmt.Errorf("prepare encryption: %w", err)
 	}
-	return &SecretBox{aead}, nil
+	// A key of its own, so that the same key never does two jobs.
+	fingerprintKey, err := hkdf.Key(sha256.New, raw, nil, "swift-lab request fingerprint", 32)
+	if err != nil {
+		return nil, fmt.Errorf("prepare encryption: %w", err)
+	}
+	return &SecretBox{aead, fingerprintKey}, nil
+}
+
+// Fingerprint recognises the same data again. It needs a key, because data such as a password could
+// be guessed from a plain hash.
+func (b *SecretBox) Fingerprint(data []byte) []byte {
+	mac := hmac.New(sha256.New, b.fingerprintKey)
+	mac.Write(data)
+	return mac.Sum(nil)
 }
 
 // Seal binds the secret to its user, so it cannot be copied to another account.

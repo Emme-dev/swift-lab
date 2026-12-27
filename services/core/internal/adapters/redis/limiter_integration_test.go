@@ -27,6 +27,9 @@ func TestTwoCopiesOfTheCoreShareOneLimit(t *testing.T) {
 			t.Errorf("use %d: %+v", use+1, got)
 		}
 	}
+	if copies[0].UseIfUp(t.Context(), key, 4, window).Allowed {
+		t.Error("a general limit is not counted while Redis is up")
+	}
 	keys, err := copies[0].client.Keys(t.Context(), "*example*").Result()
 	if err != nil || len(keys) > 0 {
 		t.Errorf("Redis holds an email address: %v, %v", keys, err)

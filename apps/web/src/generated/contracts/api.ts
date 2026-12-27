@@ -695,7 +695,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List processes by department */
+        /**
+         * List processes by department
+         * @description Tenant admins and builders see all processes, process owners their own, and managers those of their department, or all when no department limits them.
+         */
         get: operations["listProcesses"];
         put?: never;
         /** Create a process */
@@ -720,7 +723,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename or change owner */
+        /**
+         * Rename or change owner
+         * @description A tenant admin may change only the owner, so that a process can be taken over when its owner leaves.
+         */
         patch: operations["updateProcess"];
         trace?: never;
     };
@@ -2208,6 +2214,7 @@ export interface components {
              * @example two_factor_required
              * @example not_found
              * @example stale_version
+             * @example already_exists
              * @example already_done
              * @example finance_approval_required
              * @example step_held

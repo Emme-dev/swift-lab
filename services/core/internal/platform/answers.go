@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/swift-lab/swift-lab/services/core/internal/generated/api"
@@ -39,7 +40,8 @@ func Invalid(field, code, message string) *Problem {
 	}
 }
 
-func unreadable(message string) *Problem {
+// Unreadable says that the request itself is wrong, not what a person typed.
+func Unreadable(message string) *Problem {
 	return &Problem{Status: http.StatusBadRequest, Code: "bad_request", Message: message}
 }
 
@@ -94,15 +96,15 @@ func Seconds(duration time.Duration) string {
 // ReadJSON reads a body strictly: the right type, a limited size, one value, and no unknown field.
 func ReadJSON(w http.ResponseWriter, r *http.Request, body any) error {
 	if kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || kind != "application/json" {
-		return unreadable("Send the request as application/json.")
+		return Unreadable("Send the request as application/json.")
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(body); err != nil {
-		return unreadable("The request cannot be read.") // The reason may hold what the person typed.
+		return Unreadable("The request cannot be read.") // The reason may hold what the person typed.
 	}
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return unreadable("The request cannot be read.")
+		return Unreadable("The request cannot be read.")
 	}
 	return nil
 }
@@ -117,7 +119,7 @@ func PublicAPI(publicURL string, logger *slog.Logger) func(http.Handler) http.Ha
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			isRead := r.Method == http.MethodGet || r.Method == http.MethodHead
 			if !isRead && r.Header.Get("Origin") != ours {
-				Fail(w, r, logger, unreadable("The request did not come from Swift Lab."))
+				Fail(w, r, logger, Unreadable("The request did not come from Swift Lab."))
 				return
 			}
 			ctx, cancel := context.WithTimeout(r.Context(), requestTime)
@@ -125,6 +127,24 @@ func PublicAPI(publicURL string, logger *slog.Logger) func(http.Handler) http.Ha
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// Conflict says that this is not possible now.
+func Conflict(code, message string) *Problem {
+	return &Problem{Status: http.StatusConflict, Code: code, Message: message}
+}
+
+// NothingToChange answers a change without any field.
+func NothingToChange() *Problem {
+	return &Problem{Status: http.StatusUnprocessableEntity, Code: "validation_failed", Message: "Send at least one change."}
+}
+
+// CheckID accepts only the form in which IDs are written in the contract.
+func CheckID(field, value string) error {
+	if id, err := uuid.Parse(value); err != nil || id.String() != value {
+		return Invalid(field, "invalid", "This is not a valid ID.")
+	}
+	return nil
 }
 
 // NotFound answers for an unknown address, and for anything the caller may not know about.

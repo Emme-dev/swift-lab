@@ -18,13 +18,22 @@ type Limit struct {
 	Key    string
 	Uses   int
 	Window time.Duration
+	// OnlyLoad marks a limit that may be skipped while the limiter's store is down.
+	OnlyLoad bool
 }
 
 // UseLimits counts one use of each limit, and tells the caller about the one closest to being reached.
 func UseLimits(w http.ResponseWriter, r *http.Request, limiter ports.Limiter, limits ...Limit) error {
 	var tightest *ports.Allowance
 	for _, limit := range limits {
-		left := limiter.Use(r.Context(), limit.Key, limit.Uses, limit.Window)
+		use := limiter.Use
+		if limit.OnlyLoad {
+			use = limiter.UseIfUp
+		}
+		left := use(r.Context(), limit.Key, limit.Uses, limit.Window)
+		if left.Allowed && left.Limit == 0 {
+			continue // Skipped.
+		}
 		if tightest == nil || tightest.Allowed && (!left.Allowed || left.Remaining < tightest.Remaining) {
 			tightest = &left
 		}

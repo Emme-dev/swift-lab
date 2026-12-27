@@ -38,6 +38,22 @@ func TestWithoutRedisTheLimitIsHalfAndStillEnds(t *testing.T) {
 	}
 }
 
+func TestWithoutRedisGeneralLimitsAreOff(t *testing.T) {
+	limiter, err := NewLimiter("redis://127.0.0.1:1", &clock{time.Now()}, quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = limiter.Close() }()
+	for use := range failuresToStop + 2 {
+		if got := limiter.UseIfUp(t.Context(), "someone", 1, time.Minute); !got.Allowed || got.Limit != 0 {
+			t.Errorf("use %d: %+v", use+1, got)
+		}
+	}
+	if len(limiter.windows) != 0 {
+		t.Error("general limits fill the memory of the sign-in limits")
+	}
+}
+
 func TestMemoryDoesNotGrowForever(t *testing.T) {
 	now := &clock{time.Now()}
 	limiter := &Limiter{clock: now, windows: map[string]window{}}

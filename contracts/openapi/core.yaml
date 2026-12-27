@@ -2205,6 +2205,9 @@ paths:
       tags:
         - Processes and intake
       summary: List processes by department
+      description: >-
+        Tenant admins and builders see all processes, process owners their own, and managers those of
+        their department, or all when no department limits them.
       x-phase: 3
       x-access: Signed in, only those they may see
       security:
@@ -2369,8 +2372,9 @@ paths:
       tags:
         - Processes and intake
       summary: Rename or change owner
+      description: A tenant admin may change only the owner, so that a process can be taken over when its owner leaves.
       x-phase: 3
-      x-access: Owner
+      x-access: Owner, Admin
       security:
         - session: []
       parameters:
@@ -7895,6 +7899,7 @@ components:
             - two_factor_required
             - not_found
             - stale_version
+            - already_exists
             - already_done
             - finance_approval_required
             - step_held

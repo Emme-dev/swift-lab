@@ -9,6 +9,28 @@ import (
 	"context"
 )
 
+const addDepartment = `-- name: AddDepartment :exec
+INSERT INTO core.departments (tenant_id, id, name, owner_user_id)
+VALUES ($1, $2, $3, $4)
+`
+
+type AddDepartmentParams struct {
+	TenantID    string
+	ID          string
+	Name        string
+	OwnerUserID *string
+}
+
+func (q *Queries) AddDepartment(ctx context.Context, arg AddDepartmentParams) error {
+	_, err := q.db.Exec(ctx, addDepartment,
+		arg.TenantID,
+		arg.ID,
+		arg.Name,
+		arg.OwnerUserID,
+	)
+	return err
+}
+
 const addTenant = `-- name: AddTenant :exec
 INSERT INTO core.tenants
   (id, name, slug, industry, country, plan, time_zone, data_region, monthly_token_budget)
@@ -40,6 +62,28 @@ func (q *Queries) AddTenant(ctx context.Context, arg AddTenantParams) error {
 	return err
 }
 
+const changeDepartment = `-- name: ChangeDepartment :exec
+UPDATE core.departments SET name = $1, owner_user_id = $2, updated_at = now()
+WHERE tenant_id = $3 AND id = $4
+`
+
+type ChangeDepartmentParams struct {
+	Name        string
+	OwnerUserID *string
+	TenantID    string
+	ID          string
+}
+
+func (q *Queries) ChangeDepartment(ctx context.Context, arg ChangeDepartmentParams) error {
+	_, err := q.db.Exec(ctx, changeDepartment,
+		arg.Name,
+		arg.OwnerUserID,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
 const findTenantBySlug = `-- name: FindTenantBySlug :one
 SELECT coalesce(core.find_tenant_by_slug($1)::text, '')::text AS id
 `
@@ -60,4 +104,97 @@ func (q *Queries) GetTenantName(ctx context.Context, id string) (string, error) 
 	var name string
 	err := row.Scan(&name)
 	return name, err
+}
+
+const listDepartments = `-- name: ListDepartments :many
+SELECT id, name, owner_user_id FROM core.departments
+WHERE tenant_id = $1 AND ($2::text IS NULL OR name > $2)
+ORDER BY name LIMIT $3
+`
+
+type ListDepartmentsParams struct {
+	TenantID string
+	After    *string
+	Size     int32
+}
+
+type ListDepartmentsRow struct {
+	ID          string
+	Name        string
+	OwnerUserID *string
+}
+
+func (q *Queries) ListDepartments(ctx context.Context, arg ListDepartmentsParams) ([]ListDepartmentsRow, error) {
+	rows, err := q.db.Query(ctx, listDepartments, arg.TenantID, arg.After, arg.Size)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDepartmentsRow
+	for rows.Next() {
+		var i ListDepartmentsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.OwnerUserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDepartment = `-- name: LockDepartment :one
+SELECT name, owner_user_id FROM core.departments WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`
+
+type LockDepartmentParams struct {
+	TenantID string
+	ID       string
+}
+
+type LockDepartmentRow struct {
+	Name        string
+	OwnerUserID *string
+}
+
+func (q *Queries) LockDepartment(ctx context.Context, arg LockDepartmentParams) (LockDepartmentRow, error) {
+	row := q.db.QueryRow(ctx, lockDepartment, arg.TenantID, arg.ID)
+	var i LockDepartmentRow
+	err := row.Scan(&i.Name, &i.OwnerUserID)
+	return i, err
+}
+
+const nameDepartments = `-- name: NameDepartments :many
+SELECT id, name FROM core.departments WHERE tenant_id = $1 AND id = ANY ($2::uuid[])
+`
+
+type NameDepartmentsParams struct {
+	TenantID string
+	Ids      []string
+}
+
+type NameDepartmentsRow struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) NameDepartments(ctx context.Context, arg NameDepartmentsParams) ([]NameDepartmentsRow, error) {
+	rows, err := q.db.Query(ctx, nameDepartments, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NameDepartmentsRow
+	for rows.Next() {
+		var i NameDepartmentsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -8,13 +8,13 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // The container has no time zone files.
 
 	"github.com/go-chi/chi/v5"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/email"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/redis"
 	authdomain "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
-	authhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/handlers"
 	authservices "github.com/swift-lab/swift-lab/services/core/internal/modules/auth/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
 	healthhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/health/handlers"
@@ -77,18 +77,18 @@ func main() {
 	defer stop()
 	go eventservices.KeepPartitionsReady(stopCtx, database.PrepareEventPartitions, logger)
 
-	accounts := authservices.NewAccounts(database, clock, eventservices.NewRecorder(clock), mailer, secrets, settings["PUBLIC_URL"], logger)
+	events := eventservices.NewRecorder(clock)
+	accounts := authservices.NewAccounts(database, clock, events, mailer, secrets, settings["PUBLIC_URL"], logger)
 	defer accounts.Close() // Before the database closes.
 
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
 	router.Mount("/", healthhttp.NewRouter(database, nc, logger))
 
-	router.Route("/api/v1", func(public chi.Router) {
-		public.Use(platform.PublicAPI(settings["PUBLIC_URL"], logger))
-		public.NotFound(func(w http.ResponseWriter, r *http.Request) { platform.Fail(w, r, logger, platform.NotFound()) })
-		authhttp.New(accounts, limiter, addresses, logger).Register(public)
-	})
+	router.Route("/api/v1", publicAPI{
+		publicURL: settings["PUBLIC_URL"], database: database, accounts: accounts, events: events,
+		limiter: limiter, addresses: addresses, logger: logger,
+	}.register)
 
 	server := &http.Server{Addr: addr, Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second}
 	serverErrors := make(chan error, 1)

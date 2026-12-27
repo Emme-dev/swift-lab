@@ -2549,7 +2549,7 @@ type Email = string
 type Error struct {
 	// Code Never changes its meaning. New codes may be added.
 	//
-	// Examples: bad_request, validation_failed, not_signed_in, sign_in_failed, link_not_valid, session_expired, not_allowed, segregation_of_duties, two_factor_required, not_found, stale_version, already_done, finance_approval_required, step_held, invalid_state, draft_exists, request_in_progress, idempotency_key_reused, file_type_not_allowed, file_infected, file_changed, file_too_large, export_too_large, rate_limited, dependency_unavailable, internal_error
+	// Examples: bad_request, validation_failed, not_signed_in, sign_in_failed, link_not_valid, session_expired, not_allowed, segregation_of_duties, two_factor_required, not_found, stale_version, already_exists, already_done, finance_approval_required, step_held, invalid_state, draft_exists, request_in_progress, idempotency_key_reused, file_type_not_allowed, file_infected, file_changed, file_too_large, export_too_large, rate_limited, dependency_unavailable, internal_error
 	Code    string        `json:"code"`
 	Details []ErrorDetail `json:"details"`
 

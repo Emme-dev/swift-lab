@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-22 were added on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-24 were added on 27 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -112,6 +112,7 @@ Every error has the same shape:
 | `finance_approval_required` | 409 | The record cannot be cancelled again while Finance decides |
 | `step_held` | 409 | This step cannot be undone and was not started, so it waits until Finance decides on the cancellation |
 | `invalid_state` | 409 | Not possible now, such as publishing an untested version |
+| `already_exists` | 409 | Another item has this email address or name |
 | `draft_exists` | 409 | The process already has an open draft |
 | `request_in_progress` | 409 | The first request with this idempotency key is still running |
 | `idempotency_key_reused` | 422 | The same key was sent with a different request |
@@ -143,12 +144,12 @@ Every error has the same shape:
 A phone on a poor connection may send the same request twice. The key makes that safe.
 
 1. The web app sends `Idempotency-Key: <new UUID>` with every `POST`, `PUT`, `PATCH` and `DELETE`, and reuses it only when repeating that same request.
-2. The core stores the key with the caller, a hash of the method, path and body, and the result, for 24 hours.
+2. The core stores the key with the caller, a keyed hash of the method, path and body, and the result, for 24 hours. The hash needs a key because a request can hold a password.
 3. A repeat gets the first result, with the header `Idempotency-Replayed: true`.
-4. While the first request is running, a repeat gets 409. The same key with a different request gets 422.
+4. While the first request is running, a repeat gets 409. The same key with a different request gets 422. If the first request was cut off, its key can be used again after one minute.
 5. Results with status 500 or above, 401 and 429 are not stored, so the request can be tried again.
 
-The key is **required** where the tables below show **K**. Elsewhere it is optional.
+The key is **required** where the tables below show **K**. Elsewhere it is optional. Sign-in endpoints ignore it, because their tokens work once.
 
 **Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. Amounts are then checked against the caller's rights again, and links are never returned after they expire.
 
@@ -194,6 +195,15 @@ The server decides on every request. The "Who" column uses these names, taken fr
 | Manager | Records of their team or branch |
 | Tenant admin | No records, unless they also hold one of the roles above. They see the audit log |
 | Client | Their own requests, with client-safe states, shared comments and shared files only |
+
+**Who sees a process (API-23).** Someone who may not see a process gets 404.
+
+| Person | Sees |
+| --- | --- |
+| Tenant admin, builder | All processes |
+| Process owner | Their own processes |
+| Manager | Processes of the departments that limit the role, or all if none does |
+| Staff | None, until phase 12 adds process roles |
 
 **Who sees business amounts (API-10).** Business amounts are the quote total, invoice amount, amount due, amount paid and payment status. They are in `amounts` on records, tasks and portal requests.
 
@@ -310,6 +320,11 @@ WorkingCalendar = { timeZone, workingDays: [{ weekday, startsAt, endsAt }],
 - The operator sets `plan` and `monthlyTokenBudget`. The API only shows them.
 - **Workspace address.** `slug` has lowercase letters, digits and single hyphens between them, and 3 to 40 characters. `admin`, `api`, `app`, `www`, `support`, `status` and `docs` are reserved (API-14). It is set when the operator creates the workspace, and the API only shows it.
 - The last active tenant admin cannot be deactivated or lose the role (409).
+- **For now, only staff can be invited.** A request with `kind: external` or an `organisationId` is refused with 422 until phase 25, and one with a `branchId` until phase 13.
+- Only the manager role can be limited to a department. A person can have no role at all.
+- The invitation email is sent after the person is saved. If it fails, an admin sends it again.
+- Someone who was deactivated before accepting returns to `invited` when reactivated, and needs a new invitation.
+- `allowedActions` of a `User`: `update`, `change_roles`, `resend_invitation`, `deactivate`, `reactivate`, `reset_two_factor`.
 - **Working calendar.** A new workspace starts with Monday to Friday, 09:00 to 17:00, in the tenant's time zone. `publicHolidays` is read only: Swift Lab operators load the Nigerian public holidays each year and add days that the government announces later. With `exceptions` a tenant closes on another day, or works on a public holiday.
 - Business hours count only time inside working hours. With an 8-hour day, 24 business hours are 3 working days. A change to the calendar moves deadlines that are still open.
 - Provider keys never pass through this API. `isReady` says only whether a key is set.
@@ -365,7 +380,7 @@ Requirements: FR-TEN-04, FR-INT-01 to FR-INT-07 except the deferred ones, FR-PIP
 | `GET /processes` | 3 | List processes by department | Signed in, only those they may see | Filters `departmentId`, `status`, `q` | List of `Process` |
 | `POST /processes` **K** | 3 | Create a process | Owner, Builder | `departmentId`, `name`, `ownerUserId`, `recordPrefix` | 201 `Process` |
 | `GET /processes/{processId}` | 3 | One process | As in the list | none | `Process` |
-| `PATCH /processes/{processId}` | 3 | Rename or change owner | Owner | `name?`, `ownerUserId?` | `Process` |
+| `PATCH /processes/{processId}` | 3 | Rename or change owner. An admin may only change the owner (API-24) | Owner, Admin | `name?`, `ownerUserId?` | `Process` |
 | `GET /processes/{processId}/roles` | 12 | Process roles and their members | Admin, Owner | none | `[{ id, roleKey, name, isExternal, members }]` |
 | `PUT /processes/{processId}/roles/{roleId}/members` | 12 | Set who holds a role | Admin | `userIds[]` | Same item |
 | `GET /processes/{processId}/inbound-address` | 18 | Email address of the process | Admin, Owner | none | `address?`, `isEnabled` |
@@ -1161,5 +1176,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-20 | Access, refresh and challenge tokens are random and checked in the database. Nothing is signed | Ending a session works at once, and there is no signing key to protect |
 | API-21 | Ten recovery codes, shown once. An admin can reset another person's two-factor sign-in, and only an operator can reset that of the last admin | One stolen admin session must not be able to remove its own second factor |
 | API-22 | A forwarded network address is trusted only after switching it on | Otherwise a caller could choose their address and avoid the limits |
+| API-23 | A person's roles decide which processes they see, as listed in section 3 | The PRD gives the roles but not this rule. Staff gain access through process roles in phase 12 |
+| API-24 | Deactivating a process owner always works at once. A tenant admin can then give the process a new owner, but cannot rename or edit it. The change is an event | Blocking a leaver must not wait for a handover, and a process must not stay without an owner |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

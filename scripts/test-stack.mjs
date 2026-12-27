@@ -138,12 +138,13 @@ function testSignIn(invitation) {
   const script = `
 const { createHmac } = require("node:crypto");
 const cookies = {};
-async function send(path, body, method = "POST") {
+async function send(path, body, method = "POST", key = crypto.randomUUID()) {
   const response = await fetch("http://core:8080/api/v1" + path, {
     method,
     headers: {
       Origin: "http://localhost:3000",
       "Content-Type": "application/json",
+      "Idempotency-Key": key,
       Cookie: Object.entries(cookies).map(([k, v]) => k + "=" + v).join("; "),
     },
     body: body && JSON.stringify(body),
@@ -180,6 +181,12 @@ function code(secret) {
   seen.push((await send("/auth/sign-in", details)).status);
   seen.push((await send("/auth/two-factor/recovery", { recoveryCode: recoveryCodes[0] })).status);
   seen.push((await send("/auth/session", undefined, "GET")).user?.email);
+  const colleague = { name: "Synthetic Colleague", email: "colleague@example.test", kind: "staff",
+    roles: [{ role: "process_owner" }] };
+  const key = crypto.randomUUID();
+  const invited = [await send("/users", colleague, "POST", key), await send("/users", colleague, "POST", key)];
+  seen.push(invited[0].status, invited[0].id === invited[1].id);
+  seen.push((await send("/users?status=invited", undefined, "GET")).items?.length);
   console.log(JSON.stringify(seen));
 })();`;
   const seen = output([
@@ -192,6 +199,9 @@ function code(secret) {
     "two_factor_required",
     "signed_in",
     "admin@example.test",
+    "invited",
+    true,
+    1,
   ]);
   if (seen !== want) throw new Error(`Sign-in gave ${seen}, not ${want}.`);
 
@@ -208,7 +218,7 @@ function code(secret) {
     ...["-admin-email", "admin@example.test"],
   ]);
   console.log(
-    "The admin accepted, signed in, and could be helped by an operator.",
+    "The admin accepted, signed in, invited a colleague, and could be helped by an operator.",
   );
 }
 

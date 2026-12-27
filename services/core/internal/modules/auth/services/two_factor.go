@@ -236,15 +236,8 @@ func (a *Accounts) ResetTwoFactor(ctx context.Context, caller Principal, userID 
 		return ErrOwnTwoFactor
 	}
 	return a.database.InTenant(ctx, caller.TenantID, func(tx pgx.Tx) error {
-		// Two admins who reset each other at the same moment must not both succeed.
-		admins, err := db.New(tx).LockAdmins(ctx, caller.TenantID.String())
-		if err != nil {
-			return fmt.Errorf("read admins: %w", err)
-		}
-		if !slices.ContainsFunc(admins, func(admin db.LockAdminsRow) bool {
-			return admin.ID == caller.UserID.String() && admin.Status == active && admin.TotpEnabledAt != nil
-		}) {
-			return ErrNotAllowed
+		if _, err := a.lockAdmins(ctx, tx, caller); err != nil {
+			return err
 		}
 		user, err := a.lock(ctx, tx, caller.TenantID, userID.String())
 		if errors.Is(err, pgx.ErrNoRows) {

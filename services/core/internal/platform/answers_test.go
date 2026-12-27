@@ -121,6 +121,10 @@ func (l fixedLimiter) Use(_ context.Context, key string, _ int, _ time.Duration)
 	return l[key]
 }
 
+func (l fixedLimiter) UseIfUp(_ context.Context, _ string, _ int, _ time.Duration) ports.Allowance {
+	return ports.Allowance{Allowed: true}
+}
+
 func TestTheTightestLimitIsReported(t *testing.T) {
 	limiter := fixedLimiter{
 		"wide":    {Allowed: true, Limit: 60, Remaining: 50, Reset: time.Minute},

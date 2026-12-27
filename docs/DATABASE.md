@@ -413,13 +413,13 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 
 **Unique:** `token_hash` within a tenant.
 
-**`core.idempotency_keys`** (Editable). Makes a repeated request safe. Rows last 24 hours.
+**`core.idempotency_keys`** (Editable). Makes a repeated request safe. Rows last 24 hours. The next request with a key in the same tenant deletes the expired ones.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `actor_id` | uuid | User or access link. |
 | `idempotency_key` | text |  |
-| `request_hash` | bytea | The same key with a different request is refused. |
+| `request_hash` | bytea | Keyed hash, because a request can hold a password. The same key with a different request is refused. |
 | `response_status` | smallint | Can be empty. Empty while the first request is running. |
 | `response_body` | jsonb | Can be empty. |
 | `expires_at` | timestamptz |  |
@@ -482,8 +482,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `name` | text |  |
 | `owner_user_id` | uuid | Links to `users`. |
 | `status` | text | One of `draft`, `testing`, `live`, `paused`. |
-| `live_version_id` | uuid | Can be empty. Links to `blueprint_versions`. |
-| `test_version_id` | uuid | Can be empty. Links to `blueprint_versions`. |
+| `live_version_id` | uuid | Can be empty. Links to `blueprint_versions`. Added with that table. |
+| `test_version_id` | uuid | Can be empty. Links to `blueprint_versions`. Added with that table. |
 | `next_record_number` | bigint | For references such as ORD-000123. |
 | `record_prefix` | text |  |
 
@@ -1063,7 +1063,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `organisation_id` | uuid | Can be empty. Copied from the record. |
 | `correlation_id` | uuid |  |
 | `is_test` | boolean |  |
-| `metadata` | jsonb | Only keys on the allowed list for the action. The list starts empty (DB-21). |
+| `metadata` | jsonb | Only keys on the allowed list for the action. The list started empty (DB-21). Now allowed: `addedRoles`, `removedRoles` and `departmentId` when roles change, and `ownerUserId` when a process gets a new owner. |
 
 **`events.outbox`** (Editable). Messages waiting to be published.
 
