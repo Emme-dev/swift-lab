@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres"
+	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
 	healthhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/health/handlers"
 	"github.com/swift-lab/swift-lab/services/core/internal/platform"
 )
@@ -43,6 +44,10 @@ func main() {
 	}
 	defer nc.Close()
 
+	stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go eventservices.KeepPartitionsReady(stopCtx, database.PrepareEventPartitions, logger)
+
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
 	router.Mount("/", healthhttp.NewRouter(database, nc, logger))
@@ -54,8 +59,6 @@ func main() {
 		serverErrors <- server.ListenAndServe()
 	}()
 
-	stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	select {
 	case err := <-serverErrors:
 		if !errors.Is(err, http.ErrServerClosed) {

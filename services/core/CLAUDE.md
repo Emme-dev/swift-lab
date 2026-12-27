@@ -12,9 +12,10 @@ The core is the only public API. It owns authentication, authorization, tenant s
 ## Data
 
 - Every query runs in a transaction that sets `app.tenant_id` from the verified session or message. Never trust a tenant ID from a caller.
-- Keep SQL in sqlc query files. Use pgx, and golang-migrate for migrations. Migrations and the running service use different database users.
+- Keep SQL in sqlc query files. After changing a query or migration, run `npm run queries:generate`. Never edit `internal/adapters/postgres/db` by hand. Use pgx, and golang-migrate for migrations. Migrations and the running service use different database users.
 - Do not query another service's schema. The only exceptions are the published views in `intel` and `analytics` (AD-16).
 - A state change, its event and its outbox message are saved in one transaction. Outside calls happen after saving, never inside it.
+- Record events only with the `events` module's `Recorder`, inside the change's transaction, and return its error. Add a metadata key to its allowed list only when a phase needs it.
 - Events hold no personal data, amounts or references.
 
 ## Workflow engine

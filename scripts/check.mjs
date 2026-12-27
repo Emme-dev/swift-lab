@@ -37,7 +37,7 @@ const checks = [
     "core-check",
     "sh",
     "-c",
-    'test -z "$(gofmt -l .)" && sqlc version && migrate -version && go vet -tags integration ./... && go test ./...',
+    'test -z "$(gofmt -l .)" && sqlc diff && migrate -version && go vet -tags integration ./... && go test ./...',
   ],
   [
     "payments-check",

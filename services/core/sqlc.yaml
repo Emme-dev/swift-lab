@@ -1,10 +1,19 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "migrations"
+    schema: ["sqlc-schemas.sql", "migrations"]
     queries: "queries"
     gen:
       go:
         package: "db"
         out: "internal/adapters/postgres/db"
         sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        # The generated contract types hold IDs as text and times as time.Time.
+        overrides:
+          - { db_type: "uuid", go_type: "string" }
+          - { db_type: "uuid", nullable: true, go_type: { type: "string", pointer: true } }
+          - { db_type: "timestamptz", go_type: "time.Time" }
+          - { db_type: "timestamptz", nullable: true, go_type: { import: "time", type: "Time", pointer: true } }
+          - { column: "events.event_log.step_visit", go_type: { type: "int64", pointer: true } }

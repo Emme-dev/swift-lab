@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 and API-15 were added on 27 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -302,6 +302,7 @@ WorkingCalendar = { timeZone, workingDays: [{ weekday, startsAt, endsAt }],
 ```
 
 - The operator sets `plan` and `monthlyTokenBudget`. The API only shows them.
+- **Workspace address.** `slug` has lowercase letters, digits and single hyphens between them, and 3 to 40 characters. `admin`, `api`, `app`, `www`, `support`, `status` and `docs` are reserved (API-14). It is set when the operator creates the workspace, and the API only shows it.
 - The last active tenant admin cannot be deactivated or lose the role (409).
 - **Working calendar.** A new workspace starts with Monday to Friday, 09:00 to 17:00, in the tenant's time zone. `publicHolidays` is read only: Swift Lab operators load the Nigerian public holidays each year and add days that the government announces later. With `exceptions` a tenant closes on another day, or works on a public holiday.
 - Business hours count only time inside working hours. With an 8-hour day, 24 business hours are 3 working days. A change to the calendar moves deadlines that are still open.
@@ -926,7 +927,8 @@ The last part of the subject is the kind of item: `record`, `run`, `task`, `appr
 
 - Cancelling adds the `record` actions `cancellation_requested`, `cancellation_escalated`, `cancellation_refused`, `delivered_during_cancellation_review` and `cancelled`, the `run` actions `step_held` and `step_released`, and the `task` action `started`. The reason is never in an event.
 - Payment events are `payment` items: `status_changed`, `confirmed` and `manual_payment_recorded`. They name the person, record and method only.
-- `metadata` accepts only listed keys, per action. No names, contact details, comment text, amounts or references.
+- `eventId` is the same as the message `id`. A consumer that skips an `id` it has handled therefore never acts on an event twice.
+- `metadata` accepts only listed keys, per action. The list starts empty, and each phase adds the keys it needs (DB-21). No names, contact details, comment text, amounts or references.
 - `events.domain.payment` is recorded by the core and says only that a status changed or was confirmed. Intelligence's account cannot subscribe to it.
 - Two events have a special job: `events.domain.tenant` with action `ai_settings_changed` carries the token budget and excluded providers, and `events.domain.person` or `events.domain.user` with action `erased` makes intelligence delete that person's text and cache entries.
 
@@ -1141,5 +1143,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-11 | The core returns the address of the hosted checkout, and the web app only redirects to it | The browser needs nothing else from the payment service |
 | API-12 | The web app has the types for Finance's own screens, but never those of the internal payment API | These screens call the public API, and no answer holds a provider reference |
 | API-13 | Blueprint conditions can compare two fields, transitions and exceptions can open a case for a role, and a state applies when its step starts. The version stays 1.0, because no Blueprint has been published yet | The hand-made Blueprint showed that these were missing (PRD D35) |
+| API-14 | A workspace address uses lowercase letters, digits and single hyphens, is 3 to 40 characters long, and cannot be `admin`, `api`, `app`, `www`, `support`, `status` or `docs` | It may later become part of a web address, where these names belong to Swift Lab (DB-17) |
+| API-15 | Every consumer skips an event ID it has already handled | The database cannot rule out the same event ID in two months (DB-18) |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

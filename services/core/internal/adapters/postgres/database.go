@@ -9,12 +9,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres/db"
 )
 
 // ErrNoTenant means that work was started without a tenant.
 var ErrNoTenant = errors.New("no tenant given")
 
-// Database offers no way to run a query outside a tenant's transaction.
+// Database offers no way to reach a tenant's data outside that tenant's transaction.
 type Database struct{ pool *pgxpool.Pool }
 
 // Open connects, and fails when the database does not answer.
@@ -35,6 +36,11 @@ func (d *Database) Ping(ctx context.Context) error { return d.pool.Ping(ctx) }
 
 // Close waits for running work, then closes every connection.
 func (d *Database) Close() { d.pool.Close() }
+
+// PrepareEventPartitions creates the event log's partitions for the coming months. It is safe to repeat.
+func (d *Database) PrepareEventPartitions(ctx context.Context) error {
+	return db.New(d.pool).PrepareEventPartitions(ctx)
+}
 
 // InTenant runs work in one transaction that sees only this tenant's rows. It saves everything when
 // work succeeds, and nothing when work returns an error or panics. The tenant ID must come from a

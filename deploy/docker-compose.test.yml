@@ -31,7 +31,7 @@ services:
       NATS_REALTIME_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
     networks:
       - core_net
-    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/adapters/...", "./internal/contracttest"]
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/adapters/...", "./internal/modules/events/...", "./internal/contracttest"]
 
   test-payments:
     profiles: ["test"]

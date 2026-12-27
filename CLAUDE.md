@@ -48,6 +48,7 @@ Only Node and Docker are needed on the host. Go, Python and Bun run in container
 | `npm run check` | Format, lint, types and tests for every service, then payment isolation and generated code |
 | `npm run contracts:generate` | Generates all types from `contracts/` in one pinned container |
 | `npm run contracts:check` | Only the contract and isolation checks |
+| `npm run queries:generate` | Generates the core's Go code from `services/core/queries/` |
 | `npm run stack:up`, `npm run stack:down` | Starts or stops everything. The first start creates the missing development settings in `deploy/.env` |
 | `npm run test:stack` | Starts a separate copy of the system and tests health, messages, NATS rights and the payment network |
 | `npm run test:guards` | Proves that a hand-edited generated file and a planted secret are caught |

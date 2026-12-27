@@ -340,7 +340,7 @@ services:
       dockerfile: services/core/Dockerfile
       target: dev
     network_mode: none
-    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && sqlc version && migrate -version && go vet -tags integration ./... && go test ./..."]
+    command: ["sh", "-c", "test -z \"$(gofmt -l .)\" && sqlc diff && migrate -version && go vet -tags integration ./... && go test ./..."]
 
   payments-check:
     profiles: ["checks"]

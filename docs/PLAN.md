@@ -162,7 +162,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Prerequisites.** Phase 1.
 
-**Database and contract changes.** Tables: `core.tenants`, `events.event_log`, `events.outbox`. New contract: the event record from main SRS section 10.3.
+**Database and contract changes.** Tables: `core.tenants`, `events.event_log`, `events.outbox`. No new contract: `events.domain.json` from phase 1 already covers the event record from main SRS section 10.3 (DB-22).
 
 **Tests**
 - Security: tenant A cannot read, update or delete tenant B's rows, and a query with no tenant returns nothing.
@@ -644,7 +644,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Complete the record timeline: actions, comments, documents and agent activity.
 5. Push inbox and timeline changes to the browser through the core and real-time service.
 6. Build the audit log view and export by date, process and record.
-7. Create future monthly partitions automatically.
+7. Turn a failure to prepare monthly partitions into an alert. Phase 2 already creates them automatically.
 
 **Services and folders.** `services/core` (events, audit), `services/realtime`, `services/intelligence` (consumer base), `apps/web/src/features/records`, `apps/web/src/features/admin`, `contracts/`.
 

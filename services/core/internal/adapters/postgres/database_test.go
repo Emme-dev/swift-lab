@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -19,9 +20,11 @@ import (
 // PostgreSQL uses this code for a missing right and for a row that breaks a policy.
 const refused = "42501"
 
-func isRefused(err error) bool {
+func isRefused(err error) bool { return hasCode(err, refused) }
+
+func hasCode(err error, code string) bool {
 	var problem *pgconn.PgError
-	return errors.As(err, &problem) && problem.Code == refused
+	return errors.As(err, &problem) && problem.Code == code
 }
 
 type querier interface {
@@ -63,7 +66,7 @@ func TestATenantReachesOnlyItsOwnRow(t *testing.T) {
 	for name, statement := range map[string]string{
 		"add a row for another tenant": `INSERT INTO core.tenants
 			(id, name, slug, industry, country, plan, data_region, monthly_token_budget)
-			VALUES (gen_random_uuid(), 'SYNTHETIC', 'synthetic-' || gen_random_uuid(), 'x', 'NG', 'pilot', 'local', 0)`,
+			VALUES (gen_random_uuid(), 'SYNTHETIC', 'synthetic-' || left(gen_random_uuid()::text, 8), 'x', 'NG', 'pilot', 'local', 0)`,
 		"move its row to another tenant": "UPDATE core.tenants SET id = gen_random_uuid()",
 		"delete a row":                   "DELETE FROM core.tenants",
 		"switch off the policy":          "ALTER TABLE core.tenants DISABLE ROW LEVEL SECURITY",
@@ -95,9 +98,43 @@ func TestNothingIsVisibleWithoutATenant(t *testing.T) {
 		}
 		_, err = conn.Exec(t.Context(), `INSERT INTO core.tenants
 			(id, name, slug, industry, country, plan, data_region, monthly_token_budget)
-			VALUES (gen_random_uuid(), 'SYNTHETIC', 'synthetic-' || gen_random_uuid(), 'x', 'NG', 'pilot', 'local', 0)`)
+			VALUES (gen_random_uuid(), 'SYNTHETIC', 'synthetic-' || left(gen_random_uuid()::text, 8), 'x', 'NG', 'pilot', 'local', 0)`)
 		if !isRefused(err) {
 			t.Errorf("%s could add a tenant without setting one: %v", user, err)
+		}
+	}
+}
+
+func TestWorkspaceAddress(t *testing.T) {
+	const breaksCheck = "23514"
+	database := postgrestest.Open(t)
+	tenant, _ := postgrestest.TwoTenants(t, database)
+	undo := errors.New("undo")
+	change := func(slug string) error {
+		err := database.InTenant(t.Context(), tenant, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), "UPDATE core.tenants SET slug = $1", slug); err != nil {
+				return err
+			}
+			return undo // Leaves the address free for the next run.
+		})
+		if errors.Is(err, undo) {
+			return nil
+		}
+		return err
+	}
+
+	for _, slug := range []string{"abc", "a-1", "247", "admin-team", strings.Repeat("a", 40)} {
+		if err := change(slug); err != nil {
+			t.Errorf("%q was refused: %v", slug, err)
+		}
+	}
+	for _, slug := range []string{
+		"", "ab", strings.Repeat("a", 41), "Abc", "a_b", "a b", "a.b", "é-shop", "abc\n",
+		"-abc", "abc-", "a--b", "---",
+		"admin", "api", "app", "www", "support", "status", "docs",
+	} {
+		if err := change(slug); !hasCode(err, breaksCheck) {
+			t.Errorf("%q was not refused: %v", slug, err)
 		}
 	}
 }

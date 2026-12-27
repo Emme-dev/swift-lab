@@ -4,7 +4,9 @@
 package postgrestest
 
 import (
+	"crypto/rand"
 	"os"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -37,7 +39,7 @@ func newTenant(t *testing.T, database *postgres.Database) uuid.UUID {
 		_, err := tx.Exec(t.Context(), `INSERT INTO core.tenants
 				(id, name, slug, industry, country, plan, data_region, monthly_token_budget)
 			VALUES ($1, 'SYNTHETIC Trading', $2, 'Trading', 'NG', 'pilot', 'local', 1000000)`,
-			id.String(), "synthetic-"+id.String())
+			id.String(), "synthetic-"+strings.ToLower(rand.Text()))
 		return err
 	})
 	if err != nil {

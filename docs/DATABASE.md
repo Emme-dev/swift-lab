@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-17 to DB-22 were approved on 27 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -50,7 +50,7 @@ These rules apply to every table, so the tables below do not repeat them.
 | --- | --- |
 | Tenant | Every table has `tenant_id uuid`, unless it is marked **Platform** |
 | Key | `id uuid`, created by the application as UUIDv7, so new rows sort by time |
-| Primary key | `(tenant_id, id)`. Platform tables use `id` |
+| Primary key | `(tenant_id, id)`. Platform tables use `id`. The event log uses `(tenant_id, id, recorded_at)` (DB-18) |
 | Links between tables | A foreign key always includes the tenant: `(tenant_id, record_id)`. PostgreSQL checks foreign keys without applying row-level security, so a key on the ID alone could point into another tenant |
 | Links between schemas | No foreign keys. The other service's ID is stored and checked by the application |
 | Times | `timestamptz`, stored in UTC. `created_at` is on every table and `updated_at` on every **Editable** table |
@@ -127,7 +127,9 @@ Refresh tokens, invitations and signed links contain the tenant ID next to the s
 
 ### 4.3 Work that spans tenants
 
-Some work must be found before the tenant is known. A small set of database functions does this. They run with the rights of a `dispatch` user, which can read only the columns needed. They return IDs, never content.
+Some work must be found before the tenant is known. A small set of database functions does this. The service switches to its `dispatch` user to run them. That user has no right on any table. Each function belongs to a `finder` user and runs with its rights, which cover only the columns the function needs. They return IDs, never content.
+
+A table that such a function reads has one extra policy, which lets the finder user read waiting rows and nothing else. No other table has an extra policy (DB-19).
 
 | Function | Finds |
 | --- | --- |
@@ -147,6 +149,7 @@ The worker then opens a transaction for that tenant, locks the row, checks that 
 - With two similar tenants, one cannot read, add, change or delete the other's rows in **any** table.
 - Every service user is refused where section 3 gives it no right.
 - No partition can be read directly.
+- The dispatch users have no right on any table, and the finder users only the listed columns (DB-19).
 
 ## 5. Relationships
 
@@ -235,7 +238,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | Column | Type | Notes |
 | --- | --- | --- |
 | `name` | text | Company name, shown in the header and portal. |
-| `slug` | text | Workspace address. Unique across all tenants. |
+| `slug` | text | Workspace address. Unique across all tenants. Lowercase letters, digits and single hyphens between them, 3 to 40 characters. `admin`, `api`, `app`, `www`, `support`, `status` and `docs` are reserved (DB-17). |
 | `industry` | text |  |
 | `country` | char(2) |  |
 | `plan` | text | One of `pilot`, `health_check`, `starter`, `growth`, `business`, `enterprise`. Set by the operator. `pilot` is free, has no billing and is the only plan used in the MVP. |
@@ -1028,8 +1031,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `run_id` | uuid | Can be empty. |
 | `step_key` | text | Can be empty. |
 | `step_visit` | integer | Can be empty. |
-| `subject_type` | text | Can be empty. For events that are not about a record, such as `user`. |
-| `subject_id` | uuid | Can be empty. |
+| `subject_type` | text | The kind of item the event is about, from the list in `API.md` section 19.4. |
+| `subject_id` | uuid | That item. |
 | `actor_type` | text | One of `person`, `agent`, `system`, `operator`. |
 | `actor_id` | uuid | Can be empty. An ID only, never a name. |
 | `role_key` | text | Can be empty. The process role used. |
@@ -1044,7 +1047,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `organisation_id` | uuid | Can be empty. Copied from the record. |
 | `correlation_id` | uuid |  |
 | `is_test` | boolean |  |
-| `metadata` | jsonb | Only keys on the allowed list. |
+| `metadata` | jsonb | Only keys on the allowed list for the action. The list starts empty (DB-21). |
 
 **`events.outbox`** (Editable). Messages waiting to be published.
 
@@ -1052,7 +1055,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | --- | --- | --- |
 | `subject` | text | NATS subject. |
 | `ordering_key` | uuid | Usually the record. Keeps its messages in order. |
-| `payload` | jsonb | The full message envelope. |
+| `payload` | jsonb | The full message envelope. Its ID, tenant and type must match the row. |
 | `attempts` | smallint |  |
 | `next_attempt_at` | timestamptz |  |
 | `published_at` | timestamptz | Can be empty. Deleted 7 days after publishing. |
@@ -1465,11 +1468,11 @@ This is the only schema that holds transactions, payment references or provider 
 
 **Timers.** Each reminder, breach or wait is a row with its due time. When a step ends, its waiting timers are cancelled in the same transaction.
 
-**Events and outbox.** Both are written in the same transaction as the change. The event is the permanent record. The outbox row is only a message to deliver, and is removed 7 days after publishing.
+**Events and outbox.** Both are written in the same transaction as the change. The event is the permanent record. The outbox row is only a message to deliver, and is removed 7 days after publishing. An event and its message have the same ID. The service may change only a message's delivery columns, never its content. The right to delete published messages comes with the relay in phase 4.
 
 **The event log is add-only.** The service has no right to change or delete events. A trigger also refuses it, even for the table's owner.
 
-**Monthly partitions.** The event log is split by `recorded_at`. A daily job keeps the next three months ready. An alert fires if next month's partition is missing. Services read and write through the main table and have no rights on a partition.
+**Monthly partitions.** The event log is split by `recorded_at`. Months are counted in UTC. The core keeps the next three months ready when it starts and once a day. It runs a function that belongs to the tables' owner, because a service may not create tables. If that fails, it logs an error and tries again after an hour, so there are three months to act on the alert. Services read and write through the main table and have no rights on a partition.
 
 **SOP vs reality.** Intelligence reads a finished run's events and its plan through the views. It writes one row to `run_conformance`, one to `deviations` for each difference, and one to `step_times` for each visit. Parallel paths and loops within their limits are not deviations. Test runs are left out.
 
@@ -1667,6 +1670,12 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-14 | `run_steps.held_since` and paused timers hold steps that cannot be undone while Finance decides. `tasks.started_at` lets a delivery in progress be finished | API-7 |
 | DB-15 | A working calendar per tenant, with public holidays shared by all tenants | API-7. Finance's deadline counts business hours |
 | DB-16 | A case opened by a decision path holds that path until it is resolved, and `records.state` changes when a step starts | AD-26 and PRD D35. No table changes |
+| DB-17 | Workspace addresses use lowercase letters, digits and single hyphens, are 3 to 40 characters long, and cannot be `admin`, `api`, `app`, `www`, `support`, `status` or `docs` | API-14. An address may later become part of a web address |
+| DB-18 | The event log's primary key is `(tenant_id, id, recorded_at)`. Event IDs are UUIDv7, and every consumer still skips an event ID it has handled | PostgreSQL needs the partition column in the key, so it cannot refuse the same ID in two months. Skipping makes a repeat harmless |
+| DB-19 | A dispatch user has no right on any table. It may only run the listed functions, which belong to a finder user. Only the tables those functions read have an extra, read-only policy for that user | A mistake in a service cannot read across tenants. The build fails if this changes |
+| DB-20 | `subject_type` and `subject_id` are required on every event | The contract `events.domain.json` already requires them |
+| DB-21 | The list of allowed metadata keys starts empty, so all metadata is refused. Each phase adds the keys it needs | Personal data, amounts and references cannot enter the permanent log by accident |
+| DB-22 | There is no second contract for the event record. `events.domain.json` and `events.domain.payment.json` cover it | Two contracts for one thing would drift apart |
 
 **Open question**
 
