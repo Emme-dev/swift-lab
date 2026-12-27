@@ -1,4 +1,4 @@
-# Added to docker-compose.yml by "npm run test:stack". The copy publishes no ports, so it can run next
+# Added to docker-compose.yml by "npm run test:stack" and "npm run test:database". The copy publishes no ports, so it can run next
 # to the development system.
 services:
   core:
@@ -15,23 +15,36 @@ services:
       dockerfile: services/core/Dockerfile
       target: dev
     environment:
-      DATABASE_URL: postgres://swiftlab_core:${DB_CORE_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
-      OWNER_DATABASE_URL: postgres://swiftlab_core_owner:${DB_CORE_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
       NATS_URL: nats://nats:4222
       # Only this test signs in as every service, to check their rights. The passwords are throwaway.
-      DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
-      DB_CORE_PASSWORD: ${DB_CORE_PASSWORD:-}
-      DB_INTELLIGENCE_OWNER_PASSWORD: ${DB_INTELLIGENCE_OWNER_PASSWORD:-}
-      DB_INTELLIGENCE_PASSWORD: ${DB_INTELLIGENCE_PASSWORD:-}
-      DB_PAYMENTS_OWNER_PASSWORD: ${DB_PAYMENTS_OWNER_PASSWORD:-}
-      DB_PAYMENTS_PASSWORD: ${DB_PAYMENTS_PASSWORD:-}
       NATS_CORE_PASSWORD: ${NATS_CORE_PASSWORD:-}
       NATS_INTELLIGENCE_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD:-}
       NATS_PAYMENTS_PASSWORD: ${NATS_PAYMENTS_PASSWORD:-}
       NATS_REALTIME_PASSWORD: ${NATS_REALTIME_PASSWORD:-}
     networks:
       - core_net
-    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/adapters/...", "./internal/modules/events/...", "./internal/contracttest"]
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/contracttest"]
+
+  test-database:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+      target: dev
+    environment:
+      DATABASE_URL: postgres://swiftlab_core:${DB_CORE_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
+      OWNER_DATABASE_URL: postgres://swiftlab_core_owner:${DB_CORE_OWNER_PASSWORD:-}@postgres:5432/swiftlab?sslmode=disable
+      # Only this test signs in as every database user. The passwords are throwaway.
+      DB_CORE_OWNER_PASSWORD: ${DB_CORE_OWNER_PASSWORD:-}
+      DB_CORE_PASSWORD: ${DB_CORE_PASSWORD:-}
+      DB_INTELLIGENCE_OWNER_PASSWORD: ${DB_INTELLIGENCE_OWNER_PASSWORD:-}
+      DB_INTELLIGENCE_PASSWORD: ${DB_INTELLIGENCE_PASSWORD:-}
+      DB_PAYMENTS_OWNER_PASSWORD: ${DB_PAYMENTS_OWNER_PASSWORD:-}
+      DB_PAYMENTS_PASSWORD: ${DB_PAYMENTS_PASSWORD:-}
+    networks:
+      - core_net
+    # One package at a time: some tests lock whole tables.
+    command: ["go", "test", "-p", "1", "-count=1", "-v", "-tags", "integration", "./internal/databasetest", "./internal/adapters/...", "./internal/modules/events/..."]
 
   test-payments:
     profiles: ["test"]

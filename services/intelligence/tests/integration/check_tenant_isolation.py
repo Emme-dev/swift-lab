@@ -1,4 +1,4 @@
-"""Tests the tenant transaction on the running database. Started by "npm run test:stack".
+"""Tests the tenant transaction on the running database. Started by "npm run test:database".
 
 Intelligence has no tables yet, so the owner user creates a synthetic one with the usual policy.
 """

@@ -34,5 +34,6 @@ The core is the only public API. It owns authentication, authorization, tenant s
 
 ## Tests
 
+- A migration that adds a table, policy, right or `SECURITY DEFINER` function also adds it to the lists in `internal/databasetest`, for every service. Check with `npm run test:database`.
 - Test domain rules, tenant isolation with two tenants, permissions, and answers against the contract.
 - Domain and engine code needs at least 80% line coverage.

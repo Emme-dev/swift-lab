@@ -1,6 +1,8 @@
 //go:build integration
 
-package contracttest
+// Package databasetest checks every schema, table and database user, for all services at once. Start it
+// with "npm run test:database".
+package databasetest
 
 import (
 	"context"

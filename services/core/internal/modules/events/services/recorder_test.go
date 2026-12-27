@@ -389,27 +389,6 @@ func TestOnlyTheFinderFunctionSeesWaitingMessagesOfEveryTenant(t *testing.T) {
 	}
 }
 
-// Trying a query is not enough: it can be refused for another reason while a right exists.
-func TestDispatchHasNoRightOnAnyTable(t *testing.T) {
-	err := asOwner(t, "", func(tx pgx.Tx) error {
-		const reachable = `SELECT coalesce(array_agg(oid::regclass::text), '{}') FROM pg_class
-			WHERE relkind IN ('r', 'p', 'v', 'm', 'f') AND relnamespace::regnamespace::text IN ('core', 'events')
-				AND (has_any_column_privilege($1, oid, 'SELECT, INSERT, UPDATE, REFERENCES')
-					OR has_table_privilege($1, oid, 'DELETE, TRUNCATE, TRIGGER'))`
-		if got := value[[]string](t, tx, reachable, "swiftlab_core_dispatch"); len(got) > 0 {
-			t.Errorf("dispatch has rights on %v", got)
-		}
-		// Proves that the query notices a right on a few columns.
-		if got := value[[]string](t, tx, reachable, "swiftlab_core_finder"); !slices.Equal(got, []string{"events.outbox"}) {
-			t.Errorf("the finder has rights on %v", got)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
 func runAll(t *testing.T, tx pgx.Tx, statements []string) error {
 	t.Helper()
 	for _, statement := range statements {

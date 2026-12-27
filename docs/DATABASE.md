@@ -145,11 +145,14 @@ The worker then opens a transaction for that tenant, locks the row, checks that 
 
 ### 4.4 Checks on every build
 
+`npm run test:database` runs these checks on a new database, on every build. The lists of tables, policies, rights and functions are in `services/core/internal/databasetest`. Anything that is not on them fails the build.
+
 - Every table is either protected by a forced policy or on the short Platform list.
 - With two similar tenants, one cannot read, add, change or delete the other's rows in **any** table.
 - Every service user is refused where section 3 gives it no right.
 - No partition can be read directly.
 - The dispatch users have no right on any table, and the finder users only the listed columns (DB-19).
+- Every migration runs on an empty database and on one with rows, and undoing it restores the previous version exactly.
 
 ## 5. Relationships
 

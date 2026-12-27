@@ -1,53 +1,7 @@
-// Starts a separate copy of the system with throwaway settings, tests it, and removes it.
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { newSettings } from "./dev-settings.mjs";
+// Starts a separate copy of the system, tests it, and removes it.
+import { step, testProject } from "./test-project.mjs";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const environment = { ...process.env, ...newSettings() };
-const PROJECT = [
-  "compose",
-  "--project-name",
-  "swift-lab-test",
-  "-f",
-  "deploy/docker-compose.yml",
-  "-f",
-  "deploy/docker-compose.test.yml",
-];
-
-function docker(args, { allowFailure = false, quiet = false } = {}) {
-  const result = spawnSync("docker", args, {
-    cwd: root,
-    env: environment,
-    encoding: "utf8",
-    stdio: quiet ? "pipe" : "inherit",
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0 && !allowFailure)
-    throw new Error(
-      `docker ${args.join(" ")} failed.\n${result.stderr ?? ""}`.trim(),
-    );
-  return result;
-}
-const compose = (args, options) => docker([...PROJECT, ...args], options);
-const output = (args) => compose(args, { quiet: true }).stdout.trim();
-const remove = () =>
-  compose(
-    [
-      "--profile",
-      "test",
-      "down",
-      "--volumes",
-      "--remove-orphans",
-      "--rmi",
-      "local",
-    ],
-    { allowFailure: true, quiet: true },
-  );
-
-function step(name) {
-  console.log(`\n==> ${name}`);
-}
+const { docker, compose, output, run } = testProject("swift-lab-test");
 
 // The tests compile when they start, which can take a while.
 async function waitForLine(service, line) {
@@ -126,7 +80,6 @@ async function testMessages() {
   compose(["up", "--detach", "test-payments"], { quiet: true });
   await waitForLine("test-payments", "sending");
   compose(["run", "--rm", "--no-deps", "test-core"]);
-  compose(["run", "--rm", "--no-deps", "test-intelligence-database"]);
   for (const service of ["test-intelligence", "test-realtime"]) {
     const container = output(["ps", "--all", "--quiet", service]);
     const status = docker(["wait", container], { quiet: true }).stdout.trim();
@@ -148,24 +101,12 @@ const services = [
   ...(process.env.CI ? ["clamav"] : []),
 ];
 
-let failed = false;
-remove();
-try {
+await run(async () => {
   step("Start every service and wait until it is healthy");
   compose(["up", "--build", "--detach", "--wait", ...services]);
   compose(["run", "--rm", "seaweedfs-buckets"]);
   step("Payment network");
   testPaymentNetwork();
-  step("Messages, NATS rights, database users and tenant isolation");
+  step("Messages and NATS rights");
   await testMessages();
-} catch (error) {
-  failed = true;
-  compose(["--profile", "test", "ps", "--all"], { allowFailure: true });
-  compose(["--profile", "test", "logs", "--tail", "20"], {
-    allowFailure: true,
-  });
-  console.error(`\n${error.message}`);
-} finally {
-  remove();
-}
-process.exit(failed ? 1 : 0);
+});
