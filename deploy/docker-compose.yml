@@ -57,6 +57,12 @@ services:
 
   clamav:
     image: clamav/clamav:1.4
+    environment:
+      # Refuse a file that is too large or too deep to scan completely. The default calls it clean.
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      # These two must be equal. A single file over a smaller MaxFileSize is cut off without an alert.
+      CLAMD_CONF_MaxScanSize: 200M
+      CLAMD_CONF_MaxFileSize: 200M
     networks:
       - core_net
     healthcheck:
@@ -93,22 +99,17 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.59
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
-    entrypoint: ["/bin/sh", "-ec"]
-    # Without credentials the S3 API would accept anonymous requests, so refuse to start.
-    # Only the S3 API listens on the network; the unauthenticated internal APIs stay on loopback.
-    command:
-      - |
-        : "$${AWS_ACCESS_KEY_ID:?Set S3_ACCESS_KEY_ID in deploy/.env}"
-        : "$${AWS_SECRET_ACCESS_KEY:?Set S3_SECRET_ACCESS_KEY in deploy/.env}"
-        exec /entrypoint.sh server \
-          -ip=127.0.0.1 -ip.bind=127.0.0.1 \
-          -s3 -s3.ip.bind=0.0.0.0 -s3.autoCreateBucket=false \
-          -s3.port.iceberg=0 -s3.port.lance=0 \
-          -master.telemetry=false
+      S3_ADMIN_ACCESS_KEY_ID: ${S3_ADMIN_ACCESS_KEY_ID:-}
+      S3_ADMIN_SECRET_ACCESS_KEY: ${S3_ADMIN_SECRET_ACCESS_KEY:-}
+      S3_CORE_ACCESS_KEY_ID: ${S3_CORE_ACCESS_KEY_ID:-}
+      S3_CORE_SECRET_ACCESS_KEY: ${S3_CORE_SECRET_ACCESS_KEY:-}
+      SOP_BUCKET: ${S3_BUCKET_SOP_UPLOADS:-}
+      ATTACHMENT_BUCKET: ${S3_BUCKET_ATTACHMENTS:-}
+    entrypoint: ["/bin/sh", "/etc/seaweedfs/start.sh"]
     volumes:
       - seaweedfs_data:/data
+      - ./seaweedfs/start.sh:/etc/seaweedfs/start.sh:ro
+      - ./require-passwords.sh:/etc/swift-lab/require-passwords.sh:ro
     networks:
       - core_net
     healthcheck:
@@ -123,8 +124,8 @@ services:
   seaweedfs-buckets:
     image: chrislusf/seaweedfs:4.59
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      ADMIN_ACCESS_KEY_ID: ${S3_ADMIN_ACCESS_KEY_ID:-}
+      ADMIN_SECRET_ACCESS_KEY: ${S3_ADMIN_SECRET_ACCESS_KEY:-}
       SOP_BUCKET: ${S3_BUCKET_SOP_UPLOADS:-}
       ATTACHMENT_BUCKET: ${S3_BUCKET_ATTACHMENTS:-}
     entrypoint: ["/bin/sh", "-ec"]
@@ -134,7 +135,7 @@ services:
         : "$${ATTACHMENT_BUCKET:?Set S3_BUCKET_ATTACHMENTS in deploy/.env}"
         s3() {
           curl --silent --output /dev/null --write-out '%{http_code}' \
-            --user "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" \
+            --user "$$ADMIN_ACCESS_KEY_ID:$$ADMIN_SECRET_ACCESS_KEY" \
             --aws-sigv4 "aws:amz:us-east-1:s3" "$$@"
         }
         for bucket in "$$SOP_BUCKET" "$$ATTACHMENT_BUCKET"; do
@@ -216,6 +217,14 @@ services:
       PUBLIC_URL: http://localhost:3000
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
       DEV_SMTP_ADDR: mailpit:1025
+      S3_ENDPOINT: http://seaweedfs:8333
+      # The storage address for browsers.
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${S3_CORE_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_CORE_SECRET_ACCESS_KEY:-}
+      S3_BUCKET_SOP_UPLOADS: ${S3_BUCKET_SOP_UPLOADS:-}
+      CLAMAV_ADDR: clamav:3310
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}

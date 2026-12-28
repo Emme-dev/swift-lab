@@ -7,8 +7,10 @@ const secret = () => `d${randomBytes(20).toString("hex")}`;
 
 export function newSettings() {
   return {
-    S3_ACCESS_KEY_ID: secret(),
-    S3_SECRET_ACCESS_KEY: secret(),
+    S3_ADMIN_ACCESS_KEY_ID: secret(),
+    S3_ADMIN_SECRET_ACCESS_KEY: secret(),
+    S3_CORE_ACCESS_KEY_ID: secret(),
+    S3_CORE_SECRET_ACCESS_KEY: secret(),
     S3_BUCKET_SOP_UPLOADS: "sop-uploads",
     S3_BUCKET_ATTACHMENTS: "attachments",
     NATS_CORE_PASSWORD: secret(),

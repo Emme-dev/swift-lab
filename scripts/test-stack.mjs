@@ -222,7 +222,26 @@ function code(secret) {
   );
 }
 
+function testFiles() {
+  // A bucket that belongs to no service, to prove that the core cannot use it.
+  compose([
+    ...["run", "--rm", "-e", "SOP_BUCKET=not-for-the-core"],
+    "seaweedfs-buckets",
+  ]);
+  compose(["run", "--rm", "--no-deps", "test-files"]);
+  if (!withScanner) {
+    console.log("The virus scan was NOT tested. Set CI=1 to include it.");
+    return;
+  }
+  compose([
+    ...["run", "--rm", "--no-deps", "test-files"],
+    ...["go", "test", "-count=1", "-v", "-tags", "integration"],
+    "./internal/adapters/clamav",
+  ]);
+}
+
 // ClamAV needs more than 1 GB of memory, so only CI, which starts from nothing, includes it.
+const withScanner = Boolean(process.env.CI);
 const services = [
   "web",
   "intelligence",
@@ -230,13 +249,15 @@ const services = [
   "payments",
   "redis",
   "seaweedfs",
-  ...(process.env.CI ? ["clamav"] : []),
+  ...(withScanner ? ["clamav"] : []),
 ];
 
 await run(async () => {
   step("Start every service and wait until it is healthy");
   compose(["up", "--build", "--detach", "--wait", ...services]);
   compose(["run", "--rm", "seaweedfs-buckets"]);
+  step("Files and virus scan");
+  testFiles();
   step("Payment network");
   testPaymentNetwork();
   step("Operator command and email");

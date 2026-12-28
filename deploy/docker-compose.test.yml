@@ -48,7 +48,27 @@ services:
     networks:
       - core_net
     # One package at a time: some tests lock whole tables.
-    command: ["go", "test", "-p", "1", "-count=1", "-v", "-tags", "integration", "./internal/databasetest", "./internal/adapters/...", "./internal/modules/...", "./cmd/..."]
+    command: ["go", "test", "-p", "1", "-count=1", "-v", "-tags", "integration", "./internal/databasetest", "./internal/adapters/postgres/...", "./internal/adapters/redis", "./internal/modules/...", "./cmd/..."]
+
+  test-files:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+      target: dev
+    environment:
+      S3_ENDPOINT: http://seaweedfs:8333
+      # The test sends files as a browser would, but from inside this network.
+      S3_PUBLIC_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ${S3_CORE_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_CORE_SECRET_ACCESS_KEY:-}
+      S3_BUCKET_SOP_UPLOADS: ${S3_BUCKET_SOP_UPLOADS:-}
+      S3_BUCKET_ATTACHMENTS: ${S3_BUCKET_ATTACHMENTS:-}
+      CLAMAV_ADDR: clamav:3310
+    networks:
+      - core_net
+    command: ["go", "test", "-count=1", "-v", "-tags", "integration", "./internal/adapters/storage"]
 
   test-payments:
     profiles: ["test"]

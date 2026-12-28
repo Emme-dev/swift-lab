@@ -1,6 +1,6 @@
 # Swift Lab: Architecture
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026, and AD-28 on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026, AD-28 on 27 December 2026, and AD-29 on 28 December 2026.
 **Based on:** `docs/PRD.md` and `docs/DESIGN.md` (both approved), and the Backend and Frontend SRS in `docs/source/`.
 
 This document says how Swift Lab is built: which services exist, what each one owns and how they work together. Tables and columns belong in `DATABASE.md`. Endpoints and message fields belong in `API.md`. If this document conflicts with the PRD, the PRD wins.
@@ -368,6 +368,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 - The core copies an attachment to the AI input area only if an agent task was granted that file and the file is known not to be payment-related. If it is not certain, it is treated as payment-related and not copied.
 - Intelligence receives a file reference only after the file passes its scan.
 - Copies in the two AI areas are deleted automatically after 30 days.
+- A file that is too large or too deep inside to be scanned completely counts as infected. The limit is 200 MB of unpacked content.
 - Tests on every build prove each refusal: intelligence reading attachments, intelligence writing SOP uploads, a payment file being copied for AI, and both the core and intelligence reading the payment files area.
 
 ## 10. Authentication and authorization
@@ -689,6 +690,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-26 | Conditions can compare two fields, decision paths and late steps can open a case for a named role, and a record's state changes when its step starts | The hand-made Blueprint could not say that a purchase order total must equal the quote, or open a case on a mismatch, and the documents did not say when the state changes |
 | AD-27 | `asyncpg` connects Python to PostgreSQL | Works with SQLAlchemy and Alembic, and its Apache-2.0 licence sets no conditions on our code. The main alternative, `psycopg`, is LGPL-3.0 |
 | AD-28 | Sessions use random tokens checked in the database, not signed ones | The core reads the session on every request anyway. Ending it works at once, and there is no key to protect (API-20) |
+| AD-29 | `aws-sdk-go-v2` is the S3 client in Go | Amazon's official client (Apache-2.0) works with SeaweedFS and with cloud storage. Approved on 28 December 2026 |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 
@@ -720,6 +722,6 @@ The repository already has a skeleton. These points differ from this document an
 
 | Item now | Change | Phase |
 | --- | --- | --- |
-| Compose has only one storage account, the administrator | Add limited accounts for the core and for intelligence | 4 and 5 |
+| Compose has limited storage accounts for the core only | Add one for intelligence | 5 |
 | Payments has no route to the internet | Add an outgoing route for payments only | 21 |
 | Payments has no route to storage or ClamAV, and there is no payment files bucket | Add both routes, the bucket and a limited account | 21 |
