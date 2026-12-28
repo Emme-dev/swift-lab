@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 and DD-15 on 28 December 2026.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -29,7 +29,7 @@ This document sets the reusable design rules for the web app. The PRD decides wh
 ## 1. Principles
 
 1. **Work first.** The next action is the clearest thing on the screen. Staff finish a routine task in 3 taps or fewer.
-2. **Calm and business-like.** Plain surfaces, clear text and few colours. No gradients, glows, emoji labels or decoration.
+2. **Calm and business-like.** Plain surfaces, clear text and few colours. No gradients, glows, emoji labels or decoration. The one exception is the line behind the sign-in pages (DD-15).
 3. **Colour carries meaning.** Colour marks status, the current item or the main action. It is never the only signal.
 4. **Show where things came from.** AI content always shows its source, or says that it is a suggestion.
 5. **Built for a mid-range phone.** Every screen works at 360 px on a slow connection. Laptops get more information, not different rules.
@@ -65,7 +65,7 @@ Every theme change is reviewed in light and dark mode, on a phone and a laptop.
 ### 2.3 Light and dark mode
 
 - The first visit follows the device's light or dark setting.
-- A manual switch offers **System**, **Light** and **Dark**. It is in the user menu, and also on the sign-in and portal pages.
+- A manual switch offers **System**, **Light** and **Dark**. It is in the user menu, and also on the sign-in and portal pages. On the sign-in pages it is one small button that goes through the three.
 - The choice is remembered on that device. "System" keeps following the device if its setting changes.
 - The right theme is applied before the page first appears, so the other one never flashes.
 - Both modes have the same content, layout and features.
@@ -490,7 +490,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 
 | Screen | Pattern |
 | --- | --- |
-| Sign-in | One narrow column. The workspace address first, remembered in the browser. Then email and password, then the code, or a Google or Microsoft button. Never say which part was wrong |
+| Sign-in | Three steps, shown at the top on a phone and in a green side panel on a laptop. The workspace address first, remembered in the browser, then the company name appears. Then email and password, or a Google or Microsoft button, then the code. Never say whether the email or the password was wrong. Say that an account is locked only at the code step (API-28). The design is on the page "Sign-in" of the Pencil file (DD-15) |
 | Task inbox | List of task cards with tabs for "To do" and "Done". Filters for process and status |
 | Record page | Header with state and next actions. Fields and documents in the main column, with the timeline beside it. On phones, the next action comes first, then fields, then the timeline |
 | Record list | Table with saved filters in the URL, and export for users who may do so |
@@ -583,7 +583,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 | Help | One short line under the label, only when needed |
 | Choices | Up to 5: radio buttons. More: a selector. More than 15: add search |
 | Validation | Check when the user leaves a field, and again on submit. Clear the message as soon as it is fixed |
-| Error on submit | Show a summary at the top with links to each field, and move focus to it |
+| Error on submit | Show a summary at the top with links to each field, and move focus to it. A form with one field shows only the message below that field, and moves focus there. After a refused password or code, announce the message and move focus to that field |
 | Submit button | Names the action: "Send quote". It stays enabled, shows progress, and ignores a second press |
 | Saving | Long forms save drafts automatically and say so |
 | Leaving | Warn only if there are changes that have not been saved |
@@ -768,7 +768,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Approved decisions
 
-DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 on 28 December 2026. The document above already uses them.
+DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 and DD-15 on 28 December 2026. The document above already uses them.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
@@ -786,3 +786,4 @@ DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and 
 | DD-12 | Charts | At most three series | The palette has only three suitable colours in each mode |
 | DD-13 | Size of a first page view | At most 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and 350 KB for the other areas, instead of 200 KB | An empty Next.js page is 134 KB, and the Astryx theme, button and text field add 131 KB. The server draws the page before the script arrives, and browsers keep the script after the first visit |
 | DD-14 | App frame | Our own small frame around Astryx's navigation items, buttons and menus, instead of `AppShell` and `SideNav` | With both, every laptop page loads 371 KB of JavaScript, which is over the limits in DD-13. With our own frame it loads 299 KB |
+| DD-15 | Look of the sign-in pages | The Swift Lab logo as drawn, with "Labb", and a lime line behind the page. Screen readers hear "Swift Lab". The device's own font stays, not Inter as in the design | Decided by the product owner on 28 December 2026. Nobody works on these pages, so the line does not distract. A custom font would slow the first page (section 14) |

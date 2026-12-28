@@ -18,6 +18,11 @@ import (
 )
 
 // What a caller may be told. ErrSignInFailed never says which part was wrong.
+// LockedError says that too many attempts were wrong. Only someone whose password was accepted sees it (API-28).
+type LockedError struct{ Remaining time.Duration }
+
+func (e *LockedError) Error() string { return "the account is locked" }
+
 var (
 	ErrSignInFailed    = errors.New("sign-in failed")
 	ErrNotSignedIn     = errors.New("not signed in")
@@ -38,6 +43,7 @@ var (
 	ErrTimeZone        = errors.New("unknown time zone")
 	ErrRequestRunning  = errors.New("the first request with this key is still running")
 	ErrKeyReused       = errors.New("this key was used for another request")
+	ErrNoWorkspace     = errors.New("no active workspace has this address")
 	ErrNoProvider      = errors.New("this way to sign in is not switched on")
 	ErrProviderDown    = errors.New("the provider cannot be used now")
 	ErrCancelled       = errors.New("the person cancelled at the provider")

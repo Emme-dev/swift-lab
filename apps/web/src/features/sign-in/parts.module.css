@@ -1,0 +1,126 @@
+/* A quieter button beside the main one: an outline instead of a fill. */
+.outlined {
+  border: 1px solid var(--color-border-control);
+  background-color: var(--color-background-surface);
+  color: var(--color-text-accent);
+}
+
+.outlined[aria-disabled="true"] {
+  border-color: var(--color-border);
+  color: var(--color-text-disabled);
+}
+
+.plain {
+  color: var(--color-text-accent);
+}
+
+.initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-element);
+  background-color: var(--color-text-primary);
+  color: var(--color-background-body);
+}
+
+.company {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The help below a field belongs to it, so it is closer than the next field. */
+.hinted {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-inline-end: var(--spacing-10);
+}
+
+/* Beside the field, which starts below its label. */
+.eye {
+  position: absolute;
+  inset-block-start: calc(
+    var(--text-label-size) * var(--text-label-leading) + var(--spacing-1)
+  );
+  inset-inline-end: 0;
+}
+
+.digits {
+  position: relative;
+  display: flex;
+  gap: var(--spacing-2);
+}
+
+/* One real field lies over the six boxes, so that pasting, filling in and screen readers work. */
+.digits > input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+
+.digit {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 48px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-element);
+  background-color: var(--color-background-surface);
+  color: var(--color-text-primary);
+}
+
+.digits[data-problem] > .digit {
+  border: 2px solid var(--color-error);
+}
+
+.digits:focus-within > .active {
+  border: 2px solid var(--focus-outline-color);
+  box-shadow: inset 0 0 0 2px var(--swift-lab-highlight);
+}
+
+.digits[data-disabled] > .digit {
+  border: 1px solid var(--color-border);
+  background-color: var(--color-background-body);
+  box-shadow: none;
+}
+
+/* These get the focus only so that screen readers read them. Nobody can press them. */
+.message:focus {
+  outline: none;
+}
+
+.unreachable h1 {
+  font-size: var(--font-size-xl);
+}
+
+.unreachable {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background-color: var(--color-background-surface);
+  text-align: center;
+}
+
+/* On a laptop the page already draws a card. */
+@media (min-width: 1024px) {
+  .unreachable {
+    padding: 0;
+    border: 0;
+  }
+}
+
+.unreachable > svg {
+  width: 32px;
+  color: var(--color-error);
+}

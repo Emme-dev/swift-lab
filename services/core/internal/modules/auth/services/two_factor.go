@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -50,6 +51,7 @@ func (a *Accounts) EnterRecoveryCode(ctx context.Context, token, code, userAgent
 func (a *Accounts) finish(ctx context.Context, token, userAgent string, check func(pgx.Tx, person) (bool, error)) (Outcome, error) {
 	var outcome Outcome
 	refused, locked := false, false
+	var until *time.Time
 	var failed person
 	err := a.inChallenge(ctx, token, func(tx pgx.Tx, user person, tokenID string) error {
 		if user.TotpEnabledAt == nil {
@@ -61,7 +63,7 @@ func (a *Accounts) finish(ctx context.Context, token, userAgent string, check fu
 		}
 		if !accepted {
 			refused, failed = true, user
-			locked, err = a.countFailure(ctx, tx, user)
+			locked, until, err = a.countFailure(ctx, tx, user)
 			return err
 		}
 		if used, err := a.useToken(ctx, tx, user.tenantID, tokenID); err != nil || !used {
@@ -75,6 +77,7 @@ func (a *Accounts) finish(ctx context.Context, token, userAgent string, check fu
 	}
 	if locked {
 		a.sendLocked(ctx, failed.tenantID, failed.ID)
+		return Outcome{}, a.lockedUntil(*until)
 	}
 	if refused {
 		return Outcome{}, ErrSignInFailed
@@ -101,10 +104,17 @@ func (a *Accounts) inChallenge(ctx context.Context, token string, work func(tx p
 			return err
 		}
 		if !user.maySignIn(a.clock.Now()) {
+			if user.Status == active {
+				return a.lockedUntil(*user.LockedUntil)
+			}
 			return ErrSignInFailed
 		}
 		return work(tx, user, found.ID)
 	})
+}
+
+func (a *Accounts) lockedUntil(until time.Time) error {
+	return &LockedError{Remaining: until.Sub(a.clock.Now())}
 }
 
 // Setup is shown once, to add Swift Lab to an authenticator app.

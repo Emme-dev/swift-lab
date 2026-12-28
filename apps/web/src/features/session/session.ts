@@ -4,14 +4,8 @@ import { call, type Schemas } from "@/lib/api-client";
 import { choiceCookies } from "@/lib/choices";
 
 export type Session = Schemas["Session"];
-export type Area = Session["areas"][number];
-
-export const areaPaths: Record<Area, string> = {
-  workspace: "/app",
-  studio: "/studio",
-  portal: "/portal",
-  admin: "/admin",
-};
+// Sign-in uses these too, but not the rest of this file.
+export { areaOf, areaPaths, startArea, type Area } from "./areas";
 
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
@@ -26,21 +20,6 @@ export function useSession(): Session {
   const session = use(SessionContext);
   if (!session) throw new Error("useSession needs SignedIn around it.");
   return session;
-}
-
-export function areaOf(pathname: string): Area | undefined {
-  const first = `/${pathname.split("/")[1] ?? ""}`;
-  return (Object.keys(areaPaths) as Area[]).find(
-    (area) => areaPaths[area] === first,
-  );
-}
-
-/** The area to open first: the last one used on this device, if the person may still open it. */
-export function startArea(
-  areas: readonly Area[],
-  last: string | undefined,
-): Area | undefined {
-  return areas.find((area) => area === last) ?? areas[0];
 }
 
 /** Ends the session. A full page load then clears everything the page still holds. */

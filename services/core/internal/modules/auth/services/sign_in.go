@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +24,25 @@ type Outcome struct {
 
 // Tokens are a session's two secrets. Only the browser keeps them.
 type Tokens struct{ Access, Refresh string }
+
+// CompanyName shows whose workspace has this address, before anyone signs in (API-27).
+func (a *Accounts) CompanyName(ctx context.Context, address string) (name string, err error) {
+	tenantID, found, err := a.database.FindTenant(ctx, strings.ToLower(strings.TrimSpace(address)))
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", ErrNoWorkspace
+	}
+	err = a.database.InTenant(ctx, tenantID, func(tx pgx.Tx) (err error) {
+		name, err = db.New(tx).GetTenantName(ctx, tenantID.String())
+		return err
+	})
+	if err != nil {
+		return "", fmt.Errorf("read company name: %w", err)
+	}
+	return name, nil
+}
 
 // SignIn checks a password. An unknown workspace, an unknown email, a wrong password and a locked
 // account do the same slow work and give the same error.
@@ -69,7 +89,7 @@ func (a *Accounts) SignIn(ctx context.Context, workspace, email, password, userA
 		}
 		if !matches {
 			refused = true
-			locked, err = a.countFailure(ctx, tx, person)
+			locked, _, err = a.countFailure(ctx, tx, person)
 			return err
 		}
 		outcome, err = a.advance(ctx, tx, person, userAgent)
@@ -88,22 +108,22 @@ func (a *Accounts) SignIn(ctx context.Context, workspace, email, password, userA
 }
 
 // countFailure must be saved, so the caller may not undo its transaction afterwards.
-func (a *Accounts) countFailure(ctx context.Context, tx pgx.Tx, user person) (locked bool, err error) {
+func (a *Accounts) countFailure(ctx context.Context, tx pgx.Tx, user person) (locked bool, until *time.Time, err error) {
 	now := a.clock.Now()
 	failures, until, locked := domain.AddFailure(user.FailedSignIns, user.LockedUntil, now)
 	err = db.New(tx).SetSignInFailures(ctx, db.SetSignInFailuresParams{
 		TenantID: user.tenantID.String(), ID: user.ID, FailedSignIns: failures, LockedUntil: until, At: now,
 	})
 	if err != nil {
-		return false, fmt.Errorf("count failure: %w", err)
+		return false, nil, fmt.Errorf("count failure: %w", err)
 	}
 	if err := a.record(ctx, tx, user.tenantID, nil, schema.User, user.userID, "sign_in_failed"); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if locked {
 		err = a.record(ctx, tx, user.tenantID, nil, schema.User, user.userID, "locked")
 	}
-	return locked, err
+	return locked, until, err
 }
 
 // sendLocked tells the person, once the lock is saved.

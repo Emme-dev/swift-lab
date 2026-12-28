@@ -15,7 +15,8 @@ import { checkNewPassword, PasswordField } from "./password-field";
 import type { ReturnProblem } from "./problems";
 import { ProviderButtons, useProviders } from "./provider-buttons";
 import { ReturnNotice } from "./return-notice";
-import { SecondStep, StepHeading, type SignInStatus } from "./second-step";
+import { StepHeading, SubmitButton } from "./parts";
+import { SecondStep, type SignInStatus } from "./second-step";
 import { useAddressToken } from "./use-address-token";
 
 export function Invitation({ problem }: Readonly<{ problem?: ReturnProblem }>) {
@@ -59,7 +60,7 @@ function OpenInvitation({ token }: Readonly<{ token: string }>) {
     return (
       <SecondStep
         status={status}
-        onDone={() => router.replace("/")}
+        onDone={async () => router.replace("/")}
         onStartAgain={() => router.push("/sign-in")}
       />
     );
@@ -118,7 +119,7 @@ function AcceptForm({
   );
   const { invitation } = messages;
   return (
-    <VStack gap={6}>
+    <VStack gap={4}>
       <StepHeading
         title={fill(invitation.title, { company: companyName })}
         text={fill(
@@ -130,24 +131,26 @@ function AcceptForm({
         <TextInput
           {...field("name")}
           label={invitation.name}
+          statusVariant="detached"
           autoComplete="name"
         />
         <PasswordField
           {...field("password")}
           label={messages.signIn.password}
-          description={messages.password.help}
+          hint={messages.password.help}
           autoComplete="new-password"
         />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
+        <SubmitButton
           label={invitation.submit}
-          isLoading={isSending}
+          busyLabel={invitation.joining}
+          isBusy={isSending}
         />
       </Form>
-      <ProviderButtons providers={providers} start={{ invitation: token }} />
+      <ProviderButtons
+        providers={providers}
+        labels={invitation}
+        start={{ invitation: token }}
+      />
     </VStack>
   );
 }

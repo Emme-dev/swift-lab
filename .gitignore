@@ -46,3 +46,5 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+docs/source/swiftLab.pen

@@ -5,28 +5,37 @@ import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VStack } from "@astryxdesign/core/Stack";
-import { Heading, Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { Text } from "@astryxdesign/core/Text";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, type Schemas } from "@/lib/api-client";
+import { ApiError, call, type Schemas } from "@/lib/api-client";
 import { FailureNotice, Form, useForm } from "@/lib/form";
 import { messages } from "@/lib/messages";
+import {
+  CodeInput,
+  HintedInput,
+  OutlinedButton,
+  PlainButton,
+  StepHeading,
+  SubmitButton,
+} from "./parts";
 import { QrCode } from "./qr-code";
 
 export type SignInStatus = Schemas["SignInResult"]["status"];
 
 const checkCode = (value: string) =>
   /^\d{6}$/.test(value) ? undefined : messages.code.invalid;
-const digitsOnly = (value: string) => value.replace(/\D/g, "").slice(0, 6);
 
 /** Everything between the password and being signed in: a code, or setting one up. */
 export function SecondStep({
   status,
   onDone,
   onStartAgain,
+  onRecovery,
 }: Readonly<{
   status: Exclude<SignInStatus, "signed_in">;
-  onDone: () => void;
+  onDone: () => Promise<void>;
+  /** Says whether a recovery code is asked for instead of a one-time code. */
+  onRecovery?: (isRecovery: boolean) => void;
   onStartAgain: () => void;
 }>) {
   const [step, setStep] = useState<"code" | "recovery" | "setup">(
@@ -36,39 +45,44 @@ export function SecondStep({
   if (recoveryCodes)
     return <RecoveryCodes codes={recoveryCodes} onDone={onDone} />;
 
-  const next = (result: { status: SignInStatus }) => {
-    if (result.status === "signed_in") onDone();
+  const next = async (result: { status: SignInStatus }) => {
+    if (result.status === "signed_in") await onDone();
     else
       setStep(result.status === "two_factor_setup_required" ? "setup" : "code");
   };
+  const askFor = (kind: "code" | "recovery") => {
+    setStep(kind);
+    onRecovery?.(kind === "recovery");
+  };
   return (
-    <VStack gap={6}>
+    <VStack gap={4}>
       {step === "code" && (
-        <CodeForm next={next} onRecovery={() => setStep("recovery")} />
+        <CodeForm next={next} onRecovery={() => askFor("recovery")} />
       )}
       {step === "recovery" && (
-        <RecoveryForm next={next} onPhone={() => setStep("code")} />
+        <RecoveryForm next={next} onPhone={() => askFor("code")} />
       )}
       {step === "setup" && <SetupForm onConfirmed={setRecoveryCodes} />}
-      <VStack gap={1}>
-        <Text type="supporting" color="secondary">
-          {messages.signIn.startAgainHint}
-        </Text>
-        <Button
-          variant="ghost"
+      {step !== "recovery" && (
+        <PlainButton
+          width="100%"
           label={messages.signIn.startAgain}
           onClick={onStartAgain}
         />
-      </VStack>
+      )}
     </VStack>
   );
 }
+
+/** The core counts every attempt, so after too many there is nothing to try for a while. */
+const isLocked = (failure: unknown) =>
+  failure instanceof ApiError && failure.status === 429;
 
 function CodeForm({
   next,
   onRecovery,
 }: Readonly<{
-  next: (result: Schemas["SignInResult"]) => void;
+  next: (result: Schemas["SignInResult"]) => Promise<void>;
   onRecovery: () => void;
 }>) {
   const { form, field, isSending } = useForm(
@@ -76,38 +90,31 @@ function CodeForm({
     { code: checkCode },
     async (body) => next(await call("post", "/auth/two-factor", { body })),
   );
+  const code = field("code");
+  const locked = isLocked(form.failure);
   return (
     <>
       <StepHeading title={messages.code.title} text={messages.code.text} />
-      <Form {...form}>
-        <CodeInput {...field("code")} />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
+      <Form {...form} focusAfterFailure={locked ? undefined : code.id}>
+        <CodeInput
+          {...code}
+          value={locked ? "" : code.value}
+          hasProblem={!!form.failure && !locked}
+          isDisabled={isSending || locked}
+        />
+        <SubmitButton
           label={messages.code.submit}
-          isLoading={isSending}
+          busyLabel={messages.signIn.checking}
+          isBusy={isSending}
+          isDisabled={locked}
         />
       </Form>
-      <Button label={messages.code.useRecovery} onClick={onRecovery} />
+      <OutlinedButton
+        label={messages.code.useRecovery}
+        isDisabled={isSending || locked}
+        onClick={onRecovery}
+      />
     </>
-  );
-}
-
-function CodeInput({
-  onChange,
-  ...field
-}: Readonly<ReturnType<ReturnType<typeof useForm>["field"]>>) {
-  return (
-    <TextInput
-      {...field}
-      label={messages.code.label}
-      onChange={(value) => onChange(digitsOnly(value))}
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      hasAutoFocus
-    />
   );
 }
 
@@ -115,7 +122,7 @@ function RecoveryForm({
   next,
   onPhone,
 }: Readonly<{
-  next: (result: Schemas["SignInResult"]) => void;
+  next: (result: Schemas["SignInResult"]) => Promise<void>;
   onPhone: () => void;
 }>) {
   const { form, field, isSending } = useForm(
@@ -133,32 +140,42 @@ function RecoveryForm({
         }),
       ),
   );
+  const code = field("recoveryCode");
+  const locked = isLocked(form.failure);
   return (
     <>
       <StepHeading
         title={messages.code.recoveryTitle}
         text={messages.code.recoveryText}
       />
-      <Form {...form}>
-        <TextInput
-          {...field("recoveryCode")}
+      <Form {...form} focusAfterFailure={locked ? undefined : code.id}>
+        <HintedInput
+          {...code}
           label={messages.code.recoveryLabel}
+          hint={messages.code.recoveryHint}
+          placeholder={messages.code.recoveryExample}
           autoComplete="off"
           autoCapitalize="none"
           hasAutoCorrect={false}
           hasSpellCheck={false}
           hasAutoFocus
+          isDisabled={isSending || locked}
         />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
-          label={messages.code.recoverySubmit}
-          isLoading={isSending}
+        <SubmitButton
+          label={messages.code.submit}
+          busyLabel={messages.signIn.checking}
+          isBusy={isSending}
+          isDisabled={locked}
         />
       </Form>
-      <Button label={messages.code.usePhone} onClick={onPhone} />
+      <OutlinedButton
+        label={messages.code.usePhone}
+        isDisabled={isSending || locked}
+        onClick={onPhone}
+      />
+      <Text type="supporting" color="secondary">
+        {messages.code.recoveryLost}
+      </Text>
     </>
   );
 }
@@ -215,14 +232,11 @@ function SetupForm({
             </Text>
           </VStack>
           <Form {...form}>
-            <CodeInput {...field("code")} />
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              width="100%"
+            <CodeInput {...field("code")} isDisabled={isSending} />
+            <SubmitButton
               label={messages.setup.submit}
-              isLoading={isSending}
+              busyLabel={messages.signIn.checking}
+              isBusy={isSending}
             />
           </Form>
         </>
@@ -234,7 +248,7 @@ function SetupForm({
 function RecoveryCodes({
   codes,
   onDone,
-}: Readonly<{ codes: readonly string[]; onDone: () => void }>) {
+}: Readonly<{ codes: readonly string[]; onDone: () => Promise<void> }>) {
   const [isSaved, setIsSaved] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
   const [copy, setCopy] = useState<"copied" | "failed">();
@@ -291,21 +305,8 @@ function RecoveryCodes({
         variant="primary"
         size="lg"
         label={messages.continue}
-        onClick={() => (isSaved ? onDone() : setIsMissing(true))}
+        clickAction={() => (isSaved ? onDone() : setIsMissing(true))}
       />
-    </VStack>
-  );
-}
-
-/** Moves the focus to the new step, so that screen readers read it. */
-export function StepHeading({
-  title,
-  text,
-}: Readonly<{ title: string; text?: string }>) {
-  return (
-    <VStack gap={2}>
-      <Heading level={1}>{title}</Heading>
-      {text && <Text color="secondary">{text}</Text>}
     </VStack>
   );
 }

@@ -1,14 +1,16 @@
 "use client";
 
-import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { VStack } from "@astryxdesign/core/Stack";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/api-client";
 import { FailureNotice } from "@/lib/form";
+import { GoogleIcon, MicrosoftIcon } from "@/lib/icons";
 import { messages } from "@/lib/messages";
+import { OutlinedButton } from "./parts";
 
 type Provider = "google" | "microsoft";
+const icons = { google: <GoogleIcon />, microsoft: <MicrosoftIcon /> };
 
 export function useProviders(): readonly Provider[] {
   const [providers, setProviders] = useState<readonly Provider[]>([]);
@@ -26,9 +28,13 @@ export function useProviders(): readonly Provider[] {
 
 export function ProviderButtons({
   providers,
+  labels,
+  isDisabled,
   start,
 }: Readonly<{
   providers: readonly Provider[];
+  labels: Record<Provider, string>;
+  isDisabled?: boolean;
   start: { workspace: string; returnPath?: string } | { invitation: string };
 }>) {
   const [failure, setFailure] = useState<unknown>();
@@ -55,13 +61,13 @@ export function ProviderButtons({
     <VStack gap={4}>
       <Divider label={messages.signIn.or} />
       {!!failure && <FailureNotice error={failure} />}
-      <VStack gap={2}>
+      <VStack gap={4}>
         {providers.map((provider) => (
-          <Button
+          <OutlinedButton
             key={provider}
-            label={messages.signIn[provider]}
-            width="100%"
-            size="lg"
+            label={labels[provider]}
+            icon={icons[provider]}
+            isDisabled={isDisabled}
             clickAction={() => open(provider)}
           />
         ))}

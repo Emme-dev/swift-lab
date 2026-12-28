@@ -15,7 +15,7 @@ let adminSecret = "";
 let recoveryCode = "";
 
 async function enterAccount(page: Page, email: string): Promise<void> {
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
@@ -69,9 +69,11 @@ test("the first admin accepts the invitation and sets up two-factor sign-in", as
 
   await page.getByLabel("6-digit code").fill("12");
   await page.getByRole("button", { name: "Turn on" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Enter the 6 digits",
-  );
+  // The only field of a form says itself what is wrong.
+  await expect(
+    page.locator("main").getByText("Enter the 6 digits").first(),
+  ).toBeVisible();
+  await expect(page.getByLabel("6-digit code")).toBeFocused();
   await page.getByLabel("6-digit code").fill(await oneTimeCode(adminSecret));
   await page.getByRole("button", { name: "Turn on" }).click();
 
@@ -102,24 +104,28 @@ test("a used invitation is refused", async ({ page }, info) => {
 test("the admin signs in, invites a colleague, and signs out", async ({
   page,
 }, info) => {
-  const { workspace, admin, colleague } = people(info);
+  const { workspace, company, admin, colleague } = people(info);
   const isPhone = info.project.name === "phone";
   await page.goto("/admin");
   await expect(page).toHaveURL("/sign-in?returnPath=%2Fadmin");
   await expectGoodScreen(page);
   await page.getByLabel("Workspace address").fill(workspace);
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText(company)).toBeVisible();
+  await expect(page.getByLabel("Email address")).toBeFocused();
   await expectGoodScreen(page);
 
   await enterAccount(page, admin);
   await expect(
-    page.getByRole("heading", { name: "Enter your code" }),
+    page.getByRole("heading", { name: "Enter your 6-digit code" }),
   ).toBeVisible();
+  await expect(page.getByLabel("6-digit code")).toBeFocused();
   await expectGoodScreen(page);
-  await page.getByRole("button", { name: "I do not have my phone" }).click();
+  await page.getByRole("button", { name: "Use a recovery code" }).click();
+  await expect(page.getByLabel("Recovery code")).toBeFocused();
   await expectGoodScreen(page);
   await page.getByLabel("Recovery code").fill(recoveryCode);
-  await page.getByRole("button", { name: "Use recovery code" }).click();
+  await page.getByRole("button", { name: "Verify code" }).click();
 
   await expect(page).toHaveURL("/admin");
   await expect(
@@ -207,21 +213,46 @@ test("a colleague without the role cannot open the admin area", async ({
   expect(status).toBe(403);
 });
 
-test("sign-in never says which part was wrong", async ({ page }, info) => {
+test("an unknown workspace is refused, and a known one is remembered", async ({
+  page,
+}, info) => {
+  const { workspace, company } = people(info);
+  await page.goto("/sign-in");
+  const address = page.getByLabel("Workspace address");
+  await address.fill("synthetic-unknown");
+  await address.press("Enter");
+  await expect(
+    page.locator("main").getByText("Check the workspace address").first(),
+  ).toBeVisible();
+  await expect(address).toBeFocused();
+  await expectGoodScreen(page);
+
+  await address.fill(` ${workspace.toUpperCase()} `);
+  await address.press("Enter");
+  await expect(page.getByText(company)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(company)).toBeVisible();
+  await page.getByRole("button", { name: "Change workspace" }).click();
+  await expect(address).toBeFocused();
+});
+
+test("a wrong password and an unknown email look the same", async ({
+  page,
+}, info) => {
   const { workspace, colleague } = people(info);
+  await page.goto("/sign-in");
+  await page.getByLabel("Workspace address").fill(workspace);
+  await page.getByRole("button", { name: "Continue" }).click();
   const seen = new Set<string>();
-  for (const [address, email] of [
-    [workspace, colleague],
-    [workspace, "nobody@example.test"],
-    ["synthetic-unknown", colleague],
-  ]) {
-    await page.context().clearCookies();
-    await page.goto("/sign-in");
-    await page.getByLabel("Workspace address").fill(address);
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password", { exact: true }).fill("wrong password 1");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const password = page.getByLabel("Password", { exact: true });
+  for (const email of [colleague, "nobody@example.test"]) {
+    await page.getByLabel("Email address").fill(email);
+    await password.fill("wrong password 1");
+    await password.press("Enter");
+    // The email stays, and only the password has to be typed again.
+    await expect(password).toHaveValue("");
+    await expect(password).toBeFocused();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
     seen.add(await page.getByRole("main").getByRole("alert").innerText());
   }
   expect([...seen]).toHaveLength(1);
@@ -234,7 +265,7 @@ test("a forgotten password can be replaced", async ({ page }, info) => {
   await page.goto("/forgot-password");
   await expectGoodScreen(page);
   await page.getByLabel("Workspace address").fill(workspace);
-  await page.getByLabel("Email").fill(colleague);
+  await page.getByLabel("Email address").fill(colleague);
   await page.getByRole("button", { name: "Send link" }).click();
   await expect(
     page.getByRole("heading", { name: "Check your email" }),

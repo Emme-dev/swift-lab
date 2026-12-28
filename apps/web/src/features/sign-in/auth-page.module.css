@@ -1,4 +1,259 @@
+/* The sizes come from the approved sign-in design (docs/DESIGN.md DD-15). Colours are theme values. */
+.page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow: clip;
+  /* Fields and buttons are as high as on a phone, and an error is written in its own colour. */
+  --size-element-md: 44px;
+  --size-element-lg: 44px;
+  --color-on-error-muted: var(--color-error);
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The message below a field is plain text here, without a box of its own. */
+.content :global(.astryx-field-status) {
+  padding: 0;
+  background-color: transparent;
+}
+
+.phoneLines {
+  opacity: 0.28;
+}
+
+:global([data-theme="dark"]) .phoneLines {
+  opacity: 0.2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .phoneLines {
+    opacity: 0.2;
+  }
+}
+
+.line {
+  stroke: var(--swift-lab-highlight);
+}
+
+.gap {
+  stroke: var(--color-background-body);
+}
+
 .header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding-inline: var(--spacing-4) var(--spacing-1);
+  border-block-end: 1px solid var(--color-border);
+  background-color: var(--color-background-surface);
+}
+
+.logo {
+  position: relative;
+  flex: none;
+  width: 172px;
+  aspect-ratio: 1033 / 192;
+  forced-color-adjust: none;
+}
+
+.logo > span {
+  position: absolute;
+  inset: 0;
+  mask: var(--shape) 0 0 / 100% 100% no-repeat;
+}
+
+.tile {
+  --shape: url("./logo/tile.svg");
+  background-color: var(--swift-lab-highlight);
+}
+
+.swift {
+  --shape: url("./logo/swift.svg");
+  background-color: var(--color-text-primary);
+}
+
+.labb {
+  --shape: url("./logo/labb.svg");
+  background-color: var(--color-accent);
+}
+
+.steps {
+  display: none;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 432px;
+  margin-inline: auto;
+}
+
+.progress {
+  display: grid;
+  gap: var(--spacing-2);
+  padding: var(--spacing-4) var(--spacing-4) 0;
+}
+
+.bars {
+  display: flex;
+  gap: var(--spacing-1);
+}
+
+.bars > span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-border);
+}
+
+.bars > .reached {
+  background-color: var(--color-accent);
+}
+
+.content {
   padding: var(--spacing-4);
-  background-color: var(--swift-lab-navigation);
+}
+
+.help {
+  margin-block-start: auto;
+  padding: var(--spacing-4);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .page {
+    flex-direction: row;
+  }
+
+  .phoneLines,
+  .progress {
+    display: none;
+  }
+
+  .header {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: var(--spacing-12);
+    width: 400px;
+    padding: var(--spacing-12);
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--color-border);
+    background-color: var(--swift-lab-navigation);
+  }
+
+  .logo {
+    width: 258px;
+  }
+
+  .swift {
+    background-color: var(--color-on-dark);
+  }
+
+  .labb {
+    background-color: var(--swift-lab-highlight);
+  }
+
+  .theme {
+    position: absolute;
+    inset-block-start: var(--spacing-6);
+    inset-inline-end: var(--spacing-6);
+  }
+
+  .steps {
+    display: grid;
+    gap: var(--spacing-2);
+    margin: 0;
+    padding: 0;
+    color: var(--color-on-dark);
+    list-style: none;
+  }
+
+  .main {
+    justify-content: center;
+    max-width: 512px;
+    padding: var(--spacing-6);
+  }
+
+  .content {
+    padding: var(--spacing-8);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-container);
+    background-color: var(--color-background-surface);
+  }
+
+  .help {
+    margin-block-start: var(--spacing-2);
+  }
+}
+
+@media (max-width: 1023px) {
+  .laptopLines {
+    display: none;
+  }
+}
+
+.step {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+/* The line to the next step. */
+.step:not(:last-child)::after {
+  position: absolute;
+  inset-block-start: 40px;
+  inset-inline-start: 15px;
+  width: 2px;
+  height: 32px;
+  background-color: var(--color-on-dark);
+  content: "";
+}
+
+.step:not(:last-child) {
+  position: relative;
+  min-height: 72px;
+}
+
+.marker {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-on-dark);
+  border-radius: var(--radius-full);
+}
+
+.marker > svg {
+  width: 16px;
+}
+
+.done > .marker {
+  border-color: var(--swift-lab-highlight);
+  color: var(--swift-lab-highlight);
+}
+
+.current > .marker {
+  border-color: var(--swift-lab-highlight);
+  background-color: var(--swift-lab-highlight);
+  color: var(--color-on-light);
+}
+
+.detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

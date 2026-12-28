@@ -317,6 +317,35 @@ func TestWrongRequestsAreRefused(t *testing.T) {
 	}
 }
 
+func TestLockoutIsShownOnlyAtTheCodeStep(t *testing.T) {
+	c := newClient(t)
+	c.addPerson("person@example.test", "tenant_admin")
+	expect[api.SignInResult](c, c.send("POST", "/auth/sign-in", c.details("person@example.test", password)), 200)
+	c.inTenant(func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), "UPDATE core.users SET locked_until = now() + interval '90 seconds'")
+		return err
+	})
+	response := c.send("POST", "/auth/two-factor", fields{"code": "123456"})
+	answer := c.fails(response, 429, "account_locked")
+	if answer.Message != "Too many attempts. Try again in 2 minutes." || response.Header.Get("Retry-After") == "" {
+		t.Errorf("answer = %+v, headers = %v", answer, response.Header)
+	}
+	c.fails(c.send("POST", "/auth/two-factor/recovery", fields{"recoveryCode": "AAAA-AAAA-AAAA-AAAA"}), 429, "account_locked")
+	c.fails(c.send("POST", "/auth/sign-in", c.details("person@example.test", password)), 401, "sign_in_failed")
+}
+
+func TestCompanyNameOverHTTP(t *testing.T) {
+	c := newClient(t)
+	found := expect[struct{ CompanyName string }](c, c.send("GET", "/auth/workspaces/"+c.address, nil), 200)
+	if found.CompanyName == "" {
+		t.Error("no company name")
+	}
+	for range 59 {
+		c.fails(c.send("GET", "/auth/workspaces/synthetic-nowhere", nil), 404, "not_found")
+	}
+	c.fails(c.send("GET", "/auth/workspaces/"+c.address, nil), 429, "rate_limited")
+}
+
 func TestTwoFactorOverHTTP(t *testing.T) {
 	c := newClient(t)
 	c.addPerson("admin@example.test", "tenant_admin")

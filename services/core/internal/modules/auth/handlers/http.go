@@ -3,7 +3,9 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -47,6 +49,7 @@ func New(accounts *services.Accounts, limiter ports.Limiter, addresses platform.
 func (h *Handlers) Register(router chi.Router) {
 	for address, handle := range map[string]func(http.ResponseWriter, *http.Request) error{
 		"POST /auth/sign-in":                    h.signIn,
+		"GET /auth/workspaces/{address}":        h.workspace,
 		"GET /auth/providers":                   h.providers,
 		"POST /auth/{provider}/start":           h.startAtProvider,
 		"GET /auth/{provider}/callback":         h.finishAtProvider,
@@ -73,6 +76,10 @@ func (h *Handlers) Register(router chi.Router) {
 
 // explain gives known errors their answer. Others stay as they are and become a 500.
 func explain(err error) error {
+	var locked *services.LockedError
+	if errors.As(err, &locked) {
+		return lockedProblem(locked.Remaining)
+	}
 	for known, problem := range map[error]*platform.Problem{
 		services.ErrSignInFailed: {Status: http.StatusUnauthorized, Code: "sign_in_failed",
 			Message: "Sign-in failed. Check what you entered and try again. After ten failed attempts an account is locked for 15 minutes."},
@@ -89,7 +96,9 @@ func explain(err error) error {
 			Message: "Set up two-factor sign-in first."},
 		services.ErrNoSuchUser: platform.NotFound(),
 		services.ErrNoProvider: platform.NotFound(),
-		services.ErrCancelled:  {Status: http.StatusUnauthorized, Code: "sign_in_cancelled", Message: "Sign-in was cancelled."},
+		services.ErrNoWorkspace: {Status: http.StatusNotFound, Code: "not_found",
+			Message: "Check the workspace address and try again. Your admin can tell you the right one."},
+		services.ErrCancelled: {Status: http.StatusUnauthorized, Code: "sign_in_cancelled", Message: "Sign-in was cancelled."},
 		services.ErrIdentityTaken: platform.Conflict("already_exists",
 			"Someone in this workspace already uses this account."),
 		services.ErrProviderDown: {Status: http.StatusServiceUnavailable, Code: "dependency_unavailable", RetryAfter: time.Minute,
@@ -117,6 +126,18 @@ func explain(err error) error {
 	return err
 }
 
+func lockedProblem(remaining time.Duration) *platform.Problem {
+	minutes := int(math.Ceil(remaining.Minutes()))
+	unit := "minutes"
+	if minutes == 1 {
+		unit = "minute"
+	}
+	return &platform.Problem{
+		Status: http.StatusTooManyRequests, Code: "account_locked", RetryAfter: remaining,
+		Message: fmt.Sprintf("Too many attempts. Try again in %d %s.", minutes, unit),
+	}
+}
+
 // Limits (docs/API.md section 20).
 func (h *Handlers) byAddress(r *http.Request) platform.Limit {
 	return platform.Limit{Key: "sign-in/address/" + h.addresses.Of(r), Uses: 60, Window: quarter}
@@ -138,6 +159,18 @@ func checkAccount(workspace, email string) error {
 	if _, err := domain.NormalizeEmail(email); err != nil {
 		return platform.Invalid("email", "invalid", "Enter a valid email address.")
 	}
+	return nil
+}
+
+func (h *Handlers) workspace(w http.ResponseWriter, r *http.Request) error {
+	if err := h.limit(w, r, h.byAddress(r)); err != nil {
+		return err
+	}
+	name, err := h.accounts.CompanyName(r.Context(), chi.URLParam(r, "address"))
+	if err != nil {
+		return err
+	}
+	platform.Answer(w, r, h.logger, http.StatusOK, map[string]string{"companyName": name})
 	return nil
 }
 

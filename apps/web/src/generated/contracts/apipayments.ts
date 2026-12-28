@@ -452,7 +452,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Too many requests */
+        /** @description Too many requests, or an account locked after ten failed attempts */
         RateLimited: {
             headers: {
                 /** @description Reference code for support. */

@@ -399,6 +399,13 @@ func TestWrongCodesCountTogetherWithWrongPasswords(t *testing.T) {
 		w.refused("wrong password", err, services.ErrSignInFailed)
 	}
 	challenged := w.signIn("admin@example.test") // Does not start the count again.
+	locked := func(what string, err error) {
+		t.Helper()
+		var lock *services.LockedError
+		if !errors.As(err, &lock) || lock.Remaining.Round(time.Second) != 15*time.Minute {
+			t.Errorf("%s: error = %v", what, err)
+		}
+	}
 	for i := range 5 {
 		var err error
 		if i%2 == 0 {
@@ -406,10 +413,34 @@ func TestWrongCodesCountTogetherWithWrongPasswords(t *testing.T) {
 		} else {
 			_, err = w.accounts.EnterRecoveryCode(w.ctx, challenged.Challenge, "AAAA-AAAA-AAAA-AAAA", agent)
 		}
-		w.refused("wrong code", err, services.ErrSignInFailed)
+		if i < 4 {
+			w.refused("wrong code", err, services.ErrSignInFailed)
+		} else {
+			locked("tenth failure", err)
+		}
 	}
 	_, err := w.accounts.EnterCode(w.ctx, challenged.Challenge, w.code(secret), agent)
-	w.refused("right code while locked", err, services.ErrSignInFailed)
+	locked("right code while locked", err)
+	_, err = w.accounts.SignIn(w.ctx, w.address, "admin@example.test", password, agent)
+	w.refused("right password while locked", err, services.ErrSignInFailed) // This step never says so.
+
+	w.run("UPDATE core.users SET status = 'deactivated'")
+	_, err = w.accounts.EnterCode(w.ctx, challenged.Challenge, w.code(secret), agent)
+	w.refused("deactivated while locked", err, services.ErrSignInFailed)
+}
+
+func TestCompanyNameBeforeSignIn(t *testing.T) {
+	w := newWorld(t)
+	for _, address := range []string{w.address, " " + strings.ToUpper(w.address)} {
+		if name, err := w.accounts.CompanyName(w.ctx, address); err != nil || name != "SYNTHETIC Foods" {
+			t.Errorf("%q: %q, %v", address, name, err)
+		}
+	}
+	_, err := w.accounts.CompanyName(w.ctx, "synthetic-nowhere")
+	w.refused("unknown workspace", err, services.ErrNoWorkspace)
+	w.run("UPDATE core.tenants SET status = 'suspended'")
+	_, err = w.accounts.CompanyName(w.ctx, w.address)
+	w.refused("suspended workspace", err, services.ErrNoWorkspace)
 }
 
 func TestSessionsEnd(t *testing.T) {

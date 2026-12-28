@@ -163,3 +163,22 @@ export async function pretendSignedIn(
     route.fulfill({ json: session }),
   );
 }
+
+/** Passes the first step without a workspace. */
+export async function enterWorkspace(page: Page, path = "/sign-in") {
+  await page.route("**/api/v1/auth/workspaces/synthetic-any", (route) =>
+    route.fulfill({ json: { companyName: "SYNTHETIC Harmattan Foods" } }),
+  );
+  await page.goto(path);
+  await page.getByLabel("Workspace address").fill("synthetic-any");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("SYNTHETIC Harmattan Foods")).toBeVisible();
+}
+
+/** The answer of the core to a request that it refuses. */
+export const refusal = (code: string, message: string) => ({
+  code,
+  message,
+  details: [],
+  requestId: "0f8b1c1e-6f0e-4b0e-9d55-2f6f0c0d9a11",
+});

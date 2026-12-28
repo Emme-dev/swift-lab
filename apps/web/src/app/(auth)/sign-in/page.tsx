@@ -14,6 +14,7 @@ export default async function SignInPage({
 }: Readonly<{ searchParams: Search }>) {
   const search = await searchParams;
   const next = one(search.next);
+  const saved = await cookies();
   const returnPath = ownPath(one(search.returnPath));
   const notice =
     search.changed === "password"
@@ -22,8 +23,9 @@ export default async function SignInPage({
   return (
     <SignIn
       rememberedWorkspace={toWorkspace(
-        (await cookies()).get(choiceCookies.workspace)?.value,
+        saved.get(choiceCookies.workspace)?.value,
       )}
+      lastArea={saved.get(choiceCookies.area)?.value}
       returnPath={returnPath}
       next={
         next === "two_factor_required" || next === "two_factor_setup_required"

@@ -7,6 +7,7 @@ import { VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -29,7 +30,11 @@ export const required =
 export function useForm<V extends Values>(
   initial: V,
   checks: { [Name in keyof V]?: Check },
-  send: (values: V) => Promise<void>,
+  /** `change` sets a field, such as clearing a password that was refused. */
+  send: (
+    values: V,
+    change: (name: keyof V, value: string) => void,
+  ) => Promise<void>,
 ) {
   const formId = useId();
   const [values, setValues] = useState(initial);
@@ -43,11 +48,13 @@ export function useForm<V extends Values>(
   const isPressing = useRef(false);
 
   const idOf = (name: keyof V) => `${formId}${String(name)}`;
+  const change = (name: keyof V, value: string) =>
+    setValues((old) => ({ ...old, [name]: value }));
   const note = (name: keyof V, problem: string | undefined) =>
     setProblems((old) => ({ ...old, [name]: problem }));
 
-  async function submit(event: FormEvent): Promise<void> {
-    event.preventDefault();
+  async function submit(event?: FormEvent): Promise<void> {
+    event?.preventDefault();
     if (isSendingNow.current) return;
     setFailure(undefined);
     const found: Partial<Record<keyof V, string>> = {};
@@ -63,7 +70,7 @@ export function useForm<V extends Values>(
     isSendingNow.current = true;
     setIsSending(true);
     try {
-      await send(values);
+      await send(values, change);
     } catch (error) {
       const known = error instanceof ApiError ? error.details : [];
       const ofFields = known.filter(
@@ -91,6 +98,7 @@ export function useForm<V extends Values>(
   return {
     values,
     isSending,
+    submit,
     form: {
       onSubmit: submit,
       onPress: () => {
@@ -104,6 +112,7 @@ export function useForm<V extends Values>(
         );
       },
       problems: listed,
+      isSingle: Object.keys(values).length === 1,
       failure,
       submitted,
     },
@@ -114,7 +123,7 @@ export function useForm<V extends Values>(
         value: values[name],
         width: "100%",
         onChange: (value: string) => {
-          setValues((old) => ({ ...old, [name]: value }));
+          change(name, value);
           if (problem) note(name, checks[name]?.(value));
         },
         onBlur: () => {
@@ -140,24 +149,43 @@ export function Form({
   onSubmit,
   onPress,
   problems,
+  isSingle,
   failure,
   submitted,
+  focusAfterFailure,
   children,
 }: Readonly<{
   onSubmit: (event: FormEvent) => Promise<void>;
   onPress: () => void;
   problems: { id: string; message: string }[];
+  /** With one field, its own message is enough, so there is no summary. */
+  isSingle: boolean;
   failure: unknown;
   /** Counts the attempts that failed, so that each one moves the focus to the summary. */
   submitted: number;
+  /** The field to correct after an answer that names none. Without it, the message gets the focus. */
+  focusAfterFailure?: string;
   children: ReactNode;
 }>) {
   const summary = useRef<HTMLElement>(null);
+  const moveFocus = useEffectEvent(() => {
+    const id = failure
+      ? focusAfterFailure
+      : isSingle
+        ? problems[0]?.id
+        : undefined;
+    const field = id ? document.getElementById(id) : null;
+    if (field instanceof HTMLInputElement) {
+      field.focus();
+      field.select();
+    } else summary.current?.focus();
+  });
   useEffect(() => {
-    if (submitted > 0) summary.current?.focus();
+    if (submitted > 0) moveFocus();
   }, [submitted]);
 
-  const hasSummary = submitted > 0 && (problems.length > 0 || !!failure);
+  const hasSummary =
+    submitted > 0 && ((problems.length > 0 && !isSingle) || !!failure);
   return (
     <form
       onSubmit={(event) => void onSubmit(event)}
@@ -234,7 +262,11 @@ export function explain(error: unknown): {
 } {
   if (!(error instanceof ApiError))
     return { message: messages.errors.unexpected };
-  const seconds = error.status === 429 ? error.retryAfterSeconds : undefined;
+  // The message about a locked account already says how long to wait.
+  const seconds =
+    error.status === 429 && error.code !== "account_locked"
+      ? error.retryAfterSeconds
+      : undefined;
   return {
     message: error.message,
     reference: error.status >= 500 ? error.reference : undefined,

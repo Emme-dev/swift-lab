@@ -2,7 +2,6 @@
 
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Link } from "@astryxdesign/core/Link";
 import { VStack } from "@astryxdesign/core/Stack";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useRouter } from "next/navigation";
@@ -11,7 +10,7 @@ import { call } from "@/lib/api-client";
 import { Form, required, useForm } from "@/lib/form";
 import { messages } from "@/lib/messages";
 import { checkNewPassword, PasswordField } from "./password-field";
-import { StepHeading } from "./second-step";
+import { PlainButton, StepHeading, SubmitButton } from "./parts";
 import { useAddressToken } from "./use-address-token";
 
 export function ForgotPassword({
@@ -47,12 +46,13 @@ export function ForgotPassword({
       </VStack>
     );
   return (
-    <VStack gap={6}>
+    <VStack gap={4}>
       <StepHeading title={forgot.title} text={forgot.text} />
       <Form {...form}>
         <TextInput
           {...field("workspace")}
           label={messages.signIn.workspace}
+          statusVariant="detached"
           autoComplete="organization"
           autoCapitalize="none"
           hasAutoCorrect={false}
@@ -62,20 +62,16 @@ export function ForgotPassword({
           {...field("email")}
           type="email"
           label={messages.signIn.email}
+          statusVariant="detached"
           autoComplete="username"
         />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
+        <SubmitButton
           label={forgot.submit}
-          isLoading={isSending}
+          busyLabel={forgot.sending}
+          isBusy={isSending}
         />
       </Form>
-      <Link href="/sign-in" hasUnderline>
-        {forgot.back}
-      </Link>
+      <PlainButton href="/sign-in" width="100%" label={forgot.back} />
     </VStack>
   );
 }
@@ -104,27 +100,26 @@ export function ResetPassword() {
       />
     );
   return (
-    <VStack gap={6}>
+    <VStack gap={4}>
       <StepHeading title={reset.title} text={reset.text} />
       <Form {...form}>
         <PasswordField
           {...field("newPassword")}
           label={reset.newPassword}
-          description={messages.password.help}
+          hint={messages.password.help}
           autoComplete="new-password"
         />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
+        <SubmitButton
           label={reset.submit}
-          isLoading={isSending}
+          busyLabel={reset.saving}
+          isBusy={isSending}
         />
       </Form>
-      <Link href="/forgot-password" hasUnderline>
-        {reset.askAgain}
-      </Link>
+      <PlainButton
+        href="/forgot-password"
+        width="100%"
+        label={reset.askAgain}
+      />
     </VStack>
   );
 }

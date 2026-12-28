@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 and API-28 were added on 28 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -102,6 +102,7 @@ Every error has the same shape:
 | `validation_failed` | 422 | One or more fields are wrong |
 | `not_signed_in`, `session_expired` | 401 | Go to sign-in and keep unsaved input |
 | `sign_in_failed` | 401 | Something entered at sign-in is wrong, or the account is locked. Never says which |
+| `account_locked` | 429 | Too many wrong passwords or codes. Only at the code step, after the password was accepted. `Retry-After` gives the seconds left |
 | `link_not_valid` | 422 | A reset link has expired or was used |
 | `not_allowed` | 403 | The role does not allow it |
 | `segregation_of_duties` | 403 | This person did an earlier step that excludes them |
@@ -234,6 +235,7 @@ All are HTTP-only, secure and limited to this site. The access, refresh and chal
 
 | Endpoint | Phase | Purpose | Who | Request | Response |
 | --- | --- | --- | --- | --- | --- |
+| `GET /auth/workspaces/{address}` | 3 | Show the company name, before sign-in | Public | none | `companyName` |
 | `POST /auth/sign-in` | 3 | Check workspace, email and password | Public | `workspace`, `email`, `password` | `SignInResult` |
 | `POST /auth/two-factor` | 3 | Send the one-time code | Challenge | `code` | `SignInResult` |
 | `POST /auth/two-factor/recovery` | 3 | Use a recovery code instead | Challenge | `recoveryCode` | `SignInResult` |
@@ -264,9 +266,9 @@ Session = {
 }
 ```
 
-- **Workspace first.** The sign-in page asks for the workspace address first and remembers it in the browser. Every account is then looked up inside that workspace only (API-19).
-- **Same answer for everyone.** Sign-in and password reset never reveal whether a workspace or an email exists. An unknown workspace, an unknown email, a wrong password and a locked account give the same message and take similar time. The work of a password reset starts after the answer.
-- **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. Both count together, and only a complete sign-in or a password reset starts the count again. The user is told by email.
+- **Workspace first.** The sign-in page asks for the workspace address first and remembers it in the browser. It then shows the company name, so people see that they are in the right place. Anyone who knows or guesses an address can therefore learn which company uses it (API-27). An unknown and a suspended workspace both give 404. Every account is then looked up inside that workspace only (API-19).
+- **Same answer for everyone.** Sign-in and password reset never reveal whether an email exists. An unknown workspace, an unknown email, a wrong password and a locked account give the same message and take similar time. The work of a password reset starts after the answer.
+- **Lockout.** Ten wrong passwords or codes lock the account for 15 minutes. Both count together, and only a complete sign-in or a password reset starts the count again. The user is told by email. The password step never says that an account is locked. The code step does, with `account_locked` and the time left, because the password was already accepted there (API-28).
 - **Codes.** A one-time code works once. Set-up shows ten recovery codes, once. Each works one time, and only a hash is stored.
 - **New workspaces.** There is no endpoint for this in the MVP (API-2). A Swift Lab operator runs a recorded command with the company name, workspace address, industry, country, data region, monthly token budget, and the admin's name and email. The command accepts only operator IDs from a configured list, and every event it causes holds that ID (API-16). It creates the workspace on the free `pilot` plan and sends the first admin an invitation. The admin accepts it like any other invitation and must set up two-factor sign-in. An invitation that is not accepted expires after 7 days, and the operator can send it again.
 - **Links in email.** An invitation lasts 7 days and a password reset 1 hour. Each works once, and a new one ends the earlier ones. Only a hash is stored. An invitation opens `/invitation#<token>` in the web app: browsers never send the part after `#`, so the token stays out of server logs (API-17).
@@ -991,7 +993,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Live connections | 5 at once | User |
 | Webhooks | 600 a minute | Provider |
 
-- Offices often share one network address, so address limits are looser than account limits. Opening an invitation and setting a new password count towards the sign-in limit of the address.
+- Offices often share one network address, so address limits are looser than account limits. Opening an invitation, setting a new password and looking up a workspace count towards the sign-in limit of the address.
 - The address is the one that connects to the core. A forwarded address is trusted only when `TRUST_FORWARDED_ADDRESS` is on, and then only the last one, which our own forwarding layer wrote (API-22).
 - A tenant that reaches its limit does not slow other tenants.
 - AI use is limited by the token budget, not here.
@@ -1188,5 +1190,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-24 | Deactivating a process owner always works at once. A tenant admin can then give the process a new owner, but cannot rename or edit it. The change is an event | Blocking a leaver must not wait for a handover, and a process must not stay without an owner |
 | API-25 | A Google or Microsoft account is linked only through the person's own invitation, and is found by its ID, never by email address | The email address of a Microsoft account is not proven and can change, so matching it would let someone take over an account |
 | API-26 | Starting at Google or Microsoft is a `POST` that returns the address | A `GET` would put the invitation in a web address, and so in logs and browser history (API-17) |
+| API-27 | `GET /auth/workspaces/{address}` shows the company name of a workspace to anyone. Decided by the product owner on 28 December 2026 | People see that they are signing in to the right company. The accepted risk: someone who tries addresses can learn which companies use Swift Lab. The limit per network address slows this down |
+| API-28 | The code step says that an account is locked and for how long. The password step does not. Decided by the product owner on 28 December 2026 | The person has already entered the right password, so it reveals nothing about which emails exist |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.
