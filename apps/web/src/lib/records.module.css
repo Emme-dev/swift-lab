@@ -1,0 +1,99 @@
+.frame {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background-color: var(--color-background-surface);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+.frame tr {
+  position: relative;
+}
+
+/* The whole row opens the record, and the name stays a real link. */
+.open {
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.frame :is(tbody tr, .row):has(.open:hover) {
+  background-color: var(--color-overlay-hover);
+}
+
+.initials {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background-color: var(--color-background-body);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+}
+
+.table :is(th, td) {
+  padding: var(--spacing-3) var(--spacing-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.table :is(th, td):first-child {
+  padding-inline-start: var(--spacing-4);
+}
+
+.table th {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.table tbody tr {
+  height: 64px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.table .arrow {
+  width: 52px;
+}
+
+.table td:last-child > :only-child {
+  vertical-align: middle;
+}

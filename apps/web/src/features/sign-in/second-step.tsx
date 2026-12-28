@@ -8,16 +8,10 @@ import { VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, call, type Schemas } from "@/lib/api-client";
+import { OutlinedButton, SubmitButton } from "@/lib/buttons";
 import { FailureNotice, Form, useForm } from "@/lib/form";
 import { messages } from "@/lib/messages";
-import {
-  CodeInput,
-  HintedInput,
-  OutlinedButton,
-  PlainButton,
-  StepHeading,
-  SubmitButton,
-} from "./parts";
+import { CodeInput, HintedInput, PlainButton, StepHeading } from "./parts";
 import { QrCode } from "./qr-code";
 
 export type SignInStatus = Schemas["SignInResult"]["status"];

@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 and API-28 were added on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-29 were added on 28 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -389,6 +389,7 @@ Requirements: FR-TEN-04, FR-INT-01 to FR-INT-07 except the deferred ones, FR-PIP
 | --- | --- | --- | --- | --- | --- |
 | `GET /processes` | 3 | List processes by department | Signed in, only those they may see | Filters `departmentId`, `status`, `q` | List of `Process` |
 | `POST /processes` **K** | 3 | Create a process | Owner, Builder | `departmentId`, `name`, `ownerUserId`, `recordPrefix` | 201 `Process` |
+| `GET /processes/owners` | 3 | People who can own a process (API-29) | Owner, Builder, Admin | none | List of `{ id, name }` |
 | `GET /processes/{processId}` | 3 | One process | As in the list | none | `Process` |
 | `PATCH /processes/{processId}` | 3 | Rename or change owner. An admin may only change the owner (API-24) | Owner, Admin | `name?`, `ownerUserId?` | `Process` |
 | `GET /processes/{processId}/roles` | 12 | Process roles and their members | Admin, Owner | none | `[{ id, roleKey, name, isExternal, members }]` |
@@ -1192,5 +1193,6 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-26 | Starting at Google or Microsoft is a `POST` that returns the address | A `GET` would put the invitation in a web address, and so in logs and browser history (API-17) |
 | API-27 | `GET /auth/workspaces/{address}` shows the company name of a workspace to anyone. Decided by the product owner on 28 December 2026 | People see that they are signing in to the right company. The accepted risk: someone who tries addresses can learn which companies use Swift Lab. The limit per network address slows this down |
 | API-28 | The code step says that an account is locked and for how long. The password step does not. Decided by the product owner on 28 December 2026 | The person has already entered the right password, so it reveals nothing about which emails exist |
+| API-29 | `GET /processes/owners` lists the people who can own a process, with only their ID and name. Decided by the product owner on 28 December 2026 | A new process needs an owner, and only admins may list users. Builders and process owners learn nothing else about their colleagues |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

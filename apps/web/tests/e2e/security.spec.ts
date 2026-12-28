@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { pretendSignedIn } from "./helpers";
+import { pretendSignedIn, refusal } from "./helpers";
 
 const PAGES = [
   ...["/sign-in", "/invitation", "/forgot-password", "/reset-password"],
   ...["/app", "/studio", "/portal", "/admin", "/no-such-page"],
+  ...["/admin/departments", "/admin/users/x", "/studio/processes/x"],
 ];
 /** docs/DESIGN.md section 14. */
 const MOST_SCRIPT = {
@@ -13,6 +14,7 @@ const MOST_SCRIPT = {
   "/app": 350_000,
   "/studio": 350_000,
   "/admin": 350_000,
+  "/admin/departments": 350_000,
 };
 
 test("every answer has strict security headers", async ({ request }) => {
@@ -65,6 +67,9 @@ test("the policy blocks foreign scripts and nothing of ours", async ({
   await pretendSignedIn(page, {
     areas: ["workspace", "studio", "portal", "admin"],
   });
+  await page.route("**/api/v1/*/x", (route) =>
+    route.fulfill({ status: 404, json: refusal("not_found", "Not found.") }),
+  );
   for (const path of PAGES) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

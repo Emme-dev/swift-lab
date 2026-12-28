@@ -1,0 +1,43 @@
+.box {
+  position: relative;
+  display: grid;
+}
+
+.box > select {
+  width: 100%;
+  height: var(--size-element-lg);
+  padding-inline: var(--spacing-3) var(--spacing-10);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-element);
+  background-color: var(--color-background-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-base);
+  text-overflow: ellipsis;
+  appearance: none;
+}
+
+.box > select:focus-visible {
+  outline: 2px solid var(--focus-outline-color);
+  outline-offset: 2px;
+}
+
+.box > select[aria-invalid="true"] {
+  border: 2px solid var(--color-error);
+}
+
+.box > :last-child {
+  position: absolute;
+  inset-block-start: calc(50% - 10px);
+  inset-inline-end: var(--spacing-3);
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+
+/* Phones zoom in on a field with smaller text. */
+@media (pointer: coarse) {
+  .box > select {
+    font-size: 16px;
+  }
+}

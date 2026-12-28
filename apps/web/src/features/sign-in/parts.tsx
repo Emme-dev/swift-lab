@@ -2,11 +2,9 @@
 
 import { Button } from "@astryxdesign/core/Button";
 import { Field } from "@astryxdesign/core/Field";
-import { Spinner } from "@astryxdesign/core/Spinner";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { ApiError } from "@/lib/api-client";
 import type { useForm } from "@/lib/form";
@@ -40,43 +38,6 @@ export function StepHeading({
       <Heading level={1}>{title}</Heading>
       {text && <Text color="secondary">{text}</Text>}
     </VStack>
-  );
-}
-
-/** The main button of a form. While it works, it says so instead of only turning. */
-export function SubmitButton({
-  label,
-  busyLabel,
-  isBusy,
-  isDisabled,
-}: Readonly<{
-  label: string;
-  busyLabel: string;
-  isBusy: boolean;
-  isDisabled?: boolean;
-}>) {
-  return (
-    <>
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        width="100%"
-        label={isBusy ? busyLabel : label}
-        icon={isBusy ? <Spinner size="sm" shade="inherit" /> : undefined}
-        aria-busy={isBusy || undefined}
-        isDisabled={isDisabled}
-      />
-      <VisuallyHidden role="status">{isBusy ? busyLabel : ""}</VisuallyHidden>
-    </>
-  );
-}
-
-export function OutlinedButton(
-  props: Readonly<Omit<ComponentProps<typeof Button>, "variant">>,
-) {
-  return (
-    <Button size="lg" width="100%" className={styles.outlined} {...props} />
   );
 }
 

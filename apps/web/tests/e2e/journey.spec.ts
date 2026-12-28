@@ -20,6 +20,30 @@ async function enterAccount(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+/** The row of a table, or of a list on phones. */
+const recordOf = (page: Page, name: string) =>
+  page
+    .getByRole("main")
+    .locator("tr, li")
+    .filter({ has: page.getByRole("link", { name, exact: true }) });
+
+const said = (page: Page, text: string) => page.getByText(text).first();
+
+async function signIn(
+  page: Page,
+  workspace: string,
+  email: string,
+  secret?: string,
+): Promise<void> {
+  await page.goto("/sign-in");
+  await page.getByLabel("Workspace address").fill(workspace);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await enterAccount(page, email);
+  if (!secret) return;
+  await page.getByLabel("6-digit code").fill(await oneTimeCode(secret));
+  await page.getByRole("button", { name: "Verify code" }).click();
+}
+
 async function openMenu(page: Page, isPhone: boolean): Promise<void> {
   await page
     .getByRole("button", { name: isPhone ? "More" : /^Synthetic/ })
@@ -143,26 +167,43 @@ test("the admin signs in, invites a colleague, and signs out", async ({
     "swift-lab-workspace",
   ]);
 
-  const invited = await page.evaluate(
-    async (email) =>
-      (
-        await fetch("/api/v1/users", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": crypto.randomUUID(),
-          },
-          body: JSON.stringify({
-            name: "Synthetic Colleague",
-            email,
-            kind: "staff",
-            roles: [{ role: "staff" }],
-          }),
-        })
-      ).status,
-    colleague,
-  );
-  expect(invited).toBe(201);
+  // A new workspace has one user, who is led to inviting others.
+  await expect(
+    page.getByRole("heading", { name: "You are the only user" }),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+  const open = page.getByRole("button", { name: "Invite user" }).last();
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Invite user" });
+  await expect(dialog).toBeVisible();
+  await expectGoodScreen(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await dialog.getByLabel("Email address").fill(admin);
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  const summary = dialog.getByRole("alert").filter({ hasText: "Check these" });
+  await expect(summary).toBeFocused();
+  await expectGoodScreen(page);
+  await summary
+    .getByRole("link", { name: "Choose at least one role." })
+    .click();
+  await dialog.getByRole("checkbox", { name: /^Staff/ }).check();
+  await dialog.getByLabel("Name", { exact: true }).fill("Synthetic Colleague");
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(
+    dialog.getByText("This person is already a user.").first(),
+  ).toBeVisible();
+  await dialog.getByLabel("Email address").fill(colleague);
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText(`Invitation sent to ${colleague}.`).first(),
+  ).toBeVisible();
+  await expect(recordOf(page, "Synthetic Colleague")).toContainText("Invited");
+  await expectGoodScreen(page);
 
   // An access token lasts 10 minutes. The app renews it without the person noticing.
   const access = (await page.context().cookies()).find(({ name }) =>
@@ -211,6 +252,182 @@ test("a colleague without the role cannot open the admin area", async ({
     async () => (await fetch("/api/v1/users")).status,
   );
   expect(status).toBe(403);
+});
+
+test("the admin manages departments, roles and access", async ({
+  page,
+}, info) => {
+  test.slow(); // Many screens, each checked in both colour modes.
+  const { workspace, admin } = people(info);
+  const main = page.getByRole("main");
+  await signIn(page, workspace, admin, adminSecret);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/admin");
+  await main.getByRole("link", { name: "Departments" }).click();
+  await expect(page).toHaveURL("/admin/departments");
+  await expect(
+    page.getByRole("heading", { name: "No departments yet" }),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+
+  const add = page.getByRole("dialog", { name: "Add department" });
+  for (const name of ["Logistics", "Finance"]) {
+    await page.getByRole("button", { name: "Add department" }).first().click();
+    await add.getByLabel("Department name").fill(name);
+    if (name === "Finance")
+      await add
+        .getByLabel("Owner")
+        .selectOption({ label: `Synthetic Admin (${admin})` });
+    await expectGoodScreen(page);
+    await add.getByRole("button", { name: "Add department" }).click();
+    await expect(add).toBeHidden();
+    await expect(said(page, `${name} is added.`)).toBeVisible();
+  }
+  await expect(recordOf(page, "Finance")).toContainText("Synthetic Admin");
+  await expect(recordOf(page, "Logistics")).toContainText("No owner yet");
+  await expectGoodScreen(page);
+
+  // Two departments cannot have the same name.
+  await recordOf(page, "Finance").getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Finance");
+  await expect(
+    main.getByText("This department has no processes yet."),
+  ).toBeVisible();
+  await main.getByLabel("Department name").fill("Logistics");
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    main.getByText("A department with this name already exists.").first(),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+  await main.getByLabel("Department name").fill("Accounts");
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(said(page, "Changes saved.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Accounts");
+
+  // A manager sees one department or all of them, and the admin says which.
+  await page.goto("/admin?q=colleague");
+  await recordOf(page, "Synthetic Colleague").getByRole("link").click();
+  await main.getByRole("checkbox", { name: /^Manager/ }).check();
+  await main.getByRole("checkbox", { name: /^Process owner/ }).check();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    main.getByText(/^Choose the person's department above/).first(),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+  await main.getByLabel(/^Department/).selectOption({ label: "Logistics" });
+  await expect(
+    main.getByRole("radio", { name: "Only Logistics" }),
+  ).toBeChecked();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(said(page, "Changes saved.")).toBeVisible();
+  await page.reload();
+  await expect(main.getByLabel(/^Department/)).toHaveValue(/./);
+  await expect(
+    main.getByRole("radio", { name: "Only Logistics" }),
+  ).toBeChecked();
+  await expect(
+    main.getByRole("checkbox", { name: /^Process owner/ }),
+  ).toBeChecked();
+  await expectGoodScreen(page);
+
+  await main.getByRole("button", { name: "Deactivate user" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Deactivate Synthetic Colleague?");
+  await expectGoodScreen(page);
+  await question.getByRole("button", { name: "Deactivate user" }).click();
+  await expect(main.getByText("Deactivated", { exact: true })).toBeVisible();
+  await expect(question).toBeHidden();
+  await main.getByRole("button", { name: "Reactivate user" }).click();
+  await expect(main.getByText("Active", { exact: true })).toBeVisible();
+
+  // A workspace never loses its last admin.
+  await page.goto("/admin?role=tenant_admin");
+  await recordOf(page, "Synthetic Admin").getByRole("link").click();
+  await main.getByRole("button", { name: "Deactivate user" }).click();
+  const refusal = page.getByRole("dialog", {
+    name: "You cannot deactivate the only tenant admin",
+  });
+  await expect(refusal).toBeVisible();
+  await expectGoodScreen(page);
+  await refusal.getByRole("button", { name: "Cancel" }).click();
+  await main.getByRole("checkbox", { name: /^Process owner/ }).check();
+  await main.getByRole("checkbox", { name: /^Tenant admin/ }).uncheck();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(main.getByRole("alert").first()).toContainText(
+    "You are the only tenant admin.",
+  );
+  await expectGoodScreen(page);
+  await main.getByRole("checkbox", { name: /^Tenant admin/ }).check();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(said(page, "Changes saved.")).toBeVisible();
+});
+
+test("a process owner creates a process, and an admin gives it a new owner", async ({
+  page,
+  browser,
+}, info) => {
+  test.slow(); // Many screens, each checked in both colour modes.
+  const { workspace, admin, colleague } = people(info);
+  const main = page.getByRole("main");
+  await signIn(page, workspace, colleague);
+  await expect(page).toHaveURL("/app");
+  await page.goto("/studio");
+  await expect(
+    page.getByRole("heading", { name: "No processes yet" }),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+  await page.getByRole("button", { name: "Create process" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Create process" });
+  await expect(dialog.getByLabel("Owner")).toHaveValue(/./); // The person who creates it.
+  await dialog.getByLabel("Record prefix").fill("o1");
+  await dialog.getByRole("button", { name: "Create process" }).click();
+  await expect(dialog.getByRole("alert").first()).toBeFocused();
+  await expectGoodScreen(page);
+  await dialog.getByLabel("Process name").fill("Goods receiving");
+  await dialog
+    .getByLabel("Department", { exact: true })
+    .selectOption({ label: "Logistics" });
+  await dialog.getByLabel("Record prefix").fill("grn");
+  await expect(dialog.getByLabel("Record prefix")).toHaveValue("GRN");
+  await dialog.getByRole("button", { name: "Create process" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(said(page, "Goods receiving is created.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Logistics" })).toBeVisible();
+  await expect(recordOf(page, "Goods receiving")).toContainText("Draft");
+  await expectGoodScreen(page);
+
+  // Pressing anywhere on a row opens it, because its link lies over the row. That is why the click is forced.
+  await recordOf(page, "Goods receiving")
+    .getByText("Draft")
+    .click({ force: true });
+  await main.getByLabel("Process name").fill("Receiving goods");
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Receiving goods",
+  );
+  await expectGoodScreen(page);
+
+  // An admin is not allowed into every Studio page, but can still replace an owner who leaves.
+  const context = await browser.newContext(info.project.use);
+  const other = await context.newPage();
+  await signIn(other, workspace, admin, adminSecret);
+  await expect(other).toHaveURL("/app");
+  await other.goto("/admin/departments");
+  await recordOf(other, "Logistics").getByRole("link").click();
+  await other
+    .getByRole("button", { name: "Change owner of Receiving goods" })
+    .click();
+  const change = other.getByRole("dialog");
+  await change
+    .getByLabel("Owner", { exact: true })
+    .selectOption({ label: "Synthetic Admin" });
+  await expectGoodScreen(other);
+  await change.getByRole("button", { name: "Change owner" }).click();
+  await expect(
+    said(other, "Synthetic Admin now owns Receiving goods."),
+  ).toBeVisible();
+  await expectGoodScreen(other);
+  await context.close();
 });
 
 test("an unknown workspace is refused, and a known one is remembered", async ({

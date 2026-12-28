@@ -4317,6 +4317,14 @@ type CreateProcessParams struct {
 	IdempotencyKey IdempotencyKeyRequired `json:"Idempotency-Key"`
 }
 
+// ListProcessOwnersParams defines parameters for ListProcessOwners.
+type ListProcessOwnersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The nextCursor of the previous page, unchanged.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // UpdateProcessJSONBody defines body for UpdateProcess for application/json ContentType.
 type UpdateProcessJSONBody struct {
 	Name *string `json:"name,omitempty"`

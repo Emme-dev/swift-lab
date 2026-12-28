@@ -25,7 +25,7 @@ Read `docs/DESIGN.md` and the relevant part of `docs/API.md` before building a s
 - The Swift Lab theme is the only place for colour values. Where the Astryx notes below differ from `docs/DESIGN.md`, `docs/DESIGN.md` wins.
 - Design the 360 px layout first. Every screen has loading, empty and error states, works with a keyboard and meets WCAG 2.1 AA.
 - Never use sparkles, glows or gradients, and always label AI content.
-- Put all interface text in `messages/en.ts`.
+- Put all interface text in `messages/`: sign-in and the frame of the areas in `en.ts`, and everything behind sign-in in `en-work.ts`. Sign-in is close to its size limit, so it must not import `en-work.ts` or `src/lib/work-icons.tsx`.
 - Call the core only with `call` from `src/lib/api-client.ts`. It renews the session, and it turns every failure into an `ApiError`. Send errors that people see through `FailureNotice`.
 - After changing `src/themes/swift-lab/swiftLabTheme.ts`, run `npm run theme:build` and hand over the built files with it. Never edit the built files.
 

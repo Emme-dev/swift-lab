@@ -41,10 +41,6 @@ export const messages = {
     emptyTitle: "No requests yet",
     emptyText: "Requests that you send appear here.",
   },
-  notReady: {
-    title: "This page is not ready yet",
-    text: "It is still being built. Nothing is missing from your workspace.",
-  },
   session: {
     endingTitle: "You will be signed out in 1 minute",
     endingText: "Nothing has happened here for a while.",

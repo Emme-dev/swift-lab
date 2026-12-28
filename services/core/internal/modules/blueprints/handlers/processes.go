@@ -24,6 +24,7 @@ func Register(guard *authhttp.Guard, processes *services.Processes, logger *slog
 	h := handlers{processes, logger}
 	guard.Read("/processes", authhttp.Staff, h.list)
 	guard.Create("/processes", authhttp.OwnerOrBuilder, h.create)
+	guard.Read("/processes/owners", authhttp.OwnerBuilderOrAdmin, h.owners)
 	guard.Read("/processes/{processId}", authhttp.Staff, h.get)
 	guard.Change(http.MethodPatch, "/processes/{processId}", authhttp.Staff, h.change)
 }
@@ -84,6 +85,32 @@ func (h handlers) list(w http.ResponseWriter, r *http.Request, caller auth.Princ
 		return err
 	}
 	page, err := platform.NewPage(query, found, show, func(one services.Process) []string { return []string{one.DepartmentID, one.Name} })
+	if err != nil {
+		return err
+	}
+	platform.Answer(w, r, h.logger, http.StatusOK, page)
+	return nil
+}
+
+func (h handlers) owners(w http.ResponseWriter, r *http.Request, caller auth.Principal) error {
+	query, err := platform.ReadList(r, 2)
+	if err != nil {
+		return err
+	}
+	var afterName, afterID *string
+	if query.After != nil {
+		id, err := query.AfterID(1)
+		if err != nil {
+			return err
+		}
+		afterName, afterID = &query.After[0], &id
+	}
+	found, err := h.processes.Owners(r.Context(), caller, afterName, afterID, query.Limit+1)
+	if err != nil {
+		return err
+	}
+	showOwner := func(owner auth.StaffMember) api.Ref { return api.Ref{Id: owner.ID, Name: owner.Name} }
+	page, err := platform.NewPage(query, found, showOwner, func(owner auth.StaffMember) []string { return []string{owner.Name, owner.ID} })
 	if err != nil {
 		return err
 	}

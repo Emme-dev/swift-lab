@@ -1,0 +1,4 @@
+/* It gets the focus only from the list of problems, and its first choice shows a ring of its own. */
+.group:focus {
+  outline: none;
+}

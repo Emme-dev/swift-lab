@@ -1,0 +1,4 @@
+/* The width of a form (docs/DESIGN.md section 5.2). */
+.column {
+  max-width: 640px;
+}

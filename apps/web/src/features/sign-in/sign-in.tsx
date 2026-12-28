@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { areaOf, areaPaths, startArea } from "@/features/session/areas";
 import { ApiError, call } from "@/lib/api-client";
+import { SubmitButton } from "@/lib/buttons";
 import { remember } from "@/lib/choices";
 import { Form, required, useForm } from "@/lib/form";
 import { fill, messages } from "@/lib/messages";
@@ -16,7 +17,6 @@ import {
   HintedInput,
   PlainButton,
   StepHeading,
-  SubmitButton,
   Unreachable,
   WorkspaceRow,
 } from "./parts";

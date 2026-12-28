@@ -196,7 +196,7 @@ export function Form({
         {hasSummary && (
           <VStack ref={summary} tabIndex={-1} role="alert">
             {failure ? (
-              <FailureNotice error={failure} />
+              <FailureNotice error={failure} isInAlert />
             ) : (
               <Banner
                 status="error"
@@ -232,11 +232,18 @@ export function Form({
 export function FailureNotice({
   error,
   action,
-}: Readonly<{ error: unknown; action?: ReactNode }>) {
+  isInAlert = false,
+}: Readonly<{
+  error: unknown;
+  action?: ReactNode;
+  /** Whether something around it is announced already. */
+  isInAlert?: boolean;
+}>) {
   const { message, reference, wait } = explain(error);
   return (
     <Banner
       status="error"
+      role={isInAlert ? undefined : "alert"}
       title={message}
       description={
         wait || reference ? (

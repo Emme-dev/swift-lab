@@ -36,6 +36,7 @@ type Recorder interface {
 // People is what this module needs from the auth module.
 type People interface {
 	Staff(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids ...string) (map[string]auth.StaffMember, error)
+	ProcessOwners(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, afterName, afterID *string, size int) ([]auth.StaffMember, error)
 }
 
 // Departments is what this module needs from the tenants module.
@@ -88,6 +89,15 @@ func (p *Processes) List(ctx context.Context, caller auth.Principal, filter Filt
 		return err
 	})
 	return found, err
+}
+
+// Owners returns one page of the people who can own a process.
+func (p *Processes) Owners(ctx context.Context, caller auth.Principal, afterName, afterID *string, size int) (owners []auth.StaffMember, err error) {
+	err = p.database.InTenant(ctx, caller.TenantID, func(tx pgx.Tx) (err error) {
+		owners, err = p.people.ProcessOwners(ctx, tx, caller.TenantID, afterName, afterID, size)
+		return err
+	})
+	return owners, err
 }
 
 // Get returns one process, if the caller may see it.

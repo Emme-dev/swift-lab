@@ -27,10 +27,16 @@ type PathValues<O> = O extends { parameters: { path: infer V } }
   ? V
   : undefined;
 
+type Query<O> = O extends { parameters: { query?: infer V } }
+  ? NonNullable<V>
+  : never;
+
 type Options<O> = {
   signal?: AbortSignal;
   /** Give the same key only when repeating the same request. */
   idempotencyKey?: string;
+  /** Empty values are left out. */
+  query?: Query<O>;
 } & (Body<O> extends undefined ? { body?: undefined } : { body: Body<O> }) &
   (PathValues<O> extends undefined
     ? { path?: undefined }
@@ -133,13 +139,19 @@ export async function call<M extends Method, P extends PathWith<M>>(
     | {
         body?: unknown;
         path?: Record<string, string>;
+        query?: Record<string, string | number | string[] | undefined>;
         signal?: AbortSignal;
         idempotencyKey?: string;
       }
     | undefined;
-  const url = String(path).replace(/\{(\w+)\}/g, (_, name: string) =>
-    encodeURIComponent(given?.path?.[name] ?? ""),
-  );
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(given?.query ?? {}))
+    for (const one of [value ?? []].flat())
+      if (one !== "") query.append(name, String(one));
+  const url =
+    String(path).replace(/\{(\w+)\}/g, (_, name: string) =>
+      encodeURIComponent(given?.path?.[name] ?? ""),
+    ) + (query.size > 0 ? `?${query.toString()}` : "");
   const headers = new Headers();
   if (given?.body !== undefined)
     headers.set("Content-Type", "application/json");

@@ -1,19 +1,9 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { PageHeader } from "@/features/shell/page-header";
-import { messages } from "@/lib/messages";
+import { UsersPage } from "@/features/people/users-page";
+import { work } from "../../../../messages/en-work";
 
-export const metadata: Metadata = { title: messages.navigation.users };
+export const metadata: Metadata = { title: work.users.title };
 
-export default function UsersPage() {
-  return (
-    <>
-      <PageHeader title={messages.navigation.users} />
-      <EmptyState
-        headingLevel={2}
-        title={messages.notReady.title}
-        description={messages.notReady.text}
-      />
-    </>
-  );
+export default function Page() {
+  return <UsersPage />;
 }

@@ -77,7 +77,7 @@ func processName(process api.Process) string { return process.Name }
 
 // Who gets past the role check of each endpoint. Every route must be here or be public.
 func TestEveryEndpointChecksTheRole(t *testing.T) {
-	const everyone, staffOnly, ownerOrBuilder, adminOnly = 0, 1, 2, 3
+	const everyone, staffOnly, ownerOrBuilder, ownerBuilderOrAdmin, adminOnly = 0, 1, 2, 3, 4
 	endpoints := map[string]int{
 		"GET /auth/session": everyone, "PATCH /me": everyone, "POST /me/password": everyone, "POST /client-errors": everyone,
 		"GET /users": adminOnly, "POST /users": adminOnly, "GET /users/{userId}": adminOnly, "PATCH /users/{userId}": adminOnly,
@@ -85,7 +85,8 @@ func TestEveryEndpointChecksTheRole(t *testing.T) {
 		"POST /users/{userId}/deactivate": adminOnly, "POST /users/{userId}/reactivate": adminOnly,
 		"POST /users/{userId}/two-factor-reset": adminOnly,
 		"GET /departments":                      staffOnly, "POST /departments": adminOnly, "PATCH /departments/{departmentId}": adminOnly,
-		"GET /processes": staffOnly, "POST /processes": ownerOrBuilder, "GET /processes/{processId}": staffOnly, "PATCH /processes/{processId}": staffOnly,
+		"GET /processes/owners": ownerBuilderOrAdmin,
+		"GET /processes":        staffOnly, "POST /processes": ownerOrBuilder, "GET /processes/{processId}": staffOnly, "PATCH /processes/{processId}": staffOnly,
 	}
 	public := []string{
 		"GET /auth/workspaces/{address}", "GET /auth/providers", "POST /auth/{provider}/start", "GET /auth/{provider}/callback",
@@ -131,7 +132,8 @@ func TestEveryEndpointChecksTheRole(t *testing.T) {
 			case who == everyone:
 			case caller == "external":
 				want = 404
-			case who == adminOnly && caller != "tenant_admin", who == ownerOrBuilder && caller != "process_owner" && caller != "builder":
+			case who == adminOnly && caller != "tenant_admin", who == ownerOrBuilder && caller != "process_owner" && caller != "builder",
+				who == ownerBuilderOrAdmin && caller != "process_owner" && caller != "builder" && caller != "tenant_admin":
 				want = 403
 			}
 			response := browser.send(method, path, body)
@@ -416,6 +418,23 @@ func TestProcessesAndWhoSeesThem(t *testing.T) {
 	next := expect[page[api.Process]](admin, admin.send("GET", "/processes?limit=1&cursor="+first.NextCursor, nil), 200)
 	if first.Items[0].Id == next.Items[0].Id || next.NextCursor != "" {
 		t.Error("paging repeats or continues")
+	}
+
+	// Only current process owners can be chosen, and only their ID and name are shown.
+	expect[api.User](admin, admin.send("POST", "/users", fields{"email": "new@example.test", "name": "Invited Owner", "kind": "staff", "roles": []fields{{"role": "process_owner"}}}), 201)
+	_, leftID := c.person("left@example.test", "process_owner")
+	expect[api.User](admin, admin.send("POST", "/users/"+leftID+"/deactivate", nil), 200)
+	var owners []map[string]string
+	for address := "/processes/owners?limit=2"; address != ""; {
+		got := expect[page[map[string]string]](builder, builder.send("GET", address, nil), 200)
+		owners = append(owners, got.Items...)
+		if address = ""; got.NextCursor != "" {
+			address = "/processes/owners?limit=2&cursor=" + got.NextCursor
+		}
+	}
+	ids := names(owners, func(owner map[string]string) string { return owner["id"] })
+	if len(owners) != 3 || !slices.Contains(ids, ownerID) || !slices.Contains(ids, secondID) || len(owners[0]) != 2 {
+		t.Errorf("owners = %v", owners)
 	}
 
 	path := "/processes/" + process.Id

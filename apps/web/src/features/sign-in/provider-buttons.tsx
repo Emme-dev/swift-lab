@@ -4,10 +4,10 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { VStack } from "@astryxdesign/core/Stack";
 import { useEffect, useState } from "react";
 import { call } from "@/lib/api-client";
+import { OutlinedButton } from "@/lib/buttons";
 import { FailureNotice } from "@/lib/form";
 import { GoogleIcon, MicrosoftIcon } from "@/lib/icons";
 import { messages } from "@/lib/messages";
-import { OutlinedButton } from "./parts";
 
 type Provider = "google" | "microsoft";
 const icons = { google: <GoogleIcon />, microsoft: <MicrosoftIcon /> };

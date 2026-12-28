@@ -2418,6 +2418,49 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /processes/owners:
+    get:
+      operationId: listProcessOwners
+      tags:
+        - Processes and intake
+      summary: People who can own a process
+      description: Active and invited staff with the process owner role, sorted by name. Only the ID and the name.
+      x-phase: 3
+      x-access: Owner, Builder, Admin
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Ref"
+                  nextCursor:
+                    type: string
+                    description: Missing on the last page.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /processes/{processId}:
     get:
       operationId: getProcess

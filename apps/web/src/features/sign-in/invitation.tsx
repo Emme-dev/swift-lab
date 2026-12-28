@@ -9,13 +9,14 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, call } from "@/lib/api-client";
+import { SubmitButton } from "@/lib/buttons";
 import { FailureNotice, Form, required, useForm } from "@/lib/form";
 import { fill, messages } from "@/lib/messages";
 import { checkNewPassword, PasswordField } from "./password-field";
 import type { ReturnProblem } from "./problems";
 import { ProviderButtons, useProviders } from "./provider-buttons";
 import { ReturnNotice } from "./return-notice";
-import { StepHeading, SubmitButton } from "./parts";
+import { StepHeading } from "./parts";
 import { SecondStep, type SignInStatus } from "./second-step";
 import { useAddressToken } from "./use-address-token";
 

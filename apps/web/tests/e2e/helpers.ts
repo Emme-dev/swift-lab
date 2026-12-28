@@ -133,7 +133,8 @@ export async function expectGoodScreen(page: Page): Promise<void> {
   expect(hidden, "the page scrolls sideways").toBeLessThanOrEqual(0);
 }
 
-type Session = components["schemas"]["Session"];
+type Schemas = components["schemas"];
+type Session = Schemas["Session"];
 
 /** Answers for a person who does not exist, to show states that are hard to reach. */
 export async function pretendSignedIn(
@@ -162,6 +163,76 @@ export async function pretendSignedIn(
   await page.route("**/api/v1/auth/session", (route) =>
     route.fulfill({ json: session }),
   );
+  // The lists are empty unless a test fills them.
+  await pretendLists(page, {});
+}
+
+const id = (number: number) =>
+  `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+
+export const syntheticUser = (
+  number: number,
+  change: Partial<Schemas["User"]> = {},
+): Schemas["User"] => ({
+  id: id(number),
+  name: `Synthetic Person ${number}`,
+  email: `person${number}@example.test`,
+  kind: "staff",
+  status: "active",
+  twoFactorEnabled: false,
+  roles: [{ role: "staff" }],
+  allowedActions: ["deactivate"],
+  ...change,
+});
+
+export const syntheticDepartment = (
+  number: number,
+  change: Partial<Schemas["Department"]> = {},
+): Schemas["Department"] => ({
+  id: id(number),
+  name: `Synthetic Department ${number}`,
+  ...change,
+});
+
+export const syntheticProcess = (
+  number: number,
+  change: Partial<Schemas["Process"]> = {},
+): Schemas["Process"] => ({
+  id: id(number),
+  name: `Synthetic process ${number}`,
+  status: "draft",
+  department: { id: id(100), name: "Synthetic Department 100" },
+  owner: { id: id(1), name: "Synthetic Person 1" },
+  allowedActions: ["rename", "change_owner"],
+  ...change,
+});
+
+/** Answers for lists that the core has not been asked to fill, and for each record in them. */
+export async function pretendLists(
+  page: Page,
+  {
+    users = [syntheticUser(1)],
+    departments = [],
+    processes = [],
+    owners = [],
+  }: {
+    users?: Schemas["User"][];
+    departments?: Schemas["Department"][];
+    processes?: Schemas["Process"][];
+    owners?: Schemas["Ref"][];
+  },
+): Promise<void> {
+  const lists = { users, departments, processes, "processes/owners": owners };
+  for (const [name, items] of Object.entries(lists)) {
+    await page.route(
+      (url) => url.pathname === `/api/v1/${name}`,
+      (route) => route.fulfill({ json: { items } }),
+    );
+    for (const one of items)
+      await page.route(`**/api/v1/${name}/${one.id}`, (route) =>
+        route.fulfill({ json: one }),
+      );
+  }
 }
 
 /** Passes the first step without a workspace. */

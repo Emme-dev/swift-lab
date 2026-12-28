@@ -541,6 +541,23 @@ type StaffMember struct {
 	IsProcessOwner, IsCurrent bool
 }
 
+// ProcessOwners returns one page of the current staff with the process owner role, sorted by name. The
+// caller checks who may see it.
+func (a *Accounts) ProcessOwners(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, afterName, afterID *string, size int) ([]StaffMember, error) {
+	rows, err := db.New(tx).ListUsers(ctx, db.ListUsersParams{
+		TenantID: tenantID.String(), Statuses: []string{active, invited}, Roles: []string{domain.ProcessOwner},
+		AfterName: afterName, AfterID: afterID, Size: int32(size),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read process owners: %w", err)
+	}
+	owners := make([]StaffMember, len(rows))
+	for i, row := range rows {
+		owners[i] = StaffMember{ID: row.ID, Name: row.Name, IsProcessOwner: true, IsCurrent: true}
+	}
+	return owners, nil
+}
+
 // Staff finds people by ID, in the caller's transaction. Unknown IDs are missing from the result.
 func (a *Accounts) Staff(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids ...string) (map[string]StaffMember, error) {
 	rows, err := db.New(tx).ListStaff(ctx, db.ListStaffParams{TenantID: tenantID.String(), Ids: ids})

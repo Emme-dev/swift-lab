@@ -2,8 +2,12 @@ import {
   enterWorkspace,
   expect,
   expectGoodScreen,
+  pretendLists,
   pretendSignedIn,
   refusal,
+  syntheticDepartment,
+  syntheticProcess,
+  syntheticUser,
   test,
   type Page,
 } from "./helpers";
@@ -330,7 +334,11 @@ test("every area works with several areas and a long company name", async ({
   for (const path of ["/app", "/studio", "/portal", "/admin"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator('[aria-current="page"]')).toBeVisible();
+    await expect(
+      page
+        .getByRole("navigation", { name: "Main navigation" })
+        .locator('[aria-current="page"]'),
+    ).toBeVisible();
     await expectGoodScreen(page);
   }
 });
@@ -381,4 +389,224 @@ test("the skip link and the sign-in form work with a keyboard", async ({
   await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toHaveText(/skip/i);
+});
+
+const everyArea = {
+  areas: ["workspace", "studio", "portal", "admin"],
+} as const;
+const lists = [
+  ["/admin", "users", "We could not load your users"],
+  ["/admin/departments", "departments", "We could not load your departments"],
+  ["/studio", "processes", "We could not load your processes"],
+] as const;
+
+test("each list shows that it is loading, and can be tried again", async ({
+  page,
+}) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  for (const [path, name, title] of lists) {
+    const isList = (url: URL) => url.pathname === `/api/v1/${name}`;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(isList, async (route) => {
+      await held;
+      await route.fulfill({
+        status: 403,
+        json: refusal("forbidden", "You cannot see this."),
+      });
+    });
+    await page.goto(path);
+    await expect(
+      page.getByRole("main").getByRole("status").filter({ hasText: "Loading" }),
+    ).toBeAttached();
+    await expectGoodScreen(page);
+    release();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expectGoodScreen(page);
+    await page.unroute(isList);
+    await pretendLists(page, {});
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { name: title })).toBeHidden();
+  }
+});
+
+test("filters stay in the address and can be cleared", async ({ page }) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  const asked: string[] = [];
+  await page.route(
+    (url) => url.pathname === "/api/v1/users",
+    (route) => {
+      const { searchParams } = new URL(route.request().url());
+      asked.push(searchParams.toString());
+      const isFound = !searchParams.has("q");
+      return route.fulfill({
+        json: { items: isFound ? [syntheticUser(1), syntheticUser(2)] : [] },
+      });
+    },
+  );
+  await page.goto("/admin?role=nonsense");
+  await page.getByLabel("Role").selectOption({ label: "Manager" });
+  await expect(page).toHaveURL("/admin?role=manager");
+  await page.getByLabel("Search users").fill("nobody");
+  await expect(page.getByRole("heading", { name: "No matches" })).toBeVisible();
+  await expect(page).toHaveURL("/admin?role=manager&q=nobody");
+  await expectGoodScreen(page);
+  await page.reload();
+  await expect(page.getByLabel("Search users")).toHaveValue("nobody");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByLabel("Search users")).toHaveValue("");
+  await expect(page.getByText("Synthetic Person 2")).toBeVisible();
+  expect(asked.join()).not.toContain("nonsense");
+});
+
+test("long lists load in parts, and long names fit", async ({ page }) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  const long = "Synthetic Person With A Name That Is Far Too Long For One Line";
+  const users = [
+    syntheticUser(1, {
+      name: long,
+      email: `${"long.".repeat(10)}person@example.test`,
+      roles: (["tenant_admin", "process_owner", "builder"] as const).map(
+        (role) => ({ role }),
+      ),
+      lastSeenAt: "2026-12-27T06:45:00Z",
+    }),
+    syntheticUser(2, { status: "invited" }),
+    syntheticUser(3, { status: "deactivated" }),
+  ];
+  await page.route(
+    (url) => url.pathname === "/api/v1/users",
+    (route) =>
+      route.fulfill({
+        json: route.request().url().includes("cursor=")
+          ? { items: [syntheticUser(4)] }
+          : { items: users, nextCursor: "next" },
+      }),
+  );
+  await page.goto("/admin");
+  await expect(page.getByText(long)).toBeVisible();
+  await expectGoodScreen(page);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.getByText("Synthetic Person 4")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
+
+  await pretendLists(page, {
+    processes: (["draft", "testing", "live", "paused"] as const).map(
+      (status, index) =>
+        syntheticProcess(200 + index, {
+          status,
+          name: `${long} ${index}`,
+          department: {
+            id: syntheticDepartment(100 + (index % 2)).id,
+            name: `Synthetic Department ${index % 2}`,
+          },
+        }),
+    ),
+  });
+  await page.goto("/studio");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(2);
+  await expectGoodScreen(page);
+});
+
+test("a long list of people can be searched", async ({ page }) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  await pretendLists(page, {
+    users: Array.from({ length: 20 }, (_, index) => syntheticUser(index + 1)),
+    departments: [syntheticDepartment(100)],
+  });
+  await page.goto("/admin/departments");
+  await page.getByRole("button", { name: "Add department" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add department" });
+  await dialog.getByLabel("Department name").fill("Synthetic");
+  await dialog.getByRole("button", { name: /^Owner/ }).click();
+  await page.keyboard.type("Person 17");
+  await expectGoodScreen(page);
+  await page.getByRole("option", { name: /Synthetic Person 17/ }).click();
+  let sent: unknown;
+  await page.route(
+    (url) => url.pathname === "/api/v1/departments",
+    (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      sent = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: syntheticDepartment(101) });
+    },
+  );
+  await dialog.getByRole("button", { name: "Add department" }).click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual({
+    name: "Synthetic",
+    ownerUserId: syntheticUser(17).id,
+  });
+});
+
+test("an admin resets two-factor sign-in and invites again", async ({
+  page,
+}) => {
+  const user = syntheticUser(5, {
+    twoFactorEnabled: true,
+    allowedActions: ["deactivate", "reset_two_factor", "resend_invitation"],
+  });
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  await pretendLists(page, { users: [user] });
+  await page.route("**/two-factor-reset", (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.route("**/invitation", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 429,
+          json: refusal("rate_limited", "Too many invitations. Try later."),
+        })
+      : route.fallback(),
+  );
+  await page.goto(`/admin/users/${user.id}`);
+  await page.getByRole("button", { name: "Reset two-factor" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("signed out everywhere");
+  await expectGoodScreen(page);
+  await question.getByRole("button", { name: "Reset two-factor" }).click();
+  await expect(
+    page.getByText("Two-factor sign-in is reset.").first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Send invitation again" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Too many invitations.",
+  );
+  await expectGoodScreen(page);
+});
+
+test("a record that does not exist cannot be opened", async ({ page }) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  const missing = syntheticUser(999).id;
+  await page.route(`**/api/v1/*/${missing}`, (route) =>
+    route.fulfill({ status: 404, json: refusal("not_found", "Not found.") }),
+  );
+  for (const path of [
+    "/admin/users",
+    "/admin/departments",
+    "/studio/processes",
+  ]) {
+    await page.goto(`${path}/${missing}`);
+    await expect(
+      page.getByRole("heading", { name: "You cannot open this page" }),
+    ).toBeVisible();
+  }
+});
+
+test("a process needs a department and an owner first", async ({ page }) => {
+  await pretendSignedIn(page, { areas: [...everyArea.areas] });
+  await page.goto("/studio");
+  const create = page.getByRole("button", { name: "Create process" }).first();
+  await create.click();
+  await expect(
+    page.getByRole("heading", { name: "Add a department first" }),
+  ).toBeVisible();
+  await expectGoodScreen(page);
+  await pretendLists(page, { departments: [syntheticDepartment(100)] });
+  await page.reload();
+  await create.click();
+  await expect(
+    page.getByRole("heading", { name: "Nobody can own a process yet" }),
+  ).toBeVisible();
 });

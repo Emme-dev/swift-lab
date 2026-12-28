@@ -55,6 +55,14 @@ func OwnerOrBuilder(caller services.Principal) error {
 	return nil
 }
 
+// OwnerBuilderOrAdmin allows everyone who may choose the owner of a process.
+func OwnerBuilderOrAdmin(caller services.Principal) error {
+	if err := OwnerOrBuilder(caller); err == nil || !caller.Has(domain.TenantAdmin) {
+		return err
+	}
+	return Admin(caller)
+}
+
 // Handle answers a request of someone who may make it.
 type Handle func(w http.ResponseWriter, r *http.Request, caller services.Principal) error
 

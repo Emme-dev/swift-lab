@@ -7,10 +7,11 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call } from "@/lib/api-client";
+import { SubmitButton } from "@/lib/buttons";
 import { Form, required, useForm } from "@/lib/form";
 import { messages } from "@/lib/messages";
 import { checkNewPassword, PasswordField } from "./password-field";
-import { PlainButton, StepHeading, SubmitButton } from "./parts";
+import { PlainButton, StepHeading } from "./parts";
 import { useAddressToken } from "./use-address-token";
 
 export function ForgotPassword({

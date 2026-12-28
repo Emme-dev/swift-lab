@@ -1,7 +1,7 @@
 // Outline icons that Astryx does not have, drawn like its own: 24 units, with a line of 1.5.
 import type { ReactNode, SVGProps } from "react";
 
-function outline(shape: ReactNode) {
+export function outline(shape: ReactNode) {
   return function OutlineIcon(props: SVGProps<SVGSVGElement>) {
     return (
       <svg

@@ -1,0 +1,72 @@
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-4) var(--spacing-2);
+}
+
+.filters > :first-child {
+  grid-column: 1 / -1;
+}
+
+.panel {
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background-color: var(--color-background-surface);
+}
+
+.columns {
+  display: grid;
+  gap: var(--spacing-4);
+}
+
+.trail {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 44px;
+}
+
+.trail a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-height: 44px;
+}
+
+.trail svg {
+  display: inline-block;
+  margin-inline-end: var(--spacing-2);
+  vertical-align: middle;
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 767px) {
+  .action > button {
+    width: 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .filters {
+    grid-template-columns: minmax(0, 360px) repeat(2, minmax(0, 200px));
+    gap: var(--spacing-4);
+  }
+
+  .filters > :first-child {
+    grid-column: auto;
+  }
+
+  .panel {
+    padding: var(--spacing-6);
+  }
+}
+
+@media (min-width: 1200px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: start;
+    gap: var(--spacing-6);
+  }
+}
