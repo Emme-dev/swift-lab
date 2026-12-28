@@ -32,7 +32,7 @@ The frontend covers every screen people use: sign-in, SOP upload and intake prog
 
 ### 1.4 Conventions
 
-Frontend requirements use the prefix **FE-** and a priority: Must, Should, Could or Won’t for the MVP.
+Frontend requirements use the prefix **FE-** and a priority: Must, Should, Could or Won’t for the MVP. Requirements marked with a “DD” number were added after the design review of 28 December 2026. The DD numbers are listed in `docs/DESIGN.md` section 18.
 
 ## 2. Applications and users
 
@@ -49,7 +49,7 @@ One Next.js codebase serves four areas, each shown only to the roles allowed to 
 **Device expectations**
 
 - Staff and external parties: mostly phones, often on slow or unstable connections.
-- Process owners and builders: mostly laptops; the Blueprint editor is desktop-first and read-only on phones.
+- Process owners and builders: mostly laptops; the Blueprint editor is desktop-first and read-only on phones. Testing, publishing and moving open records also need a computer, which means a screen of at least 1024 px (DD-18, DD-21).
 - Managers: both; dashboards must work on phones.
 
 ## 3. Screens and navigation
@@ -59,6 +59,8 @@ The MVP has about 20 screens; each lists the main thing a user does there.
 | Area | Screen | Main job |
 | --- | --- | --- |
 | All | Sign-in, two-factor, password reset | Get in securely |
+| All | My account | Password, two-factor sign-in, recovery codes and signed-in devices |
+| All | Notifications | Read notifications and set preferences |
 | Workspace | Task inbox | See and act on assigned work, sorted by due time |
 | Workspace | Record page | One record’s fields, timeline, documents, comments and next actions |
 | Workspace | Record list | Search and filter records of a process |
@@ -70,13 +72,13 @@ The MVP has about 20 screens; each lists the main thing a user does there.
 | Studio | Clarifying questions | Answer or skip the questions; see what each answer changed |
 | Studio | Blueprint editor | Visual canvas of roles, steps, branches, rules and agent tasks |
 | Studio | Version compare | Differences between two Blueprint versions |
-| Studio | Test space | Run sample cases before publishing |
+| Studio | Test space | Run sample cases before publishing. Phones show results only |
 | Studio | Insights | SOP vs reality, bottlenecks, improvement suggestions |
 | Portal | Portal home | Open requests and their status |
 | Portal | New request | Submit a request with attachments |
 | Portal | Request page | Status timeline, quote approval, document upload |
 | Admin | Users and roles | Invite, assign roles, deactivate |
-| Admin | Settings | Departments, integrations, branding, notification defaults |
+| Admin | Settings | Departments, working hours, agents, integrations, branding, notification defaults |
 | Admin | Usage and audit | Token use, agent actions, audit log export |
 
 **Navigation rules**
@@ -97,6 +99,8 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-AUTH-02 | The app shall keep the session in secure, HTTP-only cookies and never store tokens in browser storage. | Must |
 | FE-AUTH-03 | The app shall show only the areas, screens and actions the user’s roles allow, using the permissions returned by the API. | Must |
 | FE-AUTH-04 | The app shall sign users out after a period of inactivity and warn them one minute before. | Should |
+| FE-AUTH-05 | The two-factor setup screen shall hide the key by default, with “Show key” and “Copy key” buttons, and never show the key again after setup. DD-33. | Must |
+| FE-AUTH-06 | Every user shall have a My account page, opened from the avatar menu, to change the password, turn two-factor sign-in on or off, see how many recovery codes are left and make new ones, and see signed-in devices, each with “Sign out”. Turning two-factor sign-in off or making new codes shall ask for the password or a current code. Tenant admins shall not be offered to turn it off. DD-34. | Must |
 
 ### 4.2 SOP intake screens (FE-INT)
 
@@ -121,16 +125,29 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-BPE-07 | The editor shall autosave drafts and support undo and redo. | Should |
 | FE-BPE-08 | Payment steps shall be visibly locked against agent tasks, and the editor shall not offer an agent option on them. | Must |
 | FE-BPE-09 | The version compare screen shall show added, changed and removed elements between two versions, side by side. | Must |
+| FE-BPE-10 | After publishing, the process owner shall be able to preview and move open records, on a computer only. All movable records are selected by default, single records can be deselected, records that must stay show the reason, and the screen says “This can’t be undone”. DD-17. | Must |
+| FE-BPE-11 | “Publish live” shall be shown to the process owner only, on a computer only. Phones shall show the status and “Publish from a computer”. DD-18. | Must |
+| FE-BPE-12 | “Publish live” shall stay disabled, with the reason, until a test case has run from start to end on that exact version. Untested paths shall be listed as a reminder only. DD-19. | Must |
+| FE-BPE-13 | The process owner shall be able to choose “Send back to builder” with a required comment, which stays visible in the version history. DD-20. | Must |
+| FE-BPE-14 | The test space shall let builders and process owners act as any role (“Acting as Finance”), use “Advance time” (1 hour, 1 working day, until the next deadline, custom) with a visible test clock, and switch on a “Phone preview” at 360 px. Phones shall show test results only. DD-21. | Must |
+| FE-BPE-15 | Agents in tests shall carry the plain label “Simulated agent”. The process owner shall be able to choose “Use real AI” after seeing the estimated cost. It shall be disabled with “This month’s AI budget is used up” when the budget is used, with a warning at 80%. DD-22. | Must |
+| FE-BPE-16 | The editor shall ask for the action type of each agent step and offer only the autonomy levels that the type allows. DD-23. | Must |
+| FE-BPE-17 | For an agent step at level 3, the editor shall require a maximum number of actions a day and the fields it may change, and offer the number of errors or rejections before it drops to level 1 and an optional record condition. DD-24. | Must |
+| FE-BPE-18 | The settings of an approval step shall include “If the approver can’t decide this one, send to:” with a role. The default is the process owner. Where the approval depends on a value limit, a role must be chosen. Payment steps shall not show this setting. DD-30. | Must |
 
 ### 4.4 Workspace (FE-WRK)
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FE-WRK-01 | The task inbox shall list assigned tasks with due time, SLA status colour and process, sorted by urgency, and open a task in one tap. | Must |
-| FE-WRK-02 | Staff shall complete a routine task (open, act, submit) in no more than 3 taps or clicks. | Should |
+| FE-WRK-02 | Staff shall complete a routine task (open, act, submit) in no more than 3 taps or clicks, not counting the confirmation of a step that can’t be undone (DD-28). | Should |
 | FE-WRK-03 | The record page shall show fields, a timeline of all actions (people and agents, labelled), documents, comments and the allowed next actions. | Must |
 | FE-WRK-04 | Agent drafts awaiting approval shall be shown clearly as drafts, with approve, edit and reject actions and the agent’s reasoning summary. | Must |
 | FE-WRK-05 | Forms shall be rendered from the form definitions returned by the API, with field validation shown before submit. | Must |
+| FE-WRK-06 | A step shall show the quick answers that the builder set up. Choosing one fills in the form, and the filled values shall be visible before “Finish step”. DD-27. | Should |
+| FE-WRK-07 | A step that can’t be undone shall always ask for confirmation, with a summary and “This can’t be undone.” DD-28. | Must |
+| FE-WRK-08 | While offline, form entries shall be kept on the phone and “Finish step” shall wait for a connection, with “Saved on this phone. Finish when you’re back online.” Nothing is sent automatically. Photos and files need a connection. Entries shall be deleted from the phone at sign-out. DD-29. | Should |
+| FE-WRK-09 | People with a process role shall see only “Payment confirmed” or “Waiting for payment”. Amounts due, amounts paid and payment details shall be left out completely, with no placeholder. Finance shall see the full payment section. DD-31. | Must |
 
 ### 4.5 Portal (FE-POR)
 
@@ -156,6 +173,9 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-ADM-01 | Tenant admins shall invite users, assign roles, manage departments and view the audit log with export. | Must |
 | FE-ADM-02 | The app shall show in-app notifications live and let users set email and in-app preferences. | Must |
 | FE-ADM-03 | Admins shall see token use against the plan budget and agent action counts. | Should |
+| FE-ADM-04 | Process owners shall be able to turn off agents in their own processes, and tenant admins any agent, plus “Turn off all agents” and “Turn on all agents”. The screen shall show who switched an agent off and when. DD-25. | Must |
+| FE-ADM-05 | Admin settings shall hold the working days, working hours and the workspace’s own exceptions, and show the public holidays. Process settings shall show all of them read-only. DD-26. | Must |
+| FE-ADM-06 | Notification preferences shall open from a “Preferences” button on Notifications and from My account. They shall list seven kinds (new task, due soon, overdue, escalated, record completed, draft ready, new version live) with separate in-app and email choices, all on by default. In-app “New task” and “Escalated” can’t be turned off. DD-35. | Must |
 
 ## 5. Design system and UI rules
 
@@ -295,4 +315,4 @@ The frontend MVP is accepted when the three pilot processes can be built and run
 2. Should the Blueprint editor be fully editable on tablets, or read-only like phones?
 3. Should a separate Operator console be built now, or use admin tools in the backend until later?
 4. Which languages after English (for example Yoruba, Hausa, Igbo, French) and when?
-5. Is an offline mode for staff tasks needed in a later phase (for example in low-connectivity areas)?
+5. Is an offline mode for staff tasks needed in a later phase (for example in low-connectivity areas)? The MVP only keeps form entries on the phone (FE-WRK-08).

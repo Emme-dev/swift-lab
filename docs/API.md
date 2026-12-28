@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-29 were added on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-38 were added on 28 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -113,6 +113,7 @@ Every error has the same shape:
 | `finance_approval_required` | 409 | The record cannot be cancelled again while Finance decides |
 | `step_held` | 409 | This step cannot be undone and was not started, so it waits until Finance decides on the cancellation |
 | `invalid_state` | 409 | Not possible now, such as publishing an untested version |
+| `ai_budget_used` | 409 | The AI budget for this month is used up, so a test cannot use real AI |
 | `already_exists` | 409 | Another item has this email address or name |
 | `draft_exists` | 409 | The process already has an open draft |
 | `request_in_progress` | 409 | The first request with this idempotency key is still running |
@@ -206,11 +207,13 @@ The server decides on every request. The "Who" column uses these names, taken fr
 | Manager | Processes of the departments that limit the role, or all if none does |
 | Staff | None, until phase 12 adds process roles |
 
-**Who sees business amounts (API-10).** Business amounts are the quote total, invoice amount, amount due, amount paid and payment status. They are in `amounts` on records, tasks and portal requests.
+**Who sees business amounts (API-10, API-30).** Business amounts are in `amounts` on records, tasks and portal requests.
 
-- They are shown to process roles marked `canSeeAmounts` in the Blueprint, to the payment role, and to a client for their own request.
+- The quote total and invoice amount are shown to process roles marked `canSeeAmounts` in the Blueprint, to the payment role, and to a client for their own request.
+- The amount due, amount paid, due date and detailed `paymentStatus` are shown only to the payment role, and to a client for their own request.
+- Everyone with a process role in the process gets `paymentState`, which is `waiting` or `confirmed`. The screen says "Waiting for payment" or "Payment confirmed".
 - Being an owner, manager or tenant admin is not enough. The person also needs one of those roles.
-- For everyone else `amounts` is left out, and so are record fields with an `amountKind`. This also applies to lists, exports, search, the timeline and task facts.
+- What a person may not see is left out of the reply, without a sign that it exists. This includes record fields with an `amountKind`. This also applies to lists, exports, search, the timeline and task facts.
 
 **Allowed actions.** Records, tasks, drafts, versions and similar items include `allowedActions`, such as `["complete", "delegate"]`. The web app uses it only to show or hide buttons. The server checks again when the action arrives.
 
@@ -291,6 +294,11 @@ Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-0
 | --- | --- | --- | --- | --- | --- |
 | `PATCH /me` | 3 | Change own name or time zone | Signed in, Client | `name?`, `timeZone?` | `Session` |
 | `POST /me/password` | 3 | Change own password. Ends other sessions | Signed in, Client | `currentPassword`, `newPassword` | 204 |
+| `POST /me/two-factor/disable` | Not planned yet | Turn off own two-factor sign-in. Refused for tenant admins | Signed in, Client | `password` or `code` | 204 |
+| `GET /me/recovery-codes` | Not planned yet | See how many codes are left | Signed in, Client | none | `remaining` |
+| `POST /me/recovery-codes` | Not planned yet | Make ten new codes. The old ones stop working | Signed in, Client | `password` or `code` | `recoveryCodes`. Shown once |
+| `GET /me/sessions` | Not planned yet | List own signed-in devices | Signed in, Client | none | List of `{ id, device, lastSeenAt, isCurrent }` |
+| `POST /me/sessions/{sessionId}/sign-out` | Not planned yet | Sign out one device | Signed in, Client | none | 204 |
 | `GET /users` | 3 | List and search users | Admin | Filters `q`, `status`, `role`, `departmentId` | List of `User` |
 | `POST /users` **K** | 3 | Invite by email | Admin | `email`, `name`, `kind`, `roles[]`, `departmentId?`, `branchId?`, `organisationId?` | 201 `User` |
 | `GET /users/{userId}` | 3 | One user with roles | Admin | none | `User` |
@@ -308,7 +316,7 @@ Requirements: FR-TEN-02 to FR-TEN-04, BE-TEN-04, FE-AUTH-03, FE-ADM-01, FE-POR-0
 | `PATCH /branches/{branchId}` | 13 | Rename | Admin | `name` | `Branch` |
 | `GET /settings` | 7 | Read tenant settings | Admin | none | `Settings` |
 | `PATCH /settings` | 7 | Change settings | Admin | `name`, `timeZone`, `defaultNotifications`, `excludedAiProviders` | `Settings` |
-| `GET /settings/working-calendar` | 20 | Read working days, hours and holidays | Admin | none | `WorkingCalendar` |
+| `GET /settings/working-calendar` | 20 | Read working days, hours and holidays | Admin, Owner, Builder | none | `WorkingCalendar` |
 | `PUT /settings/working-calendar` | 20 | Replace working days, hours and exceptions | Admin | `workingDays`, `exceptions` | `WorkingCalendar` |
 | `PUT /settings/logo` | 25 | Upload the logo | Admin | PNG file, 1 MB at most | `logoUrl` |
 | `GET /settings/logo` | 25 | Read the logo | Signed in, Client | none | PNG file |
@@ -330,12 +338,13 @@ WorkingCalendar = { timeZone, workingDays: [{ weekday, startsAt, endsAt }],
 - The operator sets `plan` and `monthlyTokenBudget`. The API only shows them.
 - **Workspace address.** `slug` has lowercase letters, digits and single hyphens between them, and 3 to 40 characters. `admin`, `api`, `app`, `www`, `support`, `status` and `docs` are reserved (API-14). It is set when the operator creates the workspace, and the API only shows it.
 - The last active tenant admin cannot be deactivated or lose the role (409).
+- **My account (API-36).** A person turns on two-factor sign-in with the two set-up endpoints in section 4.2. Turning it off, or making new recovery codes, needs the password or a current code. Wrong ones count towards the lockout. Tenant admins cannot turn it off (403). Both are events, and the person is told by email. `device` is a short name made from the browser's own description.
 - **For now, only staff can be invited.** A request with `kind: external` or an `organisationId` is refused with 422 until phase 25, and one with a `branchId` until phase 13.
 - Only the manager role can be limited to a department. A person can have no role at all.
 - The invitation email is sent after the person is saved. If it fails, an admin sends it again.
 - Someone who was deactivated before accepting returns to `invited` when reactivated, and needs a new invitation.
 - `allowedActions` of a `User`: `update`, `change_roles`, `resend_invitation`, `deactivate`, `reactivate`, `reset_two_factor`.
-- **Working calendar.** A new workspace starts with Monday to Friday, 09:00 to 17:00, in the tenant's time zone. `publicHolidays` is read only: Swift Lab operators load the Nigerian public holidays each year and add days that the government announces later. With `exceptions` a tenant closes on another day, or works on a public holiday.
+- **Working calendar.** It is set once per workspace. Process owners and builders can only read it. A new workspace starts with Monday to Friday, 09:00 to 17:00, in the tenant's time zone. `publicHolidays` is read only: Swift Lab operators load the Nigerian public holidays each year and add days that the government announces later. With `exceptions` a tenant closes on another day, or works on a public holiday.
 - Business hours count only time inside working hours. With an 8-hour day, 24 business hours are 3 working days. A change to the calendar moves deadlines that are still open.
 - Provider keys never pass through this API. `isReady` says only whether a key is set.
 
@@ -445,16 +454,19 @@ Requirements: FR-BPE-01 to FR-BPE-08, FR-GEN-01 to FR-GEN-04, FR-GEN-08, FR-GEN-
 | `GET /versions/{versionId}` | 12 | One version with its content | Owner, Builder | none | `Version` with `content` |
 | `GET /processes/{processId}/comparison` | 12 | Differences between two Blueprints | Owner, Builder | `baseVersionId`, then `versionId` or `draftId` | `Comparison` |
 | `POST /versions/{versionId}/releases` **K** | 12 | Send to test, or publish live | Owner | `stage`: `test` or `live` | `Version` |
-| `POST /processes/{processId}/test-cases` **K** | 16 | Start a sample case | Owner, Builder | `fields`, `startNodeKey?` | 201 `Record` |
-| `POST /test-cases/{recordId}/advance-time` **K** | 16 | Move test time forward | Owner, Builder | `duration` | `Record` |
-| `POST /processes/{processId}/run-migrations` **K** | 16 | Preview or move open runs to a newer version | Owner | `toVersionId`, `runIds?`, `isPreview` | `[{ runId, recordId, result, reason? }]` |
+| `POST /versions/{versionId}/send-back` **K** | 12 | Withdraw a version that is not live and open a new draft from it | Owner | `comment` | 201 `Draft` |
+| `POST /processes/{processId}/test-cases` **K** | 16 | Start a sample case | Owner, Builder | `fields`, `startNodeKey?`, `agentMode?`: `simulated` or `real` | 201 `Record` |
+| `GET /versions/{versionId}/test-estimate` | 19 | Estimated cost of a test case with real AI | Owner | none | `estimatedTokens`, `estimatedCostMicroUsd`, `budget`: `ok`, `near_limit` or `used_up` |
+| `POST /test-cases/{recordId}/advance-time` **K** | 16 | Move the time of one test case forward | Owner, Builder | One of `duration`, `workingDays` or `until`: `next_deadline` | `Record` |
+| `POST /processes/{processId}/run-migrations` **K** | 16 | Preview or move open records to a newer version | Owner | `toVersionId`, `recordIds?`, `isPreview` | `[{ record: { id, reference }, result: "can_move", "moved" or "stays", reason? }]` |
 
 ```ts
 Draft = { id, processId, basedOnVersionId?, status, revision, schemaVersion, content,
           problems: [Problem], updatedBy?, updatedAt, allowedActions }
 Problem = { elementId, code, severity: "must_fix" | "warning", message }
 Version = { id, processId, versionNumber, approvedBy, approvedAt, comment?,
-            releases: [{ stage, releasedBy, releasedAt }], allowedActions }
+            releases: [{ stage, releasedBy, releasedAt }], sentBack?: { by, at, comment },
+            finishedTestCases, untestedPaths: [{ transitionId, name }], allowedActions }
 Comparison = { added: [Change], removed: [Change], changed: [Change] }
 Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 ```
@@ -467,8 +479,16 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 - `onTaken` on a transition that leaves a decision, and `onLate` on an exception, name an action and a role: `{ "action": "open_case", "roleId": "inside_sales" }`. `onLate`, like `onLimit` on a loop, can also be `escalate`.
 - `stateId` on a step is the state the record takes when that step starts.
 - `isIrreversible` marks a task, approval, agent task or sub-process that cannot be undone, such as a delivery. `process.cancellationEscalationRoleId` and `process.cancellationFinalEscalationRoleId` name the roles told when Finance is late (section 9.1). If a process has a payment step, a missing role is `must_fix`, and no step marked `isIrreversible` is a `warning`.
-- A version goes live only after it has been released to test and at least one test case has finished.
-- Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run.
+- A version goes live only after it has been released to test and at least one test case has run from start to end on that exact version. A cancelled or unfinished test case does not count, and does not block. `untestedPaths` is only a reminder.
+- **Sending back (API-33).** `send-back` works on a version that is not live. The version stays as it was approved and is marked `withdrawn`. The new draft is a copy of it, and the next approval gets a new number. `comment` is required here, and also when the owner asks for changes to a draft that is not approved yet. The builder is notified. If the process already has an open draft, the reply is `draft_exists`.
+- **Moving open records (API-34).** Without `recordIds`, the preview covers every open record. A record moves completely or not at all. It stays when any of its current steps, on every parallel path, is missing in the new version, when a step or connection directly before or after a current step differs, or while Finance decides on its cancellation. The core checks again when it moves the record. Each move is in the record's timeline and cannot be undone.
+- Publishing and moving records are offered only on screens of at least 1024 px. This is a rule of the web app. The core checks who the person is, not their screen.
+- **Agent steps (API-31).** Each has an action type with a highest level: `read_and_summarise` 3, `draft_for_review` 1, `update_internal_fields` 3, `client_message` 1 and `delete_data` 1. A higher level is a `must_fix` problem. At level 3 the step also needs `maxActionsPerDay` and `changeableFieldIds`, and has `lowerAfterFailures`, the number of errors or rejections after which it drops to level 1. It can have a condition on the record. Payment and money fields can never be changeable fields.
+- **Quick answers.** A task step can have quick answers, each with a label and what it fills in: a fixed value, the value of another field, or nothing. `Form` returns them with the values already worked out. They cannot fill a payment field.
+- **When the approver cannot decide (API-37).** An approval step can name a role that decides instead. Without one, it is the process owner. If the approval depends on a value limit, a missing role, or a role without `canSeeAmounts`, is `must_fix`. Payment steps and the decision on a cancellation have no fallback. The person who takes over must also pass the rule on earlier steps.
+- Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run. There, the rule that different people must do certain steps compares roles, not people.
+- **Test clock (API-35).** Time moves forward only, and only for that test case. `testClock` on the record gives its current time.
+- **Agents in tests (API-35).** They are `simulated` unless the owner chooses `real`. A simulated agent makes no AI call. Real use counts against the token budget and is marked as a test. When the budget is used up, `real` returns `ai_budget_used`.
 - Test cases send no email to clients and create no payment requests.
 
 ## 9. Records and search
@@ -501,17 +521,17 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 
 ```ts
 RecordSummary = { id, reference, title, state: { key, name }, status, owner?, organisation?,
-                  dueAt?, amounts?: BusinessAmounts, mark?: "delivered_during_cancellation_review",
+                  dueAt?, amounts?: BusinessAmounts, paymentState?: "waiting" | "confirmed", mark?: "delivered_during_cancellation_review",
                   isTest, createdAt, updatedAt }
 BusinessAmounts = { quoteTotal?: Money, invoiceAmount?: Money, amountDue?: Money, amountPaid?: Money,
                     paymentStatus?, dueOn? }
 Record = RecordSummary & { process, versionNumber, rowVersion, fields, fieldDefinitions: [Field],
                   person?, openTasks: [TaskSummary], cancellation?: Cancellation,
-                  allowedActions }
+                  testClock?, allowedActions }
 Cancellation = { status: "waiting_for_finance" | "done" | "refused", reason, requestedBy, requestedAt,
                  decisionDueAt?, escalations: [{ role, dueAt, notifiedAt? }], heldSteps: [{ key, name }],
                  deliveredDuringReviewAt?, decidedBy?, decidedAt?, comment? }
-Form = { fields: [Field], submitLabel }
+Form = { fields: [Field], submitLabel, quickAnswers?: [{ id, label, values: [{ key, value }] }] }
 Field = { key, name, type, isRequired, isReadOnly, options?, min?, max?, helpText?, isPayment }
 TimelineEntry = { id, kind, at, actor: { type, id?, name }, action, fromState?, toState?, text?,
                   commentId?, attachmentId?, agentActionId? }
@@ -523,6 +543,7 @@ RecordPayment = { id, purpose, amount: Money, paid: Money, status, dueOn?,
 ```
 
 - Field `type` values are those of the Blueprint schema, such as `money`, `percent`, `file`, `enum`, `list` and `ref`.
+- `paymentState` is `confirmed` once Finance has confirmed the payment, and `waiting` before that. It is missing when the record has no payment step, or the person has no role in the process.
 - `paymentStatus` is one of `not_paid`, `checking`, `part_paid`, `paid`, `failed`, `overdue` and `cancelled`. `amountDue` is what was asked for and is not yet paid.
 - `manualReference` is what Finance typed for a bank transfer or cash. A provider's reference is never returned.
 - Search returns only what the person may see, and never searches amounts.
@@ -579,7 +600,7 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 
 ```ts
 TaskSummary = { id, kind, title, record: { id, reference, title }, process: { id, name },
-                assignee?, startedAt?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isTest }
+                assignee?, startedAt?, dueAt?, sla: "on_track" | "at_risk" | "overdue", status, isHeld, isIrreversible, isTest }
 Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }],
                 agentAction?: AgentAction, amounts?: BusinessAmounts, allowedActions }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
@@ -591,6 +612,7 @@ PaymentMismatch = { id, provider, day, kind, record?: { id, reference }, ours?: 
 ```
 
 - Each task kind has exactly one closing action. Using another returns `invalid_state`.
+- When `isIrreversible` is true, the web app always asks for confirmation, with a summary, before it sends the closing action.
 - `comment` is required to reject. `output` is allowed only for an agent draft: it carries the person's edits, and the original draft is kept.
 - If two people act at once, one succeeds and the other gets `already_done`.
 - **Cases.** `exceptionKey` is the ID in the Blueprint of the exception, or of the transition that opened the case. Resolving a case opened by a decision path moves the record along that path, and `nextTasks` holds the new tasks. Resolving a case about a late step leaves that step open.
@@ -608,23 +630,28 @@ Requirements: FR-AGT-01 to FR-AGT-05, FR-AGT-07, FR-AGT-08, BE-ANL-01, FE-WRK-04
 | Endpoint | Phase | Purpose | Who | Request | Response |
 | --- | --- | --- | --- | --- | --- |
 | `GET /agents` | 19 | Agents with status and levels | Admin, Owner | `processId` | List of `Agent` |
-| `PUT /agents/{agentId}/kill-switch` | 19 | Stop or restart one agent | Admin | `isOn` | `Agent` |
-| `PUT /settings/agents/kill-switch` | 19 | Stop or restart all agents | Admin | `isOn` | `isOn`, `changedAt` |
+| `PUT /agents/{agentId}/kill-switch` | 19 | Stop or restart one agent | Admin, Owner | `isOn` | `Agent` |
+| `POST /agents/{agentId}/restore-level` | 19 | Give a step that dropped to level 1 its own level again | Owner | `stepKey` | `Agent` |
+| `PUT /settings/agents/kill-switch` | 19 | Stop or restart all agents | Admin | `isOn` | `isOn`, `changedAt`, `changedBy` |
 | `GET /agent-actions` | 19 | What agents did | Admin, Owner | `agentId`, `recordId`, `status`, `createdFrom`, `createdTo` | List of `AgentAction` |
 | `GET /agent-actions/{actionId}` | 19 | One action, with inputs and output | Owner, or Role for that record | none | `AgentAction` with `input` |
 
 ```ts
-Agent = { id, processId, name, goal, isLead, actions: [{ key, autonomyLevel }],
-          fallbackRole, isStopped, stoppedBy?, stoppedAt? }
+Agent = { id, processId, name, goal, isLead,
+          actions: [{ stepKey, type, autonomyLevel, maxActionsPerDay?, loweredAt? }],
+          fallbackRole, isStopped, stoppedBy?, stoppedAt?, allowedActions }
 AgentAction = { id, agent: { id, name }, action, autonomyLevel, status, recordId?, output?,
                 finalOutput?, reasoningSummary?, sources: [{ title, quote, anchor? }],
-                decidedBy?, decidedAt?, createdAt }
+                decidedBy?, decidedAt?, isTest, isSimulated, createdAt }
 ```
 
 - `isOn: true` means that the agent is **stopped**. The core checks it before each request and again before using a result.
+- **Who may use it (API-32).** A process owner can stop the agents of their own processes. A tenant admin can stop any agent, or all of them. An owner cannot restart an agent that an admin stopped. Stopping an agent covers live work, tests and drafts. Waiting work goes to the step's fallback role.
+- The switch for all agents is separate from the switch of each agent. Restarting all agents leaves an agent stopped if it was stopped by itself.
+- **Limits at level 3 (API-31).** Actions are counted per step and day, in the tenant's time zone. Work outside working hours, over the daily maximum or not matching the condition goes to the fallback role. The core checks the condition, so no amount leaves it. A drop to level 1 and its restoring are events.
 - Approving, editing and rejecting a draft use `POST /tasks/{taskId}/decision`. There is no second way.
 - An admin sees the list and counts. Inputs and outputs contain record data, so they follow the record rule in section 3.
-- Agents, their goals and levels change only through a Blueprint version. No endpoint edits them.
+- Agents, their goals, levels and limits change only through a Blueprint version. The one exception is a step that dropped to level 1, which the owner can restore to the level in the version.
 
 ## 12. Notifications and live updates
 
@@ -638,6 +665,13 @@ Requirements: FR-CHN-06, BE-RT-01 to BE-RT-03, FE-ADM-02, BE-NFR-04.
 | `PUT /me/notification-preferences` | 18 | Replace choices | Signed in, Client | Same list | Same list |
 | `POST /live-sessions` | 6 | Set the 60-second real-time cookie | Signed in | none | 204 |
 | `POST /client-errors` | 3 | Report a browser error | Signed in, Client | `message`, `path`, `release`, `requestId?` | 204 |
+
+**Kinds (API-38).** The seven kinds with a choice are `task_assigned`, `due_soon`, `overdue`, `escalated`, `record_completed`, `draft_ready` and `version_live`.
+
+- In-app and email are separate choices, all on by default. Turning off `inApp` for `task_assigned` or `escalated` returns 422, for a person and for the workspace defaults.
+- `important` is an eighth kind that is always sent and is not in the preferences. It covers a version sent back, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages.
+- Notifications and emails never include payment details.
+- A client account sees only the kinds that it can receive.
 
 **The live connection.** On the real-time service, `GET /live` (phase 6) with an optional `lastEventId` returns server-sent events:
 
@@ -1194,5 +1228,14 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-27 | `GET /auth/workspaces/{address}` shows the company name of a workspace to anyone. Decided by the product owner on 28 December 2026 | People see that they are signing in to the right company. The accepted risk: someone who tries addresses can learn which companies use Swift Lab. The limit per network address slows this down |
 | API-28 | The code step says that an account is locked and for how long. The password step does not. Decided by the product owner on 28 December 2026 | The person has already entered the right password, so it reveals nothing about which emails exist |
 | API-29 | `GET /processes/owners` lists the people who can own a process, with only their ID and name. Decided by the product owner on 28 December 2026 | A new process needs an owner, and only admins may list users. Builders and process owners learn nothing else about their colleagues |
+| API-30 | The amount due, amount paid and detailed payment status are only for the payment role and the client. Other process roles get `paymentState` with two values. This narrows API-10 (DD-31) | Staff need to know whether to continue, not how much was paid |
+| API-31 | Every agent step has an action type with a highest level, and limits at level 3. The core enforces both. A step can drop to level 1 by itself, and only the owner restores it (DD-23, DD-24) | A builder cannot give an agent more freedom than the type of work allows |
+| API-32 | Process owners can stop agents in their own processes. They cannot restart one that a tenant admin stopped (DD-25) | The person closest to the work can act at once, and an admin's decision stands |
+| API-33 | Sending a version back withdraws it and opens a new draft (DD-20) | Approved versions never change |
+| API-34 | Records, not runs, are moved to a new version, completely or not at all (DD-17) | People think in records, and half a move would leave parallel work on two versions |
+| API-35 | A test case has its own clock, checks different people by role, and uses simulated agents unless the owner chooses real AI (DD-21, DD-22) | One person must be able to test a whole process, without AI cost by surprise |
+| API-36 | Turning off two-factor sign-in or making new recovery codes needs the password or a current code. Tenant admins cannot turn it off (DD-34) | A stolen session must not remove the second factor (API-21) |
+| API-37 | An approval step names who decides when the approver cannot. A value limit needs a named role, and payment steps have none (DD-30) | Work does not get stuck, and a limit cannot be avoided |
+| API-38 | Seven notification kinds have preferences. Important notices are always sent (DD-35) | People can reduce messages without missing something they must act on |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

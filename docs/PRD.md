@@ -1,9 +1,9 @@
 # Swift Lab: Product Requirements Document
 
-**Status:** Approved by the product owner on 25 December 2026, including the proposals in sections 15.1 to 15.4.
+**Status:** Approved by the product owner on 25 December 2026, including the proposals in sections 15.1 to 15.4. The requirements marked DD-17 to DD-35 were added on 28 December 2026.
 **Sources:** the four specifications and the example Blueprint in `docs/source/`.
 
-This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. An approved decision in section 15 overrides the source wording it refers to.
+This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications, except the requirements marked DD-17 to DD-35 from the design review. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. An approved decision in section 15 overrides the source wording it refers to.
 
 ## Contents
 
@@ -114,7 +114,7 @@ Staff and external parties often have low-end Android phones and slow or unstabl
 6. The owner answers or skips questions and sees what each answer changed.
 7. The owner checks each element against its source, corrects the draft and approves it.
 8. The approved version goes to a test space. The owner runs two or three sample cases.
-9. The owner publishes. Users receive invitations and tasks.
+9. The owner publishes on a computer, after at least one sample case has run from start to end (FR-GEN-11, FR-GEN-12). Users receive invitations and tasks.
 
 **If the SOP cannot be read** (wrong format, over 50 pages or a scanned image), the system explains why and offers pasted text or the manual builder.
 **If a sub-job fails twice,** the job shows "Needs review" and the owner can complete that part by hand.
@@ -132,7 +132,7 @@ Staff and external parties often have low-end Android phones and slow or unstabl
 
 **Actors:** Client, Inside Sales, Sales Manager, Fulfilment, Finance, Logistics and agents.
 
-1. The client sends an RFQ by email or portal. The Intake Agent creates the order record and acknowledges it.
+1. The client sends an RFQ by email or portal. The Intake Agent creates the order record, and Swift Lab acknowledges it by a fixed rule, not AI.
 2. The Quotation Agent drafts a quote. Inside Sales reviews and sends it, with a manager's approval above the limits in section 13.3.
 3. The client approves the quote in the portal and uploads a purchase order (PO).
 4. The PO Validation Agent compares the PO with the quote. A mismatch creates an exception case.
@@ -161,11 +161,13 @@ Staff and external parties often have low-end Android phones and slow or unstabl
 1. The owner edits the Blueprint, uploads a revised SOP or accepts a system suggestion.
 2. The system shows what was added, changed and removed.
 3. The owner approves, tests and publishes the new version.
-4. New runs use the new version. Open runs keep the version they started with, unless the owner chooses to migrate them safely (BE-RUN-08).
+4. New runs use the new version. Open runs keep the version they started with, unless the owner chooses to move them safely (BE-RUN-08, FR-GEN-10).
 
 ## 5. Functional requirements
 
 IDs and priorities come from the main specification. **Must:** the MVP cannot ship without it. **Should:** an MVP target that may slip. **Could:** later, if time allows. **Won't:** not in the MVP. A "D" number refers to a decision in section 15.
+
+Requirements marked with a "DD" number come from the design review of 28 December 2026, not from the main specification. The DD numbers are listed in `docs/DESIGN.md` section 18.
 
 ### 5.1 Tenants and users
 
@@ -177,6 +179,9 @@ IDs and priorities come from the main specification. **Must:** the MVP cannot sh
 | FR-TEN-04 | A tenant has departments, and each department holds one or more processes. | Must |
 | FR-TEN-05 | No user can read or change another tenant's records. | Must |
 | FR-TEN-06 | Users can sign in with email, password and a one-time code, or with Google or Microsoft. See D6. | Should |
+| FR-TEN-07 | Set working days, working hours and the workspace's own exceptions once per workspace, in Admin settings. Swift Lab operators load the public holidays. Process settings show all of them read-only. DD-26. | Must |
+| FR-TEN-08 | When a person sets up two-factor sign-in, hide the key until they choose "Show key", offer "Copy key", and never show the key again after setup. DD-33. | Must |
+| FR-TEN-09 | Every user has a My account page to change their password, turn two-factor sign-in on or off, see how many recovery codes are left and make new ones, and sign out other devices. Turning two-factor sign-in off or making new codes needs the password or a current code. Tenant admins cannot turn it off. DD-34. | Must |
 
 ### 5.2 SOP intake
 
@@ -236,10 +241,11 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-BPE-06 | Require a process owner's approval before a Blueprint becomes a live system. | Must |
 | FR-BPE-07 | Version every approved Blueprint and keep the full approval history. | Must |
 | FR-BPE-08 | Compare a re-uploaded SOP with the current Blueprint and show the differences for approval. | Should |
+| FR-BPE-09 | Let the process owner send a version back to the builder, with a required comment. The approved version is withdrawn and never changes. A new draft is made from it, the builder is notified, and the comment stays in the version history. DD-20. | Must |
 
 **Steps that cannot be undone.** The builder marks each step that dispatches, delivers or releases goods, or that cannot be undone for another reason. If they have not started, they are held while a cancellation waits for Finance (D32).
 
-**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. Every action that opens a case names a role, and only a path that leaves a decision can open one directly. Two fields that are compared have the same type and currency. No agent task sits on a payment step, and no agent is granted a money field. A process with a payment step names the two roles that are told when Finance does not decide on a cancellation in time. A process with a payment step but no step marked as impossible to undo gets a warning.
+**Validation rules.** A Blueprint has exactly one start. Every node can be reached and every path reaches an end. Every task, approval and agent task has a role or agent. Every decision has a default path. Every parallel split has a matching join. Every loop has a limit and an action when the limit is reached. An approval that depends on a value limit names the role that decides when the approver cannot, and that role may see the amount (FR-RUN-11). Every agent task has an action type, a level no higher than that type allows, and at level 3 its limits (FR-AGT-11, FR-AGT-12). Every action that opens a case names a role, and only a path that leaves a decision can open one directly. Two fields that are compared have the same type and currency. No agent task sits on a payment step, and no agent is granted a money field. A process with a payment step names the two roles that are told when Finance does not decide on a cancellation in time. A process with a payment step but no step marked as impossible to undo gets a warning.
 
 ### 5.6 System generator
 
@@ -254,6 +260,18 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-GEN-07 | Generate the lead agent and sub-agents defined in the Blueprint, with their autonomy levels. | Must |
 | FR-GEN-08 | Build into a test space first, let the owner run sample cases, and publish only on approval. | Must |
 | FR-GEN-09 | Migrate open records safely when a new version is published. See D16. | Should |
+| FR-GEN-10 | Open records finish on the version they started on. After a new version is published, the process owner may move open records to it, after a preview. Each move is recorded in the record's timeline. DD-17. | Must |
+| FR-GEN-11 | Only the process owner can publish, with an explicit "Publish live" on a computer. Phones show the status only. Moving open records is also done only on a computer. DD-18. | Must |
+| FR-GEN-12 | A version can go live only after at least one test case has run from start to end on that exact version. Untested paths are listed as a reminder and never block publishing. DD-19. | Must |
+| FR-GEN-13 | In the test space, builders and process owners can act as every role, which is recorded, and move the time of one test case forward. Testing is done on a computer. Phones show test results only. DD-21. | Must |
+
+**Moving open records (DD-17).** The preview selects every record that can move, and the owner can take single records out. The owner is told that this cannot be undone. A record moves completely or not at all. It stays on its old version if:
+
+- any of its current steps, including steps on parallel paths, was removed in the new version
+- the steps directly before or after any current step changed
+- Finance is still deciding on its cancellation
+
+**Testing (DD-19, DD-21).** Every new version needs its own finished test case. A test case that stops partway does not block publishing if another has finished. Test time can move forward by 1 hour, 1 working day, to the next deadline or by a chosen amount. It applies to that test case only, and the test clock is always visible. In a test, the rule that different people must do certain steps is checked by role, because one person plays every role.
 
 ### 5.7 Workflow runtime
 
@@ -266,6 +284,16 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-RUN-05 | Create an exception case and route it to the defined role when an exception occurs. | Must |
 | FR-RUN-06 | Show a timeline for every record with all actions, comments, documents and agent activity. | Must |
 | FR-RUN-07 | Let authorised users search and filter records by status, owner, date, client and custom fields. | Should |
+| FR-RUN-08 | Offer quick answers on a step, set up by the builder, such as "Yes, all items received, no damage". Show the values that an answer filled in before the person finishes the step. DD-27. | Should |
+| FR-RUN-09 | Always ask for confirmation, with a summary, before a person finishes a step that cannot be undone, such as signing a delivery note. DD-28. | Must |
+| FR-RUN-10 | Keep what a person typed on their phone while they are offline. The step is finished only when they are back online and choose to finish it. DD-29. | Should |
+| FR-RUN-11 | Each approval rule names who decides when the approver cannot, for example because they did an earlier step. The default is the process owner. DD-30. | Must |
+| FR-RUN-12 | Show people with a process role whether a payment is confirmed. Show amounts due, amounts paid and payment details only to Finance, and to clients for their own request. DD-31. | Must |
+| FR-RUN-13 | Staff see all records in processes where they hold a role, process owners see all records in their processes, and managers see the records of their team or branch. DD-32. | Must |
+
+**When the approver cannot decide (DD-30).** Payment steps and Finance's decision on a cancellation have no such fallback: only Finance decides. An approval that depends on a value limit needs a named role, not the default. The person who takes over must not have done an earlier step that excludes them.
+
+**Working offline (DD-29).** Only form entries are kept, not photos or files, and only on that phone. They are deleted when the person signs out. Nothing is sent automatically in the MVP.
 
 **Cancelling a record (D32).** Only a process owner can cancel, with a reason. If no money was received, all work stops at once. If money was received, Finance must decide first:
 
@@ -286,6 +314,9 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-CHN-04 | Send and receive WhatsApp messages, as an optional plugin enabled per tenant on demand. | Could |
 | FR-CHN-05 | Let staff approve, reject or update simple tasks by replying on WhatsApp or email. | Should |
 | FR-CHN-06 | Send in-app, email and WhatsApp notifications according to each user's preferences. See D10. | Must |
+| FR-CHN-07 | Let each user choose in-app and email notifications separately for seven kinds: new task, due soon, overdue, escalated, record completed, draft ready and new version live. All are on by default. In-app "New task" and "Escalated" cannot be turned off. DD-35. | Must |
+
+**Notifications (DD-35).** Notifications never include payment details. Some messages are outside the seven kinds and always arrive as "Important notices": a version sent back to the builder, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages. Tenant admins can change the workspace defaults, except the two in-app kinds that cannot be turned off.
 
 ### 5.9 AI agents
 
@@ -300,6 +331,10 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-AGT-07 | Provide a kill switch per agent and per tenant that stops agent actions immediately. | Must |
 | FR-AGT-08 | Agents answer only from the tenant's SOP, knowledge articles and records, and cite the source. | Must |
 | FR-AGT-09 | Let an admin test an agent against past records before switching it on. | Should |
+| FR-AGT-10 | Agents in test cases are simulated by default, with no AI cost. Only the process owner can choose real AI, after seeing the estimated cost. DD-22. | Must |
+| FR-AGT-11 | The builder gives every agent step an action type. The type sets the highest autonomy level allowed (section 6.1). DD-23. | Must |
+| FR-AGT-12 | A step at level 3 has limits: a maximum number of actions a day, the fields it may change, working hours only, and an automatic drop to level 1 after a set number of errors or rejections (section 6.1). DD-24. | Must |
+| FR-AGT-13 | Process owners can turn off agents in their own processes. Tenant admins can turn off any agent, or all agents at once (section 6.3). DD-25. | Must |
 
 ### 5.10 Model gateway and token control
 
@@ -374,16 +409,36 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | 0, Suggest | Recommends. A person acts | Draft a reply to a client |
 | 1, Act with approval | Prepares. A person approves | Send a quote above a set value |
 | 2, Act and notify | Acts, then informs the owner | Send a request to the right team |
-| 3, Fully autonomous | Acts within strict limits, for low-risk actions only | Send a routine order status update |
+| 3, Fully autonomous | Acts within strict limits, for low-risk actions only | Summarise a long request for staff |
 
 The level is set per agent and per action. Agents that deal with client commitments start at level 0 or 1. A level rises only when results show the agent is accurate.
+
+**Highest level per action type (DD-23)**
+
+| Action type | Highest level | Note |
+| --- | --- | --- |
+| Read and summarise | 3 | |
+| Draft for review | 1 | A person always reviews the draft |
+| Update internal fields | 3 | Only the listed fields. Includes creating a record |
+| Message or commitment to a client | 1 | A person approves every message that an agent writes. Messages sent by a fixed rule, such as an acknowledgement, do not use AI |
+| Delete data | 1 | |
+
+**Limits at level 3 (DD-24)**
+
+- The builder must set a maximum number of actions a day and the fields the agent may change.
+- The agent works only in the workspace's working hours.
+- After a set number of errors or rejections, the step drops to level 1 by itself. Only the process owner can restore the level. Both are recorded.
+- The builder may add a condition on the record. The system checks it before the agent runs, so the agent never sees an amount.
+- Work that falls outside a limit goes to the fallback role.
+
+**Agents in tests (DD-22).** A simulated agent is labelled "Simulated agent" and uses no AI. Real AI shows its estimated cost first, counts against the token budget, and is marked "Test" in the execution record. There is a warning at 80% of the budget. When the budget is used up, real AI is not available in tests.
 
 ### 6.2 Payment isolation
 
 - Payments run in a separate service that holds the provider keys. The AI service has no credentials for it and no network route to it.
 - A Blueprint with an agent task on a payment step fails validation.
 - The AI service receives no amounts at all, and no account details or transaction references. Agents work with items and quantities. The core adds prices and compares amounts by rule.
-- People see business amounts if their role allows it: quote total, invoice amount, amount due, amount paid and payment status (D34).
+- People see the quote total and invoice amount if their role allows it (D34). Only Finance sees the amount due, the amount paid and payment details, and a client sees the amounts of their own request. Other people with a process role see only "Payment confirmed" or "Waiting for payment", with no sign that anything is hidden (DD-31).
 - Agents see only an order's state name, such as "Payment confirmed". A tenant can hide even that.
 - The rules engine sends payment reminders and escalations.
 - Any attempt by the AI service to reach payment data is blocked, logged and reported to the operator.
@@ -391,6 +446,13 @@ The level is set per agent and per action. Agents that deal with client commitme
 ### 6.3 When agents are off
 
 A failed, slow or disabled agent hands its task to the fallback role in the Blueprint. People can always complete the process without agents.
+
+**Kill switch (DD-25)**
+
+- Turning off an agent stops it everywhere in that process: live work, tests and drafts. Waiting work goes to the step's fallback role, and a late result is not applied.
+- The screen shows who switched it off and when.
+- A process owner cannot turn on an agent that a tenant admin turned off.
+- "Turn on all agents" turns on only the agents that "Turn off all agents" stopped. An agent that was turned off by itself stays off.
 
 ## 7. Non-functional requirements
 
@@ -426,9 +488,9 @@ Targets are for the MVP and are confirmed during the pilots. The specifications 
 
 | ID | Requirement |
 | --- | --- |
-| IF-UI-01 | All screens work from 360 px wide to desktop |
+| IF-UI-01 | All screens work from 360 px wide to desktop. Editing a Blueprint, testing, publishing and moving open records need a screen of at least 1024 px, and smaller screens show their status (DD-18, DD-21) |
 | IF-UI-02 | The main screens are SOP upload, questions, editor, test space, inbox, record timeline, portal, dashboards, insights and admin settings |
-| IF-UI-03 | Staff complete a routine task in no more than 3 taps or clicks from the inbox |
+| IF-UI-03 | Staff complete a routine task in no more than 3 taps or clicks from the inbox. The confirmation of a step that cannot be undone is not counted (DD-28) |
 | IF-UI-04 | The MVP is in English, with text stored for later translation |
 | IF-UI-05 | WCAG 2.1 AA for contrast, keyboard use and screen-reader labels |
 
@@ -439,6 +501,8 @@ Backend and frontend targets are in the appendix (section 16).
 | Area | Screen | Main job |
 | --- | --- | --- |
 | All | Sign-in, two-factor, password reset | Get in securely |
+| All | My account | Change password, manage two-factor sign-in and recovery codes, sign out devices |
+| All | Notifications | Read notifications and set preferences |
 | Workspace `/app` | Task inbox | See and act on assigned work, most urgent first |
 | Workspace | Record page | See fields, timeline, documents, comments and next actions |
 | Workspace | Record list | Search and filter records of a process |
@@ -450,7 +514,7 @@ Backend and frontend targets are in the appendix (section 16).
 | Studio | Clarifying questions | Answer or skip, and see what changed |
 | Studio | Blueprint editor | Edit roles, steps, branches, rules and agent tasks. Read-only on phones |
 | Studio | Version compare | See differences between two versions |
-| Studio | Test space | Run sample cases before publishing |
+| Studio | Test space | Run sample cases before publishing. Phones show results only |
 | Studio | Insights | See SOP vs reality and bottlenecks. Improvement suggestions come after the MVP |
 | Portal `/portal` | Portal home | See open requests and their status |
 | Portal | New request | Submit a request with attachments |
@@ -473,17 +537,20 @@ The server checks every permission. The interface only hides what a user cannot 
 | Upload an SOP and answer questions | No | Yes | No | No | No | No |
 | Create and edit Blueprint drafts | No | Yes | Yes | No | No | No |
 | Run test cases | No | Yes | Yes | No | No | No |
-| Approve and publish a Blueprint | No | Yes | No | No | No | No |
+| Approve, send back and publish a Blueprint | No | Yes | No | No | No | No |
+| Move open records to a new version (DD-17) | No | Own processes | No | No | No | No |
+| Use real AI in a test (DD-22) | No | Own processes | No | No | No | No |
 | Cancel a record (D32) | No | Own processes | No | No | No | No |
 | Complete tasks for their process role | By process role | By process role | By process role | By process role | By process role | Own requests only |
 | View dashboards | No | Own processes | No | Own team or branch | No | No |
 | View SOP vs reality | No | Own processes | No | Own team or branch | No | No |
 | View and export the audit log | Yes | No | No | No | No | No |
-| Use the agent kill switch | Yes | No | No | No | No | No |
+| Turn agents off and on (DD-25) | Any agent, or all | Own processes | No | No | No | No |
 | View token use and agent action counts | Yes | No | No | No | No | No |
 
 - One person can hold several roles.
 - **Process roles,** such as Inside Sales, Finance or Logistics, come from the Blueprint. They decide which steps and records a person can use.
+- **Who sees which records (DD-32).** Staff see all records in processes where they hold a role, process owners all records in their processes, and managers the records of their team or branch.
 - **Segregation of duties** applies on top of roles. In the procurement pilot, a quote's author cannot approve it and Sales cannot confirm payments.
 - **External parties** use an account or an expiring signed link, and see only their own requests.
 - **Platform operators** are Swift Lab staff, not a tenant role. Their access to tenant data is logged.
@@ -552,6 +619,7 @@ Incoming payment webhooks are verified by signature. The payment is then confirm
 | Unexpected error | Friendly message with a reference code, reported to monitoring |
 | No permission | Say that access is not allowed, without revealing whether the item exists |
 | Lost live connection | Check for updates every 30 seconds and reconnect automatically |
+| Offline during a task | Keep the entries on the phone and say so. The person finishes the step when back online (DD-29) |
 | Session ending | Warn one minute before signing out for inactivity |
 
 ### 12.2 Intake job states
@@ -603,7 +671,7 @@ Participation is not confirmed. Each organisation must agree in writing before i
 
 | Pilot | Agent and starting level |
 | --- | --- |
-| Procurement | RFQ Intake (2), Quotation (1), PO Validation (0), Logistics (2, see D11), Customer Support (2). No agent for payment or instalments |
+| Procurement | RFQ Intake (2), Quotation (1), PO Validation (0), Logistics (2 for internal updates, 1 for client messages, see D11), Customer Support (1). No agent for payment or instalments |
 | HR onboarding | Onboarding Agent creates and chases tasks. HR Assistant answers policy questions with sources. Levels not specified |
 | Helpdesk or customer service | Triage, Resolution and Knowledge agents. Levels not specified |
 
@@ -687,11 +755,13 @@ These are proposed values from the main specification. The pilot company must co
 | A4 | WhatsApp Business access can be obtained when the plugin is built | Main SRS |
 | A5 | Plan names, prices and limits are hypotheses. The MVP does not depend on them, apart from token budgets | Main SRS 13.3 |
 | A6 | Payments made outside hosted checkout can be recorded and confirmed by Finance | Interpretation of UC-03 |
-| A7 | An automatic acknowledgement that an RFQ was received is not a client commitment | Interpretation of FR-AGT-04 |
+| A7 | An automatic acknowledgement that an RFQ was received is not a client commitment. A fixed rule sends it, not AI (DD-23) | Interpretation of FR-AGT-04 |
 
 ## 15. Decisions
 
 The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmation, D19 still depends on Subquadratic access, and the choices in 15.5 are still open unless a proposal is given. Items marked **new** are not in section 5 of `docs/PLAN.md`.
+
+The design review decisions of 28 December 2026, DD-17 to DD-35, are approved and listed in `docs/DESIGN.md` section 18.
 
 ### 15.1 Product rules
 
@@ -707,7 +777,7 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D31 (**new**) | FR-TEN-01 does not say who may create a workspace | In the MVP and pilots, only a Swift Lab operator creates one, by invitation, on a free Pilot plan with no billing. Self-service sign-up is a Won't for the MVP and comes later | Sign-in work |
 | D32 (**new**) | No requirement says how to cancel a record, so a cancelled order would stay open | Process owners can cancel with a reason. The run, tasks and timers stop. If money was received, Finance must approve within 24 business hours. The Sales Manager is told when that time passes, and the Managing Director after 48. Meanwhile only dispatch, delivery and release of goods that have not started are held. A refusal resumes them. People handle any refund, never an agent (section 5.7) | Runtime |
 | D33 (**new**) | Journey 4.3 lets Finance record a payment made another way, without saying what is needed | Finance records a bank transfer or cash with method, reference, amount, date and a proof file. The payment service keeps the details, and the audit log records the action | Payment service |
-| D34 (**new**) | The payment isolation rule could be read as hiding amounts from staff and clients | Business amounts are core data, shown to roles allowed to see them and to clients for their own request. Provider references, account details, keys and webhook data stay in the payment service. AI receives no amounts at all (section 6.2) | Procurement pilot |
+| D34 (**new**) | The payment isolation rule could be read as hiding amounts from staff and clients | Business amounts are core data, shown to roles allowed to see them and to clients for their own request. Provider references, account details, keys and webhook data stay in the payment service. AI receives no amounts at all (section 6.2). Changed on 28 December 2026 with DD-31: only Finance, and the client for their own request, see the amount due and the amount paid | Procurement pilot |
 | D35 (**new**) | A Blueprint could not compare two fields or open a case directly, and no source said when a record's state changes | Conditions can compare two fields, with amounts in kobo. A decision path or a late step can open a case for a named role. A record's state changes when its step starts, so the states in the source example of `docs/source/swift-lab-srs.md` section 10.2 are moved in the contract sample | Blueprint contract |
 | D36 (**new**) | FE-NFR-02 allows 200 KB of JavaScript per route, which a page built with Astryx cannot meet | The first view stays under 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and under 350 KB for the other areas. Approved on 27 December 2026 | Web app |
 
@@ -744,7 +814,7 @@ For webhooks, the decision is to keep them out of the MVP, because no pilot need
 | D8 | AI may not see payment amounts, but the Quotation Agent works with prices | Agents get items and quantities, never prices or totals. The core adds prices and totals by rule. Changed on 26 December 2026 with D34 | Model gateway |
 | D9 (**new**) | FR-TEN-02 (Must) invites users by phone number, but the MVP has no SMS or WhatsApp channel | Invite by email in the MVP. Add phone invitations when a channel exists | Sign-in work |
 | D10 (**new**) | WhatsApp is Must in the scope table and part of FR-CHN-06 and UC-03, but Could in FR-CHN-04 and deferred in section 12 of the main SRS | Build it later as a plugin. FR-CHN-06 is met by in-app and email notifications | Notifications |
-| D11 (**new**) | The Logistics Agent schedules deliveries at level 2, but client commitments need approval at any level | A person approves any delivery date promised to a client. The agent may send updates on its own | Agent tasks |
+| D11 (**new**) | The Logistics Agent schedules deliveries at level 2, but client commitments need approval at any level | A person approves any delivery date promised to a client. Changed on 28 December 2026 with DD-23: a person also approves every other message that an agent writes to a client | Agent tasks |
 | D12 (**new**) | The Platform Structure gives "send payment reminders" as an example agent task | FR-AGT-04 applies: the rules engine sends them | Agent tasks |
 
 ### 15.4 Pilots, access and scope
@@ -876,6 +946,8 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-AUTH-02 | Secure cookies; no tokens in browser storage | Must | FR-TEN-06 |
 | FE-AUTH-03 | Show only what the user's roles allow | Must | FR-GEN-04 |
 | FE-AUTH-04 | Sign out after inactivity, with a warning | Should | FR-TEN-06 |
+| FE-AUTH-05 | Two-factor key hidden by default, with "Show key" and "Copy key" | Must | FR-TEN-08 |
+| FE-AUTH-06 | My account page for every user | Must | FR-TEN-09 |
 | FE-INT-01 | Upload by drag and drop, picker or pasted text, with limits shown | Must | FR-INT-01 |
 | FE-INT-02 | Resume or retry uploads and show progress | Must | FR-INT-01 |
 | FE-INT-03 | Show the job state live | Must | FR-PIP-01, FR-PIP-14 |
@@ -890,11 +962,24 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-BPE-07 | Autosave, undo and redo | Should | FR-BPE-02 |
 | FE-BPE-08 | Lock payment steps against agent tasks | Must | FR-AGT-04 |
 | FE-BPE-09 | Compare two versions side by side | Must | FR-BPE-08 |
+| FE-BPE-10 | Preview and move open records | Must | FR-GEN-10 |
+| FE-BPE-11 | "Publish live" on a computer only; status on phones | Must | FR-GEN-11 |
+| FE-BPE-12 | Publishing disabled until a test case has finished; untested paths listed | Must | FR-GEN-12 |
+| FE-BPE-13 | Send back to the builder with a comment | Must | FR-BPE-09 |
+| FE-BPE-14 | Test space with roles, test clock and phone preview | Must | FR-GEN-13 |
+| FE-BPE-15 | Simulated agents, or real AI with its estimated cost | Must | FR-AGT-10 |
+| FE-BPE-16 | Choose an action type; offer only the levels it allows | Must | FR-AGT-11 |
+| FE-BPE-17 | Set the limits of a level 3 step | Must | FR-AGT-12 |
+| FE-BPE-18 | Choose who decides when the approver cannot | Must | FR-RUN-11 |
 | FE-WRK-01 | Inbox sorted by urgency; open a task in one tap | Must | FR-RUN-02 |
 | FE-WRK-02 | Routine task in 3 taps or fewer | Should | IF-UI-03 |
 | FE-WRK-03 | Record page with timeline, documents, comments and next actions | Must | FR-RUN-06 |
 | FE-WRK-04 | Agent drafts with approve, edit, reject and reasoning | Must | FR-AGT-03, FR-AGT-05 |
 | FE-WRK-05 | Forms built from definitions, validated before submit | Must | FR-GEN-02 |
+| FE-WRK-06 | Quick answers, with the filled values shown | Should | FR-RUN-08 |
+| FE-WRK-07 | Confirm a step that cannot be undone | Must | FR-RUN-09 |
+| FE-WRK-08 | Keep entries on the phone while offline | Should | FR-RUN-10 |
+| FE-WRK-09 | Payment status for staff; full payment section for Finance only | Must | FR-RUN-12 |
 | FE-POR-01 | Requests, documents, quote approval and status for own requests | Must | FR-CHN-02 |
 | FE-POR-02 | Payment only by redirect to hosted checkout | Must | FR-API-03 |
 | FE-POR-03 | Tenant logo and company name. Colours are fixed (D30) | Should | FR-CHN-01 |
@@ -905,6 +990,9 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-ADM-01 | Users, roles, departments and audit export | Must | FR-TEN-02, FR-EVT-04 |
 | FE-ADM-02 | Live in-app notifications and preferences | Must | FR-CHN-06 |
 | FE-ADM-03 | Token use against budget, and agent action counts | Should | FR-LLM-04, FR-LLM-07 |
+| FE-ADM-04 | Turn off one agent or all agents | Must | FR-AGT-13 |
+| FE-ADM-05 | Working hours in Admin settings; read-only in process settings | Must | FR-TEN-07 |
+| FE-ADM-06 | Notification preferences for seven kinds | Must | FR-CHN-07 |
 
 ### 16.4 Frontend quality requirements
 

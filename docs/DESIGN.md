@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 to DD-16 on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 to DD-35 on 28 December 2026.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -29,10 +29,10 @@ This document sets the reusable design rules for the web app. The PRD decides wh
 ## 1. Principles
 
 1. **Work first.** The next action is the clearest thing on the screen. Staff finish a routine task in 3 taps or fewer.
-2. **Calm and business-like.** Plain surfaces, clear text and few colours. No gradients, glows, emoji labels or decoration. The one exception is the line behind the sign-in pages (DD-15).
+2. **Calm and business-like.** Plain surfaces, clear text and few colours. No gradients, glows, emoji labels or decoration. The one exception is the line behind the sign-in pages, which is never used on working pages (DD-15).
 3. **Colour carries meaning.** Colour marks status, the current item or the main action. It is never the only signal.
 4. **Show where things came from.** AI content always shows its source, or says that it is a suggestion.
-5. **Built for a mid-range phone.** Every screen works at 360 px on a slow connection. Laptops get more information, not different rules.
+5. **Built for a mid-range phone.** Every screen works at 360 px on a slow connection, except the work in section 14 that needs a computer. Laptops get more information, not different rules.
 6. **Never lose work.** Input survives errors, dropped connections and accidental navigation.
 7. **One way to do each thing.** Reuse a pattern from this document before creating another.
 
@@ -359,6 +359,7 @@ The container sets the padding. Children do not add outer margins.
 - Someone with access to several areas switches between them from the sidebar header, or from "More" on a phone.
 - The app opens in the area the user last used. Staff start in the inbox and external parties in the portal.
 - Every page has a stable URL. The browser's Back button always works. Filters are kept in the URL.
+- The avatar opens the user menu, with My account, the colour mode and sign out. My account is there for every user, in every area.
 - Pages below the top level show breadcrumbs on laptops and a back link on phones.
 
 ### 6.2 Destinations
@@ -376,7 +377,8 @@ Intake jobs, questions, the editor, version compare and the test space open from
 
 - Global search sits at the top of the sidebar on laptops and under "More" on phones. It finds records, processes and people the user can see, grouped by type.
 - The notification bell shows an unread count. Notifications open the item they refer to.
-- A notification never takes focus or covers a form.
+- A notification never takes focus or covers a form, and never includes payment details.
+- The Notifications page has a "Preferences" button. My account opens the same preferences.
 
 ## 7. Shared components
 
@@ -410,6 +412,7 @@ The full history of a record, from newest to oldest.
 | Agents | Square AI icon with a dashed edge, the agent's name and an "AI agent" label |
 | System rules | Neutral icon and the name "Swift Lab" |
 | State changes | "Moved from Quoted to Quote Approved" |
+| Version changes | "Ada moved this record from version 4 to version 5" |
 | Agent details | Reasoning summary, sources and approver, collapsed by default |
 | Filters | All, Comments, Documents, Agent activity |
 | Length | Show the latest 20 entries, then "Show earlier activity" |
@@ -422,6 +425,8 @@ Builds a form from the definitions the server returns. Section 10 gives the rule
 
 - Fields follow the definition's order and group headings.
 - A field type the app does not know shows a clear message and is reported to monitoring. It never disappears silently.
+- Quick answers are buttons above the fields. Choosing one fills in the fields, which stay visible and can still be changed before "Finish step" (DD-27).
+- "Finish step" is the button text when the builder gave the step no text of its own.
 - Fields the user may not edit appear as plain text, not disabled inputs.
 
 ### 7.4 Approval panel
@@ -434,6 +439,7 @@ Builds a form from the definitions the server returns. Section 10 gives the rule
 | Actions | Approve (primary), Reject (secondary), Delegate (in a menu) |
 | Comment | Optional to approve, required to reject |
 | Not allowed | Explain why: "You wrote this quote, so someone else must approve it" |
+| Sent on | When the approver cannot decide, show the new approver why: "Chidi wrote this quote, so it came to you" |
 | Result | The panel changes to show who decided and when |
 
 On phones, the actions stay visible at the bottom of the screen. Approving is one tap and needs no second confirmation, unless the action cannot be undone.
@@ -480,7 +486,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 | --- | --- | --- |
 | Status label | `Icon` and `Text`, or `Badge` | The four statuses in section 3.6 only |
 | Bottom bar | Custom, from tokens | Phones only. 56 px high, plus the device's safe area |
-| Confirm dialog | `AlertDialog` | Only for actions that destroy something or cannot be undone. The button repeats the verb: "Cancel job" |
+| Confirm dialog | `AlertDialog` | Only for actions that destroy something or cannot be undone. The button repeats the verb: "Cancel job". A step that cannot be undone always has one, with a short summary and "This can't be undone." (DD-28) |
 | Message after an action | `Toast` | For success only. Errors stay on the page |
 | Page notice | `Banner` | For something that affects the whole page |
 | Money value | `Text` or `NumberInput` with a ₦ prefix | Section 16.2 |
@@ -490,7 +496,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 
 | Screen | Pattern |
 | --- | --- |
-| Sign-in | Three steps, shown at the top on a phone and in a green side panel on a laptop. The workspace address first, remembered in the browser, then the company name appears. Then email and password, or a Google or Microsoft button, then the code. Never say whether the email or the password was wrong. Say that an account is locked only at the code step (API-28). The design is on the page "Sign-in" of the Pencil file (DD-15) |
+| Sign-in | Three steps, shown at the top on a phone and in a green side panel on a laptop. The workspace address first, remembered in the browser, then the company name appears. Then email and password, or a Google or Microsoft button, then the code. Never say whether the email or the password was wrong. Say that an account is locked only at the code step (API-28). The design is on the page "Sign-in" of the Pencil file (DD-15). When setting up two-factor sign-in, the key is hidden until "Show key" is chosen, next to "Copy key", and is never shown again (DD-33) |
 | Task inbox | List of task cards with tabs for "To do" and "Done". Filters for process and status |
 | Record page | Header with state and next actions. Fields and documents in the main column, with the timeline beside it. On phones, the next action comes first, then fields, then the timeline |
 | Record list | Table with saved filters in the URL, and export for users who may do so |
@@ -500,13 +506,19 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 | SOP upload | Department, then a drop zone or pasted text, with limits shown before choosing a file |
 | Intake job | Progress through the stages, then sections and sub-jobs. The stage name is always visible as text |
 | Clarifying questions | Up to 10 questions, each with its source passage, an answer field and "Skip". After an answer, show "What changed" |
-| Version compare | Added, changed and removed elements, side by side on laptops and in one list on phones. Use words and icons as well as colour |
-| Test space | A permanent banner: "Test space. Nothing here is live." Choose which role to act as and move test time forward |
+| Version compare | Added, changed and removed elements, side by side on laptops and in one list on phones. Use words and icons as well as colour. The version history shows who approved, published or sent back each version, with the comment |
+| Test space | A permanent banner: "Test space. Nothing here is live." Choose which role to act as ("Acting as Finance"). "Advance time" offers 1 hour, 1 working day, until the next deadline and a custom time, next to a test clock that is always visible. A "Phone preview" switch shows the step at 360 px (DD-21) |
+| Publish | On the version page, for the process owner. "Publish live" is disabled until a test case has finished on this version, with the reason beside it: "Run one test case from start to end first". Untested paths are a list below it, as a reminder. "Send back to builder" is the secondary action and needs a comment (DD-18 to DD-20) |
+| Move open records | Opens after publishing. A table of open records with check boxes, all movable ones selected. Records that must stay are listed apart, each with its reason: "The step Check stock was removed". A confirmation says "This can't be undone" (DD-17) |
 | Insights | The process map with problem steps marked, and a ranked list of the same findings |
 | Portal home | Open requests with their status, and "New request" as the main action |
 | Portal request page | Current status in plain words, the one thing the client must do now, then documents and history |
 | Users and roles | Table with invite, change role and deactivate |
+| Settings | Sections for departments, working hours, agents, integrations and notification defaults. Working hours show the days, hours, public holidays and the workspace's own exceptions. Process settings show the same values as plain text, with "Set by your admin" (DD-26) |
 | Usage and audit | Token use against the budget, agent actions, and the audit log with filters and export |
+| My account | One column with sections: password, two-factor sign-in, recovery codes ("7 of 10 left"), signed-in devices, each with "Sign out", and notification preferences. A tenant admin sees "Required for admins" instead of a way to turn two-factor sign-in off (DD-34) |
+| Notifications | List, newest first, with "Preferences" in the header |
+| Notification preferences | Seven rows, each with an in-app and an email switch. In-app "New task" and "Escalated" show "Always on" instead of a switch. A line below says that important notices are always sent (DD-35) |
 
 **Insights about people.** Show results about individuals only to permitted roles. Use neutral wording, such as "Work waits longest here", and never a ranking of staff.
 
@@ -560,6 +572,10 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 | Save | Automatic. The top bar shows "Saving", "Saved" or "Not saved, retrying" |
 | Conflict | If someone else changed the draft, say who and when. Offer to load their version or keep a copy of yours. Never overwrite silently |
 | Conditions | Choose a field, a comparison, and a value or another field of the same type, joined by "and" or "or". A plain-English sentence shows the result, such as "PO total equals quote total" |
+| Agent step | Choose the action type first. Only the levels that it allows are offered, with a line that explains the limit: "A person approves every message to a client" (DD-23) |
+| Agent limits | At level 3, the panel asks for the most actions a day and the fields it may change. It also has the number of errors or rejections before it drops to level 1, and an optional condition. "Works in working hours only" is shown as text (DD-24) |
+| Approver cannot decide | "If the approver can't decide this one, send to:" with a role. The default is the process owner. With a value limit, a role must be chosen. Not shown on payment steps (DD-30) |
+| Quick answers | On a task step, add an answer with its text and what it fills in: a fixed value, the value of another field, or nothing (DD-27) |
 
 ### 9.4 Source and problems
 
@@ -571,7 +587,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 
 - A **list view** shows the same Blueprint as an ordered, nested list. Everything that can be done on the canvas can also be done there with a keyboard.
 - Below 1024 px, the Blueprint is read-only. It opens in list view, with the canvas available to view.
-- A note explains: "Open this on a laptop to make changes." Clarifying questions and approval still work on phones.
+- A note explains: "Open this on a laptop to make changes." Clarifying questions and approval still work on phones. Publishing does not: phones show the status and "Publish from a computer" (DD-18).
 
 ## 10. Forms
 
@@ -587,6 +603,7 @@ Each step shows an icon, its name and its type in words. Shape and icon separate
 | Submit button | Names the action: "Send quote". It stays enabled, shows progress, and ignores a second press |
 | Saving | Long forms save drafts automatically and say so |
 | Leaving | Warn only if there are changes that have not been saved |
+| Offline | Keep the entries on the phone and show "Saved on this phone. Finish when you're back online." beside a disabled "Finish step". Nothing is sent automatically. Photos and files need a connection. Signing out deletes the entries, after a warning (DD-29) |
 | Files | Show type and size limits first, then progress for each file, with cancel and retry. On phones, allow the camera for photos |
 | Phone keyboards | Match the field: number, email or phone |
 | Dates | Date picker, with typing allowed |
@@ -624,7 +641,7 @@ Every error says what happened, whether the user's work is safe, and what to do 
 | No permission or not found | Full page | You cannot open this page. It may not exist, or you may not have access. |
 | Unexpected | Full page or section | Something went wrong. Reference: 7F3K-21. *Try again* |
 | No live updates | Thin banner | Live updates paused. Checking every 30 seconds. |
-| Offline | Thin banner | You are offline. We will retry when you reconnect. |
+| Offline | Thin banner | You are offline. What you type is saved on this phone. |
 | File rejected | In the upload area | This file is a scanned image, so we cannot read it yet. Paste the text or build the process yourself. |
 | Session ending | Dialog | You will be signed out in 1 minute. *Stay signed in* |
 
@@ -657,22 +674,27 @@ Payment sections say "Set up manually, no AI" with a lock icon.
 | Agent acted on its own | Timeline entry with the agent's name, and a notification to the owner |
 | Answer to a question | "AI answer" label with numbered sources. If none is found, say so and do not guess |
 | Agent off or failed | "This agent is off. The task has gone to Inside Sales" |
+| Agent switched off | "Turned off by Ada, 23 Dec 2026, 14:30", and where its work goes now |
+| Agent dropped to level 1 | "This agent now needs approval, after 5 errors", with "Restore level 3" for the process owner |
+| Agent in a test | The plain label "Simulated agent". With real AI, the label "Test" |
+| Real AI in a test | "Use real AI" with the estimated cost, for the process owner only. A warning at 80% of the budget. Disabled with "This month's AI budget is used up" when it is used |
 | Agent status text | Say what it is doing: "Drafting the quote". Never pretend it is a person |
 
 - An edited draft shows both the agent and the person who edited it.
 - Never use sparkles, glows or typing effects to show AI.
-- An AI draft sent to a client goes out under the name of the person who approved it. An automatic message says that it was sent automatically.
-- The kill switch is a clearly labelled switch in Admin. It needs one confirmation and takes effect immediately.
+- A person approves every message that an agent writes to a client. It goes out under the name of the person who approved it. A message sent by a fixed rule says that it was sent automatically.
+- The kill switch is a clearly labelled switch, on the agent step's panel in the editor for the process owner, and in Admin settings for tenant admins (DD-25). It needs one confirmation and takes effect immediately. Admin settings also have "Turn off all agents" and "Turn on all agents". An agent that was turned off by itself stays off, and the confirmation says so.
 
 ## 13. Payments
 
-Swift Lab shows business amounts and the payment **status**, to people allowed to see them. The provider's hosted checkout handles everything else.
+Swift Lab shows business amounts and the payment **status**, to people allowed to see them (DD-31). The provider's hosted checkout handles everything else.
 
 | Element | Rule |
 | --- | --- |
 | Pay action | "Pay with Paystack" or "Pay with OPay", with the note "You will continue on Paystack's secure page" |
-| Amount due | Taken from the invoice or quote, and shown to the client and permitted staff |
-| Status labels | Not paid, Checking payment, Part paid, Paid, Payment failed, Overdue |
+| Amount due, amount paid | Shown only to Finance, and to the client for their own request |
+| Other staff with a role in the process | Only "Payment confirmed" or "Waiting for payment". The payment section is left out completely, with no lock, placeholder or "hidden" note |
+| Status labels, for Finance and the client | Not paid, Checking payment, Part paid, Paid, Payment failed, Overdue |
 | Returning from checkout | Show "Checking payment" until the server confirms it. Never show "Paid" because the browser returned |
 | Failed or abandoned | "No payment was confirmed. You can try again." |
 | Finance confirmation | A normal approval panel for permitted Finance users. No AI badge, draft or suggestion ever appears on it |
@@ -692,6 +714,7 @@ Never build a field for a card number, bank account, PIN or one-time bank code. 
 - On phones, keep the main action within thumb reach at the bottom, above the bottom bar.
 - A table row on a phone shows its name, status and two key values. The rest is on the record page.
 - Do not hide information that a decision depends on. Move it instead.
+- **Work that needs a computer.** Editing a Blueprint, testing, "Publish live" and "Move open records" need 1024 px or more. Smaller screens show the status or the results, and say "Publish from a computer" or the same for the other work (DD-18, DD-21).
 - Targets for touch are at least 44 by 44 px, with 8 px between them.
 - Menus and tooltips can appear away from their button in browsers older than Chrome 125, so check them on the oldest supported phone.
 
@@ -768,7 +791,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Approved decisions
 
-DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 to DD-16 on 28 December 2026. The document above already uses them.
+DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 to DD-35 on 28 December 2026. The document above already uses them. DD-17 to DD-35 come from the design review and also add requirements to `PRD.md` and the Frontend SRS.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
@@ -788,3 +811,22 @@ DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and 
 | DD-14 | App frame | Our own small frame around Astryx's navigation items, buttons and menus, instead of `AppShell` and `SideNav` | With both, every laptop page loads 371 KB of JavaScript, which is over the limits in DD-13. With our own frame it loads 299 KB |
 | DD-15 | Look of the sign-in pages | The Swift Lab logo as drawn, with "Labb", and a lime line behind the page. Screen readers hear "Swift Lab". The device's own font stays, not Inter as in the design | Decided by the product owner on 28 December 2026. Nobody works on these pages, so the line does not distract. A custom font would slow the first page (section 14) |
 | DD-16 | Data tables | A plain HTML table with our theme tokens, instead of Astryx's `Table` | With `Table`, the users page loads 375 KB of JavaScript on a laptop, over the 350 KB limit in DD-13. With our own table it loads 340 KB. Screen readers still get a real table |
+| DD-17 | Open records after a new version | They finish on their version. The process owner can move them after a preview, completely or not at all. A record stays if a current step, or a step or connection directly around it, was removed or changed, or while Finance decides on its cancellation | Work in progress must not break or lose a parallel path |
+| DD-18 | Publishing | Only the process owner, only on a computer (1024 px or wider), with an explicit "Publish live". The same goes for moving open records | Going live affects everyone in the process, so it must not happen by a stray tap |
+| DD-19 | Test before publishing | One test case must run from start to end on that exact version. Untested paths are only a reminder | It proves that the version works without blocking on rare paths |
+| DD-20 | Send back to builder | Needs a comment. The version is withdrawn and a new draft is made from it, because approved versions never change | The builder knows what to fix, and the history stays complete |
+| DD-21 | Test space | One person can act as every role, which is recorded. Each test case has its own clock. Different people are checked by role. Phones show results only | One person must be able to test a whole process |
+| DD-22 | Agents in tests | Simulated by default. Only the process owner can use real AI, after seeing the cost and within the token budget | Testing must not use up the budget by surprise |
+| DD-23 | Agent action types | Read and summarise 3, Draft for review 1, Update internal fields 3, Message or commitment to a client 1, Delete data 1. Updating includes creating a record. The levels of the pilot agents changed with this | The type of work decides the risk. A draft always waits for a person |
+| DD-24 | Limits at level 3 | A daily maximum, listed fields, working hours only, and a drop to level 1 after a set number of errors or rejections. The owner restores the level. Work outside a limit goes to the fallback role | Fully automatic work needs firm edges |
+| DD-25 | Kill switch | Process owners for their own processes, tenant admins for any agent or all. An owner cannot turn on what an admin turned off | The person closest to the work can act at once |
+| DD-26 | Working hours | Set once per workspace in Admin settings. Operators load the public holidays, and the workspace adds exceptions. Read-only in process settings | One calendar for every deadline |
+| DD-27 | Quick answers | Set up per step by the builder. The filled values are shown before finishing | Faster on a phone, without hiding what is saved |
+| DD-28 | Steps that cannot be undone | Always a confirmation with a summary. It does not count towards the 3 taps | A stray tap must not sign a delivery note |
+| DD-29 | Offline | Form entries stay on the phone until the person finishes the step online. No files, and no automatic sending in the MVP. Sign-out deletes them | Nothing is lost, and nothing is sent without the person knowing |
+| DD-30 | Approver cannot decide | Each approval names a role, with the process owner as default. A value limit needs a named role. Payment steps and cancellations have none | Work does not get stuck, and a limit cannot be avoided |
+| DD-31 | Payment information | Finance sees everything, and the client their own request. Other roles in the process see only whether the payment is confirmed. Quote and invoice totals still follow the role | Staff need to know whether to continue, not how much was paid |
+| DD-32 | Who sees records | Staff see all records in processes where they hold a role, owners those of their processes, managers those of their team or branch | Confirms API-1 |
+| DD-33 | Two-factor key | Hidden by default, with "Show key" and "Copy key". Never shown again after setup | Someone nearby cannot read it, and it is easy to use on the same phone |
+| DD-34 | My account | One page for every user: password, two-factor sign-in, recovery codes and devices. Turning two-factor off or making codes needs the password or a code. Admins cannot turn it off | People can secure their own account without an admin |
+| DD-35 | Notification preferences | Seven kinds, in-app and email apart, all on by default. In-app "New task" and "Escalated" stay on. Important notices are outside the choices | Fewer messages, without missing work |

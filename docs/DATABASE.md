@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-25 to DB-28 were added on 28 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -250,10 +250,11 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `data_region` | text |  |
 | `logo_key` | text | Can be empty. Place of the logo in storage. |
 | `working_days` | jsonb | Start and end of work for each working weekday. Default Monday to Friday, 09:00 to 17:00. |
-| `default_notifications` | jsonb | Tenant defaults for each notification kind. |
+| `default_notifications` | jsonb | Tenant defaults for the seven notification kinds that have a choice. All on at first. |
 | `monthly_token_budget` | bigint | Copied to `intel` by an event. |
 | `excluded_ai_providers` | text[] | Copied to `intel` by an event. |
 | `agents_disabled_at` | timestamptz | Can be empty. Tenant kill switch. Set means all agents are off. |
+| `agents_disabled_by` | uuid | Can be empty. Links to `users`. Who used the tenant kill switch. |
 | `closes_at` | timestamptz | Can be empty. Start of the 90-day export period. |
 
 **Unique:** `slug` across all tenants.
@@ -387,7 +388,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `role_key` | text | The role's ID in the Blueprint. Stays the same across versions. |
 | `name` | text |  |
 | `is_external` | boolean |  |
-| `can_see_amounts` | boolean | From the Blueprint. Lets the role see business amounts. |
+| `can_see_amounts` | boolean | From the Blueprint. Lets the role see the quote total and invoice amount, but not what is due or paid (API-30). |
 
 **Unique:** `process_id`, `role_key` within a tenant.
 
@@ -518,14 +519,14 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 
 **Unique:** `process_id`, `version_number` within a tenant.
 
-**`core.blueprint_reviews`** (Add only). Approval history, including rejections.
+**`core.blueprint_reviews`** (Add only). Approval history, including rejections and versions sent back.
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `draft_id` | uuid | Links to `blueprint_drafts`. |
-| `version_id` | uuid | Can be empty. Links to `blueprint_versions`. Set when approved. |
-| `decision` | text | One of `approved`, `changes_requested`. |
-| `comment` | text | Can be empty. |
+| `version_id` | uuid | Can be empty. Links to `blueprint_versions`. Set when approved or sent back. |
+| `decision` | text | One of `approved`, `changes_requested`, `sent_back`. |
+| `comment` | text | Can be empty when approved. Required otherwise. |
 | `decided_by` | uuid | Links to `users`. |
 
 **`core.blueprint_releases`** (Add only). History of versions going to test or live.
@@ -742,8 +743,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `process_id` | uuid | Links to `processes`. |
 | `kind` | text | One of `task`, `approval`, `agent_review`, `payment_confirmation`, `case`, `cancellation`. |
 | `title` | text |  |
-| `process_role_id` | uuid | Links to `process_roles`. |
-| `assignee_user_id` | uuid | Can be empty. Links to `users`. Empty means anyone with the role. |
+| `process_role_id` | uuid | Can be empty. Links to `process_roles`. Empty only when an approval goes to the process owner because the approver cannot decide. |
+| `assignee_user_id` | uuid | Can be empty. Links to `users`. Empty means anyone with the role. Always set when there is no role. |
 | `status` | text | One of `open`, `done`, `cancelled`. |
 | `outcome` | text | Can be empty. |
 | `form_data` | jsonb | Can be empty. Saved draft of a form. |
@@ -840,7 +841,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 
 **Unique:** `record_id` within a tenant, for requests that are not refused.
 
-**`core.run_migrations`** (Add only). Open runs moved to a newer version.
+**`core.run_migrations`** (Add only). Open runs moved to a newer version. A record moves with all its current steps or not at all (API-34). A preview adds no row.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -880,10 +881,12 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `goal` | text |  |
 | `is_lead` | boolean |  |
 | `tools` | jsonb | Tools and data it may use. |
-| `autonomy` | jsonb | Level 0 to 3 for each action. |
+| `autonomy` | jsonb | For each agent step: action type, level 0 to 3, and the limits at level 3. Copied from the Blueprint version. |
+| `lowered_steps` | jsonb | Steps that dropped to level 1 by themselves, with the time and reason, and when the owner restored them. |
 | `fallback_role_id` | uuid | Links to `process_roles`. |
 | `disabled_at` | timestamptz | Can be empty. Agent kill switch. |
 | `disabled_by` | uuid | Can be empty. Links to `users`. |
+| `disabled_as` | text | Can be empty. One of `process_owner`, `tenant_admin`. An owner cannot restart an agent that an admin stopped. |
 
 **Unique:** `process_id`, `agent_key` within a tenant.
 
@@ -894,8 +897,10 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `agent_id` | uuid | Links to `agents`. |
 | `record_id` | uuid | Can be empty. Links to `records`. |
 | `run_step_id` | uuid | Can be empty. Links to `run_steps`. |
-| `action` | text |  |
+| `action` | text | The action type of the step. |
 | `autonomy_level` | smallint | Level when it was requested. |
+| `is_test` | boolean | Shown as "Test" in the execution record. |
+| `is_simulated` | boolean | No AI was used. Only in a test. |
 | `status` | text | One of `requested`, `awaiting_approval`, `applied`, `rejected`, `failed`, `expired`, `late`. |
 | `input` | jsonb | Exactly what was sent, after filtering. |
 | `output` | jsonb | Can be empty. Draft or proposed action. |
@@ -913,9 +918,9 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | Column | Type | Notes |
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
-| `kind` | text | Such as task_assigned. |
+| `kind` | text | One of `task_assigned`, `due_soon`, `overdue`, `escalated`, `record_completed`, `draft_ready`, `version_live`, `important`. |
 | `record_id` | uuid | Can be empty. Links to `records`. |
-| `params` | jsonb | Values for the message text. |
+| `params` | jsonb | Values for the message text. Never payment details. |
 | `read_at` | timestamptz | Can be empty. |
 
 **`core.notification_preferences`** (Editable). A user's choices.
@@ -923,8 +928,8 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | Column | Type | Notes |
 | --- | --- | --- |
 | `user_id` | uuid | Links to `users`. |
-| `kind` | text |  |
-| `in_app` | boolean |  |
+| `kind` | text | The same kinds, without `important`, which is always sent. |
+| `in_app` | boolean | Always true for `task_assigned` and `escalated`. |
 | `email` | boolean |  |
 
 **Unique:** `user_id`, `kind` within a tenant.
@@ -1486,6 +1491,10 @@ This is the only schema that holds transactions, payment references or provider 
 
 **Events and outbox.** Both are written in the same transaction as the change. The event is the permanent record. The outbox row is only a message to deliver, and is removed 7 days after publishing. An event and its message have the same ID. The service may change only a message's delivery columns, never its content. The right to delete published messages comes with the relay in phase 4.
 
+**Agent limits.** The core counts a step's actions of the day, and its errors and rejections, from `agent_actions`. Counting errors starts again when the owner restores the level. The tenant's switch and each agent's switch are separate columns, so turning on all agents does not turn on one that was stopped by itself.
+
+**Test cases.** Whether a version may go live is worked out from its finished test runs, and is not stored. `runs.test_clock_offset` moves time for one test case.
+
 **The event log is add-only.** The service has no right to change or delete events. A trigger also refuses it, even for the table's owner.
 
 **Monthly partitions.** The event log is split by `recorded_at`. Months are counted in UTC. The core keeps the next three months ready when it starts and once a day. It runs a function that belongs to the tables' owner, because a service may not create tables. If that fails, it logs an error and tries again after an hour, so there are three months to act on the alert. Services read and write through the main table and have no rights on a partition.
@@ -1694,6 +1703,10 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-22 | There is no second contract for the event record. `events.domain.json` and `events.domain.payment.json` cover it | Two contracts for one thing would drift apart |
 | DB-23 | No function finds accounts across tenants. `core.find_tenant_by_slug` gives sign-in the tenant ID and nothing else | API-19. Every account lookup stays under row-level security |
 | DB-24 | `sessions` holds the hash of the access token, and `recovery_codes` holds the hashes of recovery codes | API-20 and API-21 |
+| DB-25 | `agents` holds the limits of each step, the steps that dropped to level 1, and whether an owner or an admin stopped the agent. `agent_actions` marks tests and simulated agents | API-31, API-32 and API-35 |
+| DB-26 | An approval task can belong to the process owner without a process role | API-37. The process owner is not a role in the Blueprint |
+| DB-27 | A version sent back is a row in `blueprint_reviews` and a `withdrawn` release. The version itself does not change | API-33 |
+| DB-28 | Notification kinds are a fixed list | API-38. A free text could name a kind that nobody can turn off |
 
 **Open question**
 
