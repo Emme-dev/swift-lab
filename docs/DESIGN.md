@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 on 28 December 2026.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -338,7 +338,7 @@ The container sets the padding. Children do not add outer margins.
 
 | Region | Rule |
 | --- | --- |
-| App frame | `AppShell` with `SideNav`, 256 px wide |
+| App frame | Our own small frame (DD-14). The sidebar is 256 px wide and uses `SideNavSection` and `SideNavItem`. On tablets it is 88 px wide and shows each icon with its short label |
 | Page header | On the page background. Title, one line of context, status if there is one, and one primary action |
 | Reading and form column | At most 640 px wide |
 | Mixed content | At most 960 px wide |
@@ -695,7 +695,7 @@ Never build a field for a card number, bank account, PIN or one-time bank code. 
 - Targets for touch are at least 44 by 44 px, with 8 px between them.
 - Menus and tooltips can appear away from their button in browsers older than Chrome 125, so check them on the oldest supported phone.
 
-**Slow connections.** Keep each route under 200 KB of compressed JavaScript, except the editor. Load the editor and charts only when opened. Resize images on the server. Never load video or custom fonts.
+**Slow connections.** Keep the first view of each route under 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and under 350 KB for the other areas (DD-13). The Blueprint editor is excepted. Load the editor, charts, menus, dialogs and large tables only when they are needed. Resize images on the server. Never load video or custom fonts.
 
 ## 15. Accessibility
 
@@ -706,7 +706,7 @@ The target is WCAG 2.1 AA, with no serious problems in the automated checks.
 | Contrast | 4.5:1 for text. 3:1 for large text, icons that carry meaning, and control edges. Section 3.5 lists the checked pairs |
 | Keyboard | Everything works without a mouse, in a logical order, with no traps |
 | Focus | Always visible, using the focus ring in section 3.3. After a dialog closes, focus returns to where it was |
-| Skip link | "Skip to content" on every page, provided by `AppShell` |
+| Skip link | "Skip to content" in every area, provided by the app frame |
 | Names | Every control, icon button and chart has a clear accessible name |
 | Live changes | Announce save results, errors and job stages politely. Do not announce every small update |
 | Colour | Never the only signal |
@@ -768,7 +768,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Approved decisions
 
-All of these were approved on 25 December 2026. The document above already uses them.
+DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 on 28 December 2026. The document above already uses them.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
@@ -784,3 +784,5 @@ All of these were approved on 25 December 2026. The document above already uses 
 | DD-10 | Focus ring on light backgrounds | Lime with a deep green line around it | Lime alone reaches only 1.34:1, and 3:1 is needed |
 | DD-11 | Reduced opacity | Palette colours only, for hover, pressed, selected rows, shadows and backdrops | These effects need a tint, and this adds no new base colour |
 | DD-12 | Charts | At most three series | The palette has only three suitable colours in each mode |
+| DD-13 | Size of a first page view | At most 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and 350 KB for the other areas, instead of 200 KB | An empty Next.js page is 134 KB, and the Astryx theme, button and text field add 131 KB. The server draws the page before the script arrives, and browsers keep the script after the first visit |
+| DD-14 | App frame | Our own small frame around Astryx's navigation items, buttons and menus, instead of `AppShell` and `SideNav` | With both, every laptop page loads 371 KB of JavaScript, which is over the limits in DD-13. With our own frame it loads 299 KB |

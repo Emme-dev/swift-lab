@@ -1,2 +1,7 @@
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
+@import "../themes/swift-lab/swift-lab.css";
+
+body {
+  background-color: var(--color-background-body);
+}

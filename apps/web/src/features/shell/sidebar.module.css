@@ -1,0 +1,50 @@
+.sidebar,
+.rail {
+  position: sticky;
+  inset-block-start: 0;
+  flex: none;
+  height: 100dvh;
+  padding: var(--spacing-3);
+  background-color: var(--swift-lab-navigation);
+}
+
+.sidebar {
+  width: 256px;
+}
+
+/* Lines the menu buttons up with the destinations. */
+.sidebar button {
+  justify-content: flex-start;
+}
+
+.rail {
+  width: 88px;
+  align-items: center;
+  padding-inline: var(--spacing-1);
+}
+
+.name {
+  padding-inline: var(--spacing-3);
+  overflow-wrap: anywhere;
+}
+
+/* Pushes the person menu to the bottom. */
+.destinations {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  overflow-y: auto;
+}
+
+.list {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  height: 56px;
+}

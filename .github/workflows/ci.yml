@@ -32,6 +32,16 @@ jobs:
       - run: npm run test:guards
       - run: npm run test:stack
 
+  web:
+    name: Web app in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run test:web
+
   database:
     name: Migrations and tenant isolation
     runs-on: ubuntu-latest

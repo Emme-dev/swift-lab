@@ -53,6 +53,7 @@ Only Node and Docker are needed on the host. Go, Python and Bun run in container
 | `npm run operator -- <command> -h` | Creates a workspace, invites its first admin again, or resets two-factor sign-in of its only admin. Your operator ID is `OPERATOR_IDS` in `deploy/.env`. Emails appear at http://localhost:8025 |
 | `npm run test:stack` | Starts a separate copy of the system and tests health, messages, NATS rights and the payment network |
 | `npm run test:database` | Runs every migration up and down on a separate database, and tests tenant isolation and rights on every table |
+| `npm run test:web` | Starts a separate copy of the system and uses the web app in a real browser at phone and laptop size: journeys, accessibility in both colour modes, security headers and script size |
 | `npm run test:guards` | Proves that a hand-edited generated file and a planted secret are caught |
 
 ## Contracts

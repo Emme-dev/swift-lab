@@ -25,7 +25,19 @@ Read `docs/DESIGN.md` and the relevant part of `docs/API.md` before building a s
 - The Swift Lab theme is the only place for colour values. Where the Astryx notes below differ from `docs/DESIGN.md`, `docs/DESIGN.md` wins.
 - Design the 360 px layout first. Every screen has loading, empty and error states, works with a keyboard and meets WCAG 2.1 AA.
 - Never use sparkles, glows or gradients, and always label AI content.
-- Until phase 3, keep to route shells and health behaviour.
+- Put all interface text in `messages/en.ts`.
+- Call the core only with `call` from `src/lib/api-client.ts`. It renews the session, and it turns every failure into an `ApiError`. Send errors that people see through `FailureNotice`.
+- After changing `src/themes/swift-lab/swiftLabTheme.ts`, run `npm run theme:build` and hand over the built files with it. Never edit the built files.
+
+## Size
+
+- `npm run test:web` fails when a first view goes over its limit in `docs/DESIGN.md` section 14. Laptop pages are close to the portal's limit of 300 KB.
+- Load menus, dialogs, bottom sheets and large tables only when they are opened, with `useLoaded`, as in `src/features/shell/lazy-menu.tsx`.
+- `Popover`, `DropdownMenu`, `Selector`, `Table`, `AppShell` and `SideNav` each add 40 to 130 KB.
+
+## Tests
+
+- Test plain logic with Vitest, next to the code. Test screens in `tests/e2e/` with Playwright, and call `expectGoodScreen` on each new screen and state. It checks light and dark, accessibility and sideways scrolling.
 
 <!-- ASTRYX:START -->
 

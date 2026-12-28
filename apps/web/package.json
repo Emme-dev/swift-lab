@@ -10,15 +10,21 @@
     "format": "prettier --write . ../../scripts/*.mjs ../../contracts/scripts/*.mjs ../../contracts/generator/*.mjs",
     "format:check": "prettier --check . ../../scripts/*.mjs ../../contracts/scripts/*.mjs ../../contracts/generator/*.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest"
+    "test": "vitest --dir src",
+    "test:browser": "playwright test",
+    "theme:build": "npx @astryxdesign/cli@0.7.35 theme build src/themes/swift-lab/swiftLabTheme.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.35",
+    "@tanstack/react-query": "5.108.9",
     "next": "16.5.3",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.19.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

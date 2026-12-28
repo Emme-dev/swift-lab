@@ -11,6 +11,13 @@ COPY contracts/generator/ /workspace/contracts/generator/
 COPY contracts/samples/ /workspace/contracts/samples/
 COPY contracts/json-schema/blueprint.json /workspace/contracts/json-schema/
 
+# Runs the browser tests. The version must match "@playwright/test" in package.json.
+FROM mcr.microsoft.com/playwright:v1.66.1-noble AS browser
+WORKDIR /workspace/apps/web
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci
+COPY apps/web/ ./
+
 FROM deps AS build
 COPY apps/web/ ./
 ENV NEXT_TELEMETRY_DISABLED=1

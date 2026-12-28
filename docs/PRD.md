@@ -709,6 +709,7 @@ The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmat
 | D33 (**new**) | Journey 4.3 lets Finance record a payment made another way, without saying what is needed | Finance records a bank transfer or cash with method, reference, amount, date and a proof file. The payment service keeps the details, and the audit log records the action | Payment service |
 | D34 (**new**) | The payment isolation rule could be read as hiding amounts from staff and clients | Business amounts are core data, shown to roles allowed to see them and to clients for their own request. Provider references, account details, keys and webhook data stay in the payment service. AI receives no amounts at all (section 6.2) | Procurement pilot |
 | D35 (**new**) | A Blueprint could not compare two fields or open a case directly, and no source said when a record's state changes | Conditions can compare two fields, with amounts in kobo. A decision path or a late step can open a case for a named role. A record's state changes when its step starts, so the states in the source example of `docs/source/swift-lab-srs.md` section 10.2 are moved in the contract sample | Blueprint contract |
+| D36 (**new**) | FE-NFR-02 allows 200 KB of JavaScript per route, which a page built with Astryx cannot meet | The first view stays under 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and under 350 KB for the other areas. Approved on 27 December 2026 | Web app |
 
 ### 15.2 Priority differences behind D6
 
@@ -910,7 +911,7 @@ These requirements say how the backend and frontend deliver the features above. 
 | ID | Summary |
 | --- | --- |
 | FE-NFR-01 | Main content in under 3 s for 95% of loads on a mid-range phone and slow connection |
-| FE-NFR-02 | Under 200 KB of compressed JavaScript per route, except the Blueprint editor |
+| FE-NFR-02 | Under 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and under 350 KB for the other areas, except the Blueprint editor (D36) |
 | FE-NFR-03 | Interactions respond in under 200 ms |
 | FE-NFR-04 | Lighthouse score of 90 or more on main pages |
 | FE-NFR-05 | WCAG 2.1 AA, with no serious automated accessibility violations |

@@ -1,0 +1,9 @@
+/* Scanners need dark squares on a light plate, so these colours are the same in both modes. */
+.plate {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  border-radius: var(--radius-container);
+  background-color: var(--color-on-dark);
+  color: var(--color-on-light);
+}

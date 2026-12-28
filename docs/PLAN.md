@@ -930,7 +930,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 
 **Completion criteria**
 - A test user completes a request on a mid-range Android phone without help.
-- First-page JavaScript is under 200 KB compressed and the main content loads in under 3 seconds on a simulated slow connection.
+- First-page JavaScript of the portal is under 300 KB compressed and the main content loads in under 3 seconds on a simulated slow connection.
 
 **Requirement IDs.** FR-CHN-01, FR-CHN-02, FE-POR-01, FE-POR-03, FE-NFR-01 (part), FE-NFR-02 (part).
 

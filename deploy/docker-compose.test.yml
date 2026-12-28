@@ -1,5 +1,6 @@
-# Added to docker-compose.yml by "npm run test:stack" and "npm run test:database". The copy publishes no ports, so it can run next
-# to the development system.
+# Added to docker-compose.yml by "npm run test:stack", "npm run test:web" and
+# "npm run test:database". The copy publishes no ports, so it can run next to the development
+# system.
 services:
   core:
     ports: !reset []
@@ -106,3 +107,16 @@ services:
     networks:
       - core_net
     command: ["bun", "tests/integration/receive-update.ts"]
+
+  test-web:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      target: browser
+    environment:
+      CI: "true"
+      MAILPIT_URL: http://mailpit:8025
+    # The browser must open http://localhost:3000, the only address that the core accepts changes from.
+    network_mode: service:web
+    command: ["npx", "playwright", "test"]

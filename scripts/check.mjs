@@ -10,6 +10,7 @@ const scriptFiles = [
   "scripts/test-guards.mjs",
   "scripts/test-project.mjs",
   "scripts/test-stack.mjs",
+  "scripts/test-web.mjs",
   "contracts/scripts/check.mjs",
   "contracts/scripts/fixtures.test.mjs",
   "contracts/scripts/generate.mjs",

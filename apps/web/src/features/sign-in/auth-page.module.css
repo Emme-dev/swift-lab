@@ -1,0 +1,4 @@
+.header {
+  padding: var(--spacing-4);
+  background-color: var(--swift-lab-navigation);
+}

@@ -11,6 +11,7 @@
     "queries:generate": "docker compose -f deploy/docker-compose.yml run --build --rm --no-deps --volume ./services/core:/workspace/services/core core-check sqlc generate",
     "test:database": "node scripts/test-database.mjs",
     "test:stack": "node scripts/test-stack.mjs",
+    "test:web": "node scripts/test-web.mjs",
     "test:guards": "node scripts/test-guards.mjs",
     "stack:up": "node scripts/stack-up.mjs",
     "stack:down": "docker compose -f deploy/docker-compose.yml down"

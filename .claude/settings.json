@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd /c/Users/DELL/Downloads/swift-lab; sed -n 600,640p docs/ARCHITECTURE.md; grep -n \"web\\\\b.*rout\\\\|/live\\\\|/api\" docs/ARCHITECTURE.md | cut -c1-300| head -20; sed -n '/^## 1[0-9]*\\\\..*ecur/,/^## 1[0-9]/p' docs/ARCHITECTURE.md | grep -niE \"header|csp|content|script|cookie|browser\" | cut -c1-400; grep -n \"FE-AUTH\\\\|FE-SHL\\\\|FE-NAV\\\\|FE-SEC\\\\|FE-NFR\\\\|FE-PERF\" docs/source/frontend-srs.md | cut -c1-400; sed -n '/## 11.*eam/,$p' docs/API.md | grep -n \"Limit\\\\|limit\" | head -20 | cut -c1-250)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\DELL\\Downloads\\swift-lab\\docs"
+    ]
+  }
+}
