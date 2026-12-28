@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 and DD-15 on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 to DD-16 on 28 December 2026.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -484,7 +484,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 | Message after an action | `Toast` | For success only. Errors stay on the page |
 | Page notice | `Banner` | For something that affects the whole page |
 | Money value | `Text` or `NumberInput` with a ₦ prefix | Section 16.2 |
-| Data table | `Table` | Sort, filter and load in pages. Becomes a list on phones |
+| Data table | Our own plain HTML table (DD-16) | Sort, filter and load in pages. Becomes a list on phones |
 
 ## 8. Screen patterns
 
@@ -768,7 +768,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Approved decisions
 
-DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 and DD-15 on 28 December 2026. The document above already uses them.
+DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 to DD-16 on 28 December 2026. The document above already uses them.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
@@ -787,3 +787,4 @@ DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and 
 | DD-13 | Size of a first page view | At most 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and 350 KB for the other areas, instead of 200 KB | An empty Next.js page is 134 KB, and the Astryx theme, button and text field add 131 KB. The server draws the page before the script arrives, and browsers keep the script after the first visit |
 | DD-14 | App frame | Our own small frame around Astryx's navigation items, buttons and menus, instead of `AppShell` and `SideNav` | With both, every laptop page loads 371 KB of JavaScript, which is over the limits in DD-13. With our own frame it loads 299 KB |
 | DD-15 | Look of the sign-in pages | The Swift Lab logo as drawn, with "Labb", and a lime line behind the page. Screen readers hear "Swift Lab". The device's own font stays, not Inter as in the design | Decided by the product owner on 28 December 2026. Nobody works on these pages, so the line does not distract. A custom font would slow the first page (section 14) |
+| DD-16 | Data tables | A plain HTML table with our theme tokens, instead of Astryx's `Table` | With `Table`, the users page loads 375 KB of JavaScript on a laptop, over the 350 KB limit in DD-13. With our own table it loads 340 KB. Screen readers still get a real table |

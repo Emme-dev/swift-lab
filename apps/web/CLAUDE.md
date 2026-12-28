@@ -34,6 +34,7 @@ Read `docs/DESIGN.md` and the relevant part of `docs/API.md` before building a s
 - `npm run test:web` fails when a first view goes over its limit in `docs/DESIGN.md` section 14. Laptop pages are close to the portal's limit of 300 KB.
 - Load menus, dialogs, bottom sheets and large tables only when they are opened, with `useLoaded`, as in `src/features/shell/lazy-menu.tsx`.
 - `Popover`, `DropdownMenu`, `Selector`, `Table`, `AppShell` and `SideNav` each add 40 to 130 KB.
+- Data tables use `Records` in `src/lib`, never Astryx's `Table` (DD-16). This replaces the `Table` advice in the Astryx section below.
 
 ## Tests
 
