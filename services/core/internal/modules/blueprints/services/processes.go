@@ -117,6 +117,21 @@ func (p *Processes) Get(ctx context.Context, caller auth.Principal, id uuid.UUID
 	return process, err
 }
 
+// OwnedBy returns the department of a process, in the caller's transaction. It fails unless the caller
+// owns the process.
+func (p *Processes) OwnedBy(ctx context.Context, tx pgx.Tx, caller auth.Principal, id string) (string, error) {
+	found, err := p.read(ctx, tx, caller, db.ListProcessesParams{ID: &id, Size: 1})
+	switch {
+	case err != nil:
+		return "", err
+	case len(found) == 0:
+		return "", ErrNoProcess
+	case !isOwner(caller, found[0].OwnerUserID):
+		return "", auth.ErrNotAllowed
+	}
+	return found[0].DepartmentID, nil
+}
+
 func (p *Processes) read(ctx context.Context, tx pgx.Tx, caller auth.Principal, filter db.ListProcessesParams) ([]Process, error) {
 	sight := domain.SightOf(caller.Roles, isAdmin(caller))
 	filter.TenantID, filter.SeesAll, filter.SeenDepartments = caller.TenantID.String(), sight.All, sight.Departments

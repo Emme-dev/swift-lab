@@ -85,7 +85,7 @@ func (s *Store) locate(place ports.FilePlace) (bucket, key *string, err error) {
 			return nil, nil, errors.New("a file place needs a tenant ID and a file ID")
 		}
 	}
-	return aws.String(name), aws.String(place.TenantID + "/" + string(place.Area) + "/" + place.FileID), nil
+	return aws.String(name), aws.String(place.Key()), nil
 }
 
 // StartUpload returns the ID of an upload that arrives in parts.

@@ -63,6 +63,22 @@ func (d *Database) FindTenant(ctx context.Context, address string) (uuid.UUID, b
 	return id, err == nil, err
 }
 
+// FindUnusedSOPFiles returns the IDs of refused files that are still in storage, and of uploads that
+// nobody finished within 24 hours, for all tenants.
+func (d *Database) FindUnusedSOPFiles(ctx context.Context, most int) (found []db.FindUnusedSopFilesRow, err error) {
+	err = pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) (err error) {
+		if _, err := tx.Exec(ctx, "SET LOCAL ROLE swiftlab_core_dispatch"); err != nil {
+			return fmt.Errorf("switch to the dispatch user: %w", err)
+		}
+		found, err = db.New(tx).FindUnusedSopFiles(ctx, int32(most))
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("find unused SOP files: %w", err)
+	}
+	return found, nil
+}
+
 // InTenant runs work in one transaction that sees only this tenant's rows. It saves everything when
 // work succeeds, and nothing when work returns an error or panics. The tenant ID must come from a
 // verified session, token or message, never from a value that the caller chose.

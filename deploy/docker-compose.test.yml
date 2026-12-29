@@ -4,9 +4,14 @@
 services:
   core:
     ports: !reset []
+    environment:
+      # The tests send files from inside this network.
+      S3_PUBLIC_ENDPOINT: http://seaweedfs:8333
   mailpit:
     ports: !reset []
   realtime:
+    ports: !reset []
+  seaweedfs:
     ports: !reset []
   web:
     ports: !reset []

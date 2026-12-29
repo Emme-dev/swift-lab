@@ -136,7 +136,7 @@ function testFirstInvitation() {
 function testSignIn(invitation) {
   // Runs where nothing but the network of the core is reachable. Prints one line of JSON.
   const script = `
-const { createHmac } = require("node:crypto");
+const { createHash, createHmac } = require("node:crypto");
 const cookies = {};
 async function send(path, body, method = "POST", key = crypto.randomUUID()) {
   const response = await fetch("http://core:8080/api/v1" + path, {
@@ -187,6 +187,39 @@ function code(secret) {
   const invited = [await send("/users", colleague, "POST", key), await send("/users", colleague, "POST", key)];
   seen.push(invited[0].status, invited[0].id === invited[1].id);
   seen.push((await send("/users?status=invited", undefined, "GET")).items?.length);
+
+  // The admin becomes a process owner, and uploads files straight to storage as a browser does.
+  const me = (await send("/auth/session", undefined, "GET")).user.id;
+  await send("/users/" + me + "/roles", { roles: [{ role: "tenant_admin" }, { role: "process_owner" }] }, "PUT");
+  const department = await send("/departments", { name: "SYNTHETIC" });
+  const processId = (await send("/processes", { departmentId: department.id, name: "SYNTHETIC",
+    ownerUserId: me, recordPrefix: "SYN" })).id;
+  // The harmless standard test virus, in two halves so that scanners leave this file alone.
+  const virus = "X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+  const infected = require("node:zlib").deflateSync(virus);
+  const files = [
+    Buffer.concat([Buffer.from("%PDF-1.7 "), Buffer.alloc(6 << 20, "SYNTHETIC ")]),
+    Buffer.concat([Buffer.from("%PDF-1.7\\n1 0 obj\\n<</Length " + infected.length + "/Filter/FlateDecode>>\\nstream\\n"),
+      infected, Buffer.from("\\nendstream\\nendobj\\n%%EOF")]),
+  ];
+  for (const file of files) {
+    const document = await send("/sop-documents", { processId, name: "SYNTHETIC.pdf", contentType: "application/pdf",
+      sizeBytes: file.length, sha256: createHash("sha256").update(file).digest("hex") });
+    const links = await send("/sop-documents/" + document.id + "/upload-links");
+    for (const { partNumber, url } of links.parts) {
+      const from = (partNumber - 1) * links.partSizeBytes;
+      const asks = (origin) => fetch(url, { method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "PUT" } })
+        .then((answer) => answer.headers.get("Access-Control-Allow-Origin"));
+      if (await asks("http://localhost:3000") !== "http://localhost:3000") seen.push("our page may not send files");
+      if (["*", "http://evil.example"].includes(await asks("http://evil.example"))) seen.push("any page may send files");
+      const sent = await fetch(url, { method: "PUT", body: file.subarray(from, from + links.partSizeBytes) });
+      if (!sent.ok) seen.push("storage refused a part: " + sent.status);
+    }
+    const result = await send("/sop-documents/" + document.id + "/complete");
+    seen.push(result.scanStatus ?? result.code);
+  }
+  seen.push((await send("/sop-documents", { processId, name: "SYNTHETIC", text: virus })).code);
   console.log(JSON.stringify(seen));
 })();`;
   const seen = output([
@@ -202,6 +235,10 @@ function code(secret) {
     "invited",
     true,
     1,
+    // Without a scanner, no file may be accepted.
+    ...(withScanner
+      ? ["clean", "file_infected", "file_infected"]
+      : Array(3).fill("dependency_unavailable")),
   ]);
   if (seen !== want) throw new Error(`Sign-in gave ${seen}, not ${want}.`);
 

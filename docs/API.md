@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-38 were added on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-38 were added on 28 December 2026, and API-39 and API-40 on 29 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -153,7 +153,7 @@ A phone on a poor connection may send the same request twice. The key makes that
 
 The key is **required** where the tables below show **K**. Elsewhere it is optional. Sign-in endpoints ignore it, because their tokens work once.
 
-**Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. Amounts are then checked against the caller's rights again, and links are never returned after they expire.
+**Two exceptions.** Replies that contain a payment amount, checkout address or signed file link are never stored. The core stores only the ID and builds the reply again. Amounts are then checked against the caller's rights again, and links are never returned after they expire. Asking for upload links is safe to repeat, so it ignores the key.
 
 ### 2.6 Headers
 
@@ -386,6 +386,11 @@ Attachment  = { id, recordId?, name, contentType, sizeBytes, scanStatus, visibil
 | Attachment | PDF, Word, Excel (`.xlsx`), JPEG, PNG, WebP | 25 MB |
 
 - A file that fails a check is deleted. Nobody can download a file until it is clean.
+- `scanStatus` is `pending`, `clean`, `infected` or `rejected`. An SOP is `rejected` when its type is wrong, when its content is not what was announced, or when nobody finished the upload within 24 hours (API-39). It cannot be continued.
+- The real type comes from the content. A Word file with macros is refused.
+- A refused file gives an error: `file_type_not_allowed`, `file_changed` or `file_infected`. Asking again gives `invalid_state`, or `file_infected` again.
+- If parts are missing, "Complete" gives `invalid_state` and changes nothing. If storage or the scanner is down, it gives `dependency_unavailable`. The file stays, and "Complete" can be sent again without uploading again.
+- Pasted text is stored and scanned at once, so the first reply already says that it is clean.
 - An attachment may be uploaded before its record exists, because a new request can need a file. It is visible only to its uploader and is deleted after 24 hours if it is not used (API-4).
 - Download links last 5 minutes, always save the file rather than opening it in the page, and are created only after a permission check.
 - `aiUse` starts as `blocked`. The core refuses `allowed` for any file on a payment step or payment field, whoever asks.
@@ -993,6 +998,7 @@ The last part of the subject is the kind of item: `record`, `run`, `task`, `appr
 
 - Cancelling adds the `record` actions `cancellation_requested`, `cancellation_escalated`, `cancellation_refused`, `delivered_during_cancellation_review` and `cancelled`, the `run` actions `step_held` and `step_released`, and the `task` action `started`. The reason is never in an event.
 - Payment events are `payment` items: `status_changed`, `confirmed` and `manual_payment_recorded`. They name the person, record and method only.
+- Uploading an SOP adds the `intake` actions `upload_started`, `file_accepted` and `file_refused`. `outcome` is `clean`, `infected`, `wrong_type`, `changed` or `abandoned`. The item is the document, and its name is never in an event.
 - `eventId` is the same as the message `id`. A consumer that skips an `id` it has handled therefore never acts on an event twice.
 - `metadata` accepts only listed keys, per action. The list starts empty, and each phase adds the keys it needs (DB-21). No names, contact details, comment text, amounts or references.
 - `events.domain.payment` is recorded by the core and says only that a status changed or was confirmed. Intelligence's account cannot subscribe to it.
@@ -1021,7 +1027,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Password reset, link renewal | 3 an hour | Email in a workspace, or link |
 | Opening signed links | 30 in 15 minutes | Network address |
 | Search | 60 a minute | User |
-| File uploads | 60 an hour | User or signed link |
+| File uploads, and separately their checks | 60 an hour | User or signed link |
 | Intake jobs | 20 a day, 3 at once | Tenant |
 | Exports | 10 an hour | User |
 | Checkout links | 10 an hour | Record |
@@ -1039,6 +1045,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 | Call | Time limit | Retries | If it still fails |
 | --- | --- | --- | --- |
 | Browser to core | 15 s | Reads: 2. Changes: 1, with the same key | Show the error and keep the input |
+| Browser to core, "Complete" of an upload | 150 s | 1, with the same key | Show the error. The file is not sent again |
 | Core to database | 5 s a query | None | 503. Nothing is saved |
 | Upload part to storage | 2 min | 3 for each part | Resume later |
 | Core to virus scan | 60 s | 1 | 503. The file is not accepted |
@@ -1237,5 +1244,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-36 | Turning off two-factor sign-in or making new recovery codes needs the password or a current code. Tenant admins cannot turn it off (DD-34) | A stolen session must not remove the second factor (API-21) |
 | API-37 | An approval step names who decides when the approver cannot. A value limit needs a named role, and payment steps have none (DD-30) | Work does not get stuck, and a limit cannot be avoided |
 | API-38 | Seven notification kinds have preferences. Important notices are always sent (DD-35) | People can reduce messages without missing something they must act on |
+| API-39 | An SOP that fails a check other than the virus scan, or is not finished within 24 hours, is `rejected`. Its file is deleted and the entry stays. Decided by the product owner on 28 December 2026 | "Infected" would be untrue, and abandoned parts would stay in storage for ever |
+| API-40 | "Complete" may take 150 seconds, and goes on when the browser goes away. Decided by the product owner on 28 December 2026 | A virus scan may take a minute and is tried twice. A dropped connection must not waste it |
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

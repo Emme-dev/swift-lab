@@ -23,6 +23,9 @@ type FilePlace struct {
 	TenantID, FileID string
 }
 
+// Key is where the file sits in the bucket of its area.
+func (p FilePlace) Key() string { return p.TenantID + "/" + string(p.Area) + "/" + p.FileID }
+
 // FilePart is a part of an unfinished upload that has arrived.
 type FilePart struct {
 	Number int

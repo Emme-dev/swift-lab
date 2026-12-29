@@ -34,5 +34,6 @@ exec /entrypoint.sh server \
   -ip=127.0.0.1 -ip.bind=127.0.0.1 \
   -s3 -s3.ip.bind=0.0.0.0 -s3.autoCreateBucket=false \
   -s3.config="$accounts" -s3.iam=false \
+  -s3.allowedOrigins=http://localhost:3000 \
   -s3.port.iceberg=0 -s3.port.lance=0 \
   -master.telemetry=false

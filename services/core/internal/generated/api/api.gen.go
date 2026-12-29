@@ -928,6 +928,7 @@ const (
 	SopDocumentScanStatusClean    SopDocumentScanStatus = "clean"
 	SopDocumentScanStatusInfected SopDocumentScanStatus = "infected"
 	SopDocumentScanStatusPending  SopDocumentScanStatus = "pending"
+	SopDocumentScanStatusRejected SopDocumentScanStatus = "rejected"
 )
 
 // Valid indicates whether the value is a known member of the SopDocumentScanStatus enum.
@@ -938,6 +939,8 @@ func (e SopDocumentScanStatus) Valid() bool {
 	case SopDocumentScanStatusInfected:
 		return true
 	case SopDocumentScanStatusPending:
+		return true
+	case SopDocumentScanStatusRejected:
 		return true
 	default:
 		return false
@@ -3176,13 +3179,15 @@ type SopDocument struct {
 	Name string `json:"name"`
 
 	// ProcessId Example: 00000000-0000-4000-8000-000000000001
-	ProcessId  Uuid                  `json:"processId"`
+	ProcessId Uuid `json:"processId"`
+
+	// ScanStatus Rejected means a wrong type, other content than announced, or not finished within 24 hours.
 	ScanStatus SopDocumentScanStatus `json:"scanStatus"`
 	SizeBytes  int                   `json:"sizeBytes"`
 	UploadedBy Ref                   `json:"uploadedBy"`
 }
 
-// SopDocumentScanStatus defines model for SopDocument.ScanStatus.
+// SopDocumentScanStatus Rejected means a wrong type, other content than announced, or not finished within 24 hours.
 type SopDocumentScanStatus string
 
 // SourceAnchor defines model for SourceAnchor.

@@ -363,6 +363,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 - Each service has its own storage credentials with only the rights in the table. No service uses the administrator credentials, which only create buckets and accounts.
 - Intelligence can only read SOP uploads. It has no rights at all on attachments. The AI output area is the only one it writes to.
 - Payments can use only the payment files area. Real-time and the web app have no storage credentials. Browsers use short-lived signed links, which they always get from the core. For payment files, the core passes on a link made by payments.
+- Browsers may send files to storage only from our own pages. On a laptop, storage is open to that computer only (`127.0.0.1`).
 - Payments scans its own files with ClamAV before accepting them.
 - **Proof of a payment recorded by Finance is stored only in the payment files area.** Any other file on a payment step, such as one a client uploads, stays in the attachments area. Neither can be read by intelligence.
 - The core copies an attachment to the AI input area only if an agent task was granted that file and the file is known not to be payment-related. If it is not certain, it is treated as payment-related and not copied.

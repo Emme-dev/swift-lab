@@ -29,6 +29,7 @@ The core is the only public API. It owns authentication, authorization, tenant s
 - Check on every request and message: session and tenant, role, process role, then rules such as segregation of duties.
 - Return 404 for something the caller may not see.
 - Add an endpoint for signed-in people only through the `Guard` of the `auth` module. It checks the session, role, limits and repeated requests. Add the endpoint and its role to `TestEveryEndpointChecksTheRole` in `cmd/api`.
+- Use `Guard.Repeat` for an answer that must not be stored, such as signed links. Use `TakesUpTo` for work that needs more than 15 seconds, and make it safe to run twice.
 - Read lists with `platform.ReadList`, so unknown filters and foreign cursors are refused.
 - Leave business amounts out unless the caller's role may see them (API section 3).
 - Payment types are allowed here, but only behind the payment port. Never copy a provider reference, account detail or key into an answer, event, log or table.

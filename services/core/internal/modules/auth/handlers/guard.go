@@ -44,6 +44,17 @@ func Admin(caller services.Principal) error {
 	return caller.RequireAdmin()
 }
 
+// Owner allows process owners. Whether the person owns the process is checked by the service.
+func Owner(caller services.Principal) error {
+	if err := Staff(caller); err != nil {
+		return err
+	}
+	if !caller.Has(domain.ProcessOwner) {
+		return services.ErrNotAllowed
+	}
+	return nil
+}
+
 // OwnerOrBuilder allows process owners and builders.
 func OwnerOrBuilder(caller services.Principal) error {
 	if err := Staff(caller); err != nil {
@@ -87,15 +98,39 @@ func (g *Guard) Read(path string, may Access, handle Handle) {
 // first answer again.
 func (g *Guard) Change(method, path string, may Access, handle Handle) {
 	g.add(method, path, may, func(w http.ResponseWriter, r *http.Request, caller services.Principal) {
-		g.once(w, r, caller, false, handle)
+		g.once(w, r, caller, maxGuardedBody, false, handle)
 	})
 }
 
 // Create is a Change that requires an Idempotency-Key.
 func (g *Guard) Create(path string, may Access, handle Handle) {
+	g.CreateLarge(path, maxGuardedBody, may, handle)
+}
+
+// CreateLarge is Create for a request that may have more bytes than usual.
+func (g *Guard) CreateLarge(path string, most int64, may Access, handle Handle) {
 	g.add(http.MethodPost, path, may, func(w http.ResponseWriter, r *http.Request, caller services.Principal) {
-		g.once(w, r, caller, true, handle)
+		g.once(w, r, caller, most, true, handle)
 	})
+}
+
+// Repeat adds a POST that is safe to repeat by itself and whose answer must not be stored, such as one
+// with signed links. It ignores the Idempotency-Key.
+func (g *Guard) Repeat(path string, may Access, handle Handle) {
+	g.add(http.MethodPost, path, may, func(w http.ResponseWriter, r *http.Request, caller services.Principal) {
+		g.answer(w, r, caller, handle)
+	})
+}
+
+// TakesUpTo gives slow work more time than other requests have. The work goes on when the caller goes
+// away, so its result is saved. It must be safe to run twice, because a repeat after a minute starts it
+// again.
+func TakesUpTo(limit time.Duration, handle Handle) Handle {
+	return func(w http.ResponseWriter, r *http.Request, caller services.Principal) error {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), limit)
+		defer cancel()
+		return handle(w, r.WithContext(ctx), caller)
+	}
 }
 
 func (g *Guard) add(method, path string, may Access, serve func(http.ResponseWriter, *http.Request, services.Principal)) {
@@ -132,7 +167,7 @@ func (g *Guard) answer(w http.ResponseWriter, r *http.Request, caller services.P
 }
 
 // once runs a change at most once for each key.
-func (g *Guard) once(w http.ResponseWriter, r *http.Request, caller services.Principal, needsKey bool, handle Handle) {
+func (g *Guard) once(w http.ResponseWriter, r *http.Request, caller services.Principal, most int64, needsKey bool, handle Handle) {
 	logger, accounts := g.handlers.logger, g.handlers.accounts
 	keys := r.Header.Values("Idempotency-Key")
 	if len(keys) == 0 && !needsKey {
@@ -143,7 +178,7 @@ func (g *Guard) once(w http.ResponseWriter, r *http.Request, caller services.Pri
 		platform.Fail(w, r, logger, platform.Unreadable("The request needs one Idempotency-Key, which is a UUID."))
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxGuardedBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
 	if err != nil {
 		platform.Fail(w, r, logger, platform.Unreadable("The request cannot be read."))
 		return

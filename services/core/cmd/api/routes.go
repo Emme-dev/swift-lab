@@ -11,6 +11,8 @@ import (
 	processhttp "github.com/swift-lab/swift-lab/services/core/internal/modules/blueprints/handlers"
 	processservices "github.com/swift-lab/swift-lab/services/core/internal/modules/blueprints/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
+	intakehttp "github.com/swift-lab/swift-lab/services/core/internal/modules/intake/handlers"
+	intakeservices "github.com/swift-lab/swift-lab/services/core/internal/modules/intake/services"
 	reporthttp "github.com/swift-lab/swift-lab/services/core/internal/modules/notifications/handlers"
 	tenanthttp "github.com/swift-lab/swift-lab/services/core/internal/modules/tenants/handlers"
 	tenantservices "github.com/swift-lab/swift-lab/services/core/internal/modules/tenants/services"
@@ -25,8 +27,15 @@ type publicAPI struct {
 	accounts  *authservices.Accounts
 	events    *eventservices.Recorder
 	limiter   ports.Limiter
+	documents *intakeservices.Documents
 	addresses platform.Addresses
 	logger    *slog.Logger
+}
+
+// newDocuments connects the intake module, which also works outside requests.
+func newDocuments(database *postgres.Database, events *eventservices.Recorder, accounts *authservices.Accounts, files ports.FileStore, scanner ports.FileScanner, clock ports.Clock, logger *slog.Logger) *intakeservices.Documents {
+	processes := processservices.NewProcesses(database, events, accounts, tenantservices.NewDepartments(database, events, accounts))
+	return intakeservices.NewDocuments(database, events, processes, accounts, files, scanner, clock, logger)
 }
 
 func (p publicAPI) register(router chi.Router) {
@@ -40,6 +49,8 @@ func (p publicAPI) register(router chi.Router) {
 	signIn.RegisterPeople(guard)
 	departments := tenantservices.NewDepartments(p.database, p.events, p.accounts)
 	tenanthttp.Register(guard, departments, p.logger)
-	processhttp.Register(guard, processservices.NewProcesses(p.database, p.events, p.accounts, departments), p.logger)
+	processes := processservices.NewProcesses(p.database, p.events, p.accounts, departments)
+	processhttp.Register(guard, processes, p.logger)
+	intakehttp.Register(guard, p.documents, p.limiter, p.logger)
 	reporthttp.Register(guard, p.logger)
 }

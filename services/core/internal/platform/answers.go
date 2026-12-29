@@ -95,10 +95,15 @@ func Seconds(duration time.Duration) string {
 
 // ReadJSON reads a body strictly: the right type, a limited size, one value, and no unknown field.
 func ReadJSON(w http.ResponseWriter, r *http.Request, body any) error {
+	return ReadLargeJSON(w, r, maxBody, body)
+}
+
+// ReadLargeJSON is ReadJSON for a body that may have more bytes than usual.
+func ReadLargeJSON(w http.ResponseWriter, r *http.Request, most int64, body any) error {
 	if kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || kind != "application/json" {
 		return Unreadable("Send the request as application/json.")
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(body); err != nil {
 		return Unreadable("The request cannot be read.") // The reason may hold what the person typed.

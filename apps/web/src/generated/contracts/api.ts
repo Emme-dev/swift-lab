@@ -2412,8 +2412,11 @@ export interface components {
             name: string;
             contentType: string;
             sizeBytes: number;
-            /** @enum {string} */
-            scanStatus: "pending" | "clean" | "infected";
+            /**
+             * @description Rejected means a wrong type, other content than announced, or not finished within 24 hours.
+             * @enum {string}
+             */
+            scanStatus: "pending" | "clean" | "infected" | "rejected";
             uploadedBy: components["schemas"]["Ref"];
             /** Format: date-time */
             createdAt: string;

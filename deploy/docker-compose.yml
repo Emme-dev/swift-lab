@@ -110,6 +110,9 @@ services:
       - seaweedfs_data:/data
       - ./seaweedfs/start.sh:/etc/seaweedfs/start.sh:ro
       - ./require-passwords.sh:/etc/swift-lab/require-passwords.sh:ro
+    # Browsers send files here with signed links. Everything else needs an account.
+    ports:
+      - "127.0.0.1:8333:8333"
     networks:
       - core_net
     healthcheck:

@@ -19,8 +19,9 @@ var platformTables = []string{"core.schema_migrations", "intel.alembic_version",
 
 // The only policies besides tenant_isolation (DB-19).
 var finderPolicies = map[string]string{
-	"events.outbox": "find_unpublished PERMISSIVE SELECT {swiftlab_core_finder} USING ((published_at IS NULL) AND (failed_at IS NULL)) CHECK none",
-	"core.tenants":  "find_tenant_by_slug PERMISSIVE SELECT {swiftlab_core_finder} USING (status <> 'suspended'::text) CHECK none",
+	"events.outbox":      "find_unpublished PERMISSIVE SELECT {swiftlab_core_finder} USING ((published_at IS NULL) AND (failed_at IS NULL)) CHECK none",
+	"core.sop_documents": "find_unused_sop_files PERMISSIVE SELECT {swiftlab_core_finder} USING ((file_deleted_at IS NULL) AND (scan_status <> 'clean'::text)) CHECK none",
+	"core.tenants":       "find_tenant_by_slug PERMISSIVE SELECT {swiftlab_core_finder} USING (status <> 'suspended'::text) CHECK none",
 }
 
 // Every right that a user has on a table it does not own.
@@ -49,6 +50,10 @@ var tableRights = []string{
 	"swiftlab_core INSERT core.processes",
 	"swiftlab_core SELECT core.processes",
 	"swiftlab_core UPDATE core.processes",
+	"swiftlab_core INSERT core.sop_documents",
+	"swiftlab_core SELECT core.sop_documents",
+	"swiftlab_core UPDATE(file_deleted_at,scan_status,updated_at,upload_id) core.sop_documents",
+	"swiftlab_core_finder SELECT(created_at,file_deleted_at,id,scan_status,tenant_id) core.sop_documents",
 	"swiftlab_core DELETE core.idempotency_keys",
 	"swiftlab_core INSERT core.idempotency_keys",
 	"swiftlab_core SELECT core.idempotency_keys",
@@ -68,6 +73,7 @@ var tableRights = []string{
 // Functions that run with the rights of their owner, and who may run them.
 var definerFunctions = []string{
 	"core.find_tenant_by_slug(text) as swiftlab_core_finder for swiftlab_core_dispatch",
+	"core.find_unused_sop_files(integer) as swiftlab_core_finder for swiftlab_core_dispatch",
 	"events.find_unpublished(integer) as swiftlab_core_finder for swiftlab_core_dispatch",
 	"events.prepare_event_partitions() as swiftlab_core_owner for swiftlab_core",
 }

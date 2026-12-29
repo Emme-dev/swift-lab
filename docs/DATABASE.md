@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-25 to DB-28 were added on 28 December 2026. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-25 to DB-28 were added on 28 December 2026, and DB-29 on 29 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -135,6 +135,7 @@ A table that such a function reads has one extra policy, which lets the finder u
 | --- | --- |
 | `core.find_due_timers`, `core.find_due_schedules`, `core.find_due_emails` | Work whose time has come |
 | `core.find_unused_attachments`, `payments.find_unused_proofs` | Files not used within 24 hours |
+| `core.find_unused_sop_files` | Refused SOP files that are still in storage, and uploads not finished within 24 hours |
 | `core.find_tenant_by_slug`, `core.find_inbound_address` | The tenant for a workspace address or an incoming email |
 | `events.find_unpublished`, `payments.find_unpublished` | Outbox messages to publish |
 | `payments.find_checkout_link` | The tenant for a payment reference |
@@ -439,7 +440,9 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `content_type` | text |  |
 | `size_bytes` | bigint |  |
 | `sha256` | bytea |  |
-| `scan_status` | text | One of `pending`, `clean`, `infected`. Only clean files can start a job. |
+| `scan_status` | text | One of `pending`, `clean`, `infected`, `rejected`. Only clean files can start a job. |
+| `upload_id` | text | Can be empty. The upload in storage. Pasted text has none. |
+| `file_deleted_at` | timestamptz | Can be empty. Only refused files are deleted. |
 | `uploaded_by` | uuid | Links to `users`. |
 
 **`core.intake_jobs`** (Editable). The core's copy of an intake job.
@@ -1542,6 +1545,7 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Agent actions on a record | `core.agent_actions` | `(tenant_id, record_id, created_at desc)` |
 | Agent requests that have expired | `core.agent_actions` | `(expires_at) where status = 'requested'` |
 | Intake jobs of a process | `core.intake_jobs` | `(tenant_id, process_id, created_at desc)` |
+| SOP documents of a process | `core.sop_documents` | `(tenant_id, process_id, created_at desc)` |
 | Record timeline and replay | `events.event_log` | `(tenant_id, record_id, recorded_at)` |
 | Audit log by date | `events.event_log` | `(tenant_id, recorded_at desc)` |
 | KPIs and audit by process | `events.event_log` | `(tenant_id, process_id, recorded_at)` |
@@ -1556,6 +1560,7 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Slowest steps | `analytics.step_times` | `(tenant_id, process_id, step_key, finished_at)` |
 | Payments of an order | `payments.payment_requests` | `(tenant_id, record_id)` |
 | Unused files to delete, all tenants | `core.attachments` | `(created_at) where record_id is null` |
+| Unused SOP files to delete, all tenants | `core.sop_documents` | `(created_at) where file_deleted_at is null and scan_status <> 'clean'` |
 | Links to check with the provider | `payments.checkout_links` | `(next_check_at) where next_check_at is not null` |
 | Status messages to publish | `payments.outbox` | `(next_attempt_at) where published_at is null and failed_at is null` |
 
@@ -1601,6 +1606,7 @@ The periods come from PRD section 10 and still need a lawyer's confirmation (D5)
 | Published outbox messages | 7 days |
 | Processed message IDs | 30 days, which is longer than the queue can repeat one |
 | Idempotency keys | 24 hours |
+| Refused SOP files, and parts of unfinished uploads | Deleted at once, or after 24 hours. The row stays |
 | Expired sessions, tokens and links | 90 days |
 | Raw payment webhooks | 90 days |
 | Files in the AI buckets | 30 days |
@@ -1707,6 +1713,7 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-26 | An approval task can belong to the process owner without a process role | API-37. The process owner is not a role in the Blueprint |
 | DB-27 | A version sent back is a row in `blueprint_reviews` and a `withdrawn` release. The version itself does not change | API-33 |
 | DB-28 | Notification kinds are a fixed list | API-38. A free text could name a kind that nobody can turn off |
+| DB-29 | `sop_documents` can be `rejected`, holds the ID of its upload, and says when its file was deleted. `core.find_unused_sop_files` finds what must go, and returns IDs only | API-39. A file that could not be deleted the first time is found again |
 
 **Open question**
 

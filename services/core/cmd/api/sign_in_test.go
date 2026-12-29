@@ -23,8 +23,10 @@ import (
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/auth/domain"
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/auth/services"
 	eventservices "github.com/swift-lab/swift-lab/services/core/internal/modules/events/services"
+	intakeservices "github.com/swift-lab/swift-lab/services/core/internal/modules/intake/services"
 	"github.com/swift-lab/swift-lab/services/core/internal/platform"
 	"github.com/swift-lab/swift-lab/services/core/internal/ports"
+	"github.com/swift-lab/swift-lab/services/core/internal/ports/portstest"
 )
 
 const (
@@ -69,6 +71,10 @@ type client struct {
 	router    chi.Router
 	accounts  *services.Accounts
 	providers map[string]ports.IdentityProvider
+	files     *portstest.Files
+	scanner   *portstest.Scanner
+	documents *intakeservices.Documents
+	limiter   *counter
 	// key is the Idempotency-Key. When it is empty, every change gets a new one. "none" sends none.
 	key string
 }
@@ -90,10 +96,13 @@ func newClient(t *testing.T, providers ...map[string]ports.IdentityProvider) *cl
 	t.Cleanup(accounts.Close)
 	router := chi.NewRouter()
 	router.Use(platform.Requests(logger))
+	limiter := &counter{uses: map[string]int{}}
+	files, scanner := portstest.NewFiles(), &portstest.Scanner{}
+	documents := newDocuments(database, events, accounts, files, scanner, clock, logger)
 	router.Route("/api/v1", publicAPI{
-		publicURL: origin, database: database, accounts: accounts, events: events, limiter: &counter{uses: map[string]int{}}, logger: logger,
+		publicURL: origin, database: database, accounts: accounts, events: events, limiter: limiter, documents: documents, logger: logger,
 	}.register)
-	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant, mail: mail, router: router, accounts: accounts, providers: providers[0]}
+	c := &client{T: t, database: database, handler: router, log: log, cookies: map[string]*http.Cookie{}, tenant: tenant, mail: mail, router: router, accounts: accounts, providers: providers[0], files: files, scanner: scanner, documents: documents, limiter: limiter}
 	c.inTenant(func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT slug FROM core.tenants").Scan(&c.address)
 	})

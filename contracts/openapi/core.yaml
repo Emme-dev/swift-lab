@@ -8381,10 +8381,12 @@ components:
           type: integer
         scanStatus:
           type: string
+          description: Rejected means a wrong type, other content than announced, or not finished within 24 hours.
           enum:
             - pending
             - clean
             - infected
+            - rejected
         uploadedBy:
           $ref: "#/components/schemas/Ref"
         createdAt:

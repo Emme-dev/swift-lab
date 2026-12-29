@@ -77,7 +77,7 @@ func processName(process api.Process) string { return process.Name }
 
 // Who gets past the role check of each endpoint. Every route must be here or be public.
 func TestEveryEndpointChecksTheRole(t *testing.T) {
-	const everyone, staffOnly, ownerOrBuilder, ownerBuilderOrAdmin, adminOnly = 0, 1, 2, 3, 4
+	const everyone, staffOnly, ownerOrBuilder, ownerBuilderOrAdmin, adminOnly, ownerOnly = 0, 1, 2, 3, 4, 5
 	endpoints := map[string]int{
 		"GET /auth/session": everyone, "PATCH /me": everyone, "POST /me/password": everyone, "POST /client-errors": everyone,
 		"GET /users": adminOnly, "POST /users": adminOnly, "GET /users/{userId}": adminOnly, "PATCH /users/{userId}": adminOnly,
@@ -87,6 +87,7 @@ func TestEveryEndpointChecksTheRole(t *testing.T) {
 		"GET /departments":                      staffOnly, "POST /departments": adminOnly, "PATCH /departments/{departmentId}": adminOnly,
 		"GET /processes/owners": ownerBuilderOrAdmin,
 		"GET /processes":        staffOnly, "POST /processes": ownerOrBuilder, "GET /processes/{processId}": staffOnly, "PATCH /processes/{processId}": staffOnly,
+		"POST /sop-documents": ownerOnly, "POST /sop-documents/{documentId}/upload-links": ownerOnly, "POST /sop-documents/{documentId}/complete": ownerOnly,
 	}
 	public := []string{
 		"GET /auth/workspaces/{address}", "GET /auth/providers", "POST /auth/{provider}/start", "GET /auth/{provider}/callback",
@@ -132,7 +133,7 @@ func TestEveryEndpointChecksTheRole(t *testing.T) {
 			case who == everyone:
 			case caller == "external":
 				want = 404
-			case who == adminOnly && caller != "tenant_admin", who == ownerOrBuilder && caller != "process_owner" && caller != "builder",
+			case who == adminOnly && caller != "tenant_admin", who == ownerOnly && caller != "process_owner", who == ownerOrBuilder && caller != "process_owner" && caller != "builder",
 				who == ownerBuilderOrAdmin && caller != "process_owner" && caller != "builder" && caller != "tenant_admin":
 				want = 403
 			}

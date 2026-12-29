@@ -14,7 +14,8 @@ import (
 
 const (
 	keepAnswers = 24 * time.Hour
-	// A request may take 15 seconds. One that has not finished after a minute was cut off.
+	// Most requests may take 15 seconds, so one that has not finished after a minute was cut off. The
+	// few that may take longer are safe to run twice.
 	abandonedAfter = time.Minute
 )
 
