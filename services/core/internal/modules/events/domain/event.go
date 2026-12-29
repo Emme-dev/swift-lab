@@ -20,6 +20,7 @@ var ErrMetadataNotAllowed = errors.New("metadata key not allowed")
 var allowedMetadata = map[string][]string{
 	"user.roles_changed":    {"addedRoles", "removedRoles", "departmentId"},
 	"process.owner_changed": {"ownerUserId"},
+	"intake.job_requested":  {"sopDocumentId"},
 }
 
 // NewEvent completes an event. The ID also identifies its message, so a consumer that skips an ID it

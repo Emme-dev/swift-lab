@@ -88,6 +88,7 @@ func TestEveryEndpointChecksTheRole(t *testing.T) {
 		"GET /processes/owners": ownerBuilderOrAdmin,
 		"GET /processes":        staffOnly, "POST /processes": ownerOrBuilder, "GET /processes/{processId}": staffOnly, "PATCH /processes/{processId}": staffOnly,
 		"POST /sop-documents": ownerOnly, "POST /sop-documents/{documentId}/upload-links": ownerOnly, "POST /sop-documents/{documentId}/complete": ownerOnly,
+		"POST /intake-jobs": ownerOnly,
 	}
 	public := []string{
 		"GET /auth/workspaces/{address}", "GET /auth/providers", "POST /auth/{provider}/start", "GET /auth/{provider}/callback",

@@ -50,6 +50,8 @@ var tableRights = []string{
 	"swiftlab_core INSERT core.processes",
 	"swiftlab_core SELECT core.processes",
 	"swiftlab_core UPDATE core.processes",
+	"swiftlab_core INSERT core.intake_jobs",
+	"swiftlab_core SELECT core.intake_jobs",
 	"swiftlab_core INSERT core.sop_documents",
 	"swiftlab_core SELECT core.sop_documents",
 	"swiftlab_core UPDATE(file_deleted_at,scan_status,updated_at,upload_id) core.sop_documents",

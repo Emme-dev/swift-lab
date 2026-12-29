@@ -43,6 +43,9 @@ var sampleRows = []struct{ table, insert string }{
 		(tenant_id, id, process_id, name, storage_key, content_type, size_bytes, sha256, uploaded_by)
 		SELECT $1::text::uuid, id, (SELECT id FROM core.processes LIMIT 1), 'SYNTHETIC', $1::text || '/sops/' || id, 'text/plain', 1,
 			sha256('x'), (SELECT id FROM core.users LIMIT 1) FROM (SELECT gen_random_uuid() AS id) AS new`},
+	{"core.intake_jobs", `INSERT INTO core.intake_jobs (tenant_id, id, process_id, sop_document_id, state, requested_by)
+		SELECT $1::text::uuid, gen_random_uuid(), (SELECT id FROM core.processes LIMIT 1), (SELECT id FROM core.sop_documents LIMIT 1),
+			'error', (SELECT id FROM core.users LIMIT 1)`},
 	{"core.idempotency_keys", `INSERT INTO core.idempotency_keys (tenant_id, id, actor_id, idempotency_key, request_hash, expires_at)
 		VALUES ($1::text::uuid, gen_random_uuid(), gen_random_uuid(), 'synthetic', sha256(gen_random_uuid()::text::bytea), now())`},
 	{"events.event_log", `INSERT INTO events.event_log

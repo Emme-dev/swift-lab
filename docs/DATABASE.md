@@ -1545,6 +1545,8 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Agent actions on a record | `core.agent_actions` | `(tenant_id, record_id, created_at desc)` |
 | Agent requests that have expired | `core.agent_actions` | `(expires_at) where status = 'requested'` |
 | Intake jobs of a process | `core.intake_jobs` | `(tenant_id, process_id, created_at desc)` |
+| Intake jobs of the last 24 hours | `core.intake_jobs` | `(tenant_id, created_at)` |
+| One working job for each document | `core.intake_jobs` | `(tenant_id, sop_document_id)`, unique, while the job is working |
 | SOP documents of a process | `core.sop_documents` | `(tenant_id, process_id, created_at desc)` |
 | Record timeline and replay | `events.event_log` | `(tenant_id, record_id, recorded_at)` |
 | Audit log by date | `events.event_log` | `(tenant_id, recorded_at desc)` |

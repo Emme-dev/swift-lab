@@ -4,9 +4,11 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/swift-lab/swift-lab/services/core/internal/adapters/postgres/db"
 	"github.com/swift-lab/swift-lab/services/core/internal/generated/schema"
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/events/domain"
 	"github.com/swift-lab/swift-lab/services/core/internal/modules/events/repositories"
@@ -36,4 +38,21 @@ func (r *Recorder) Record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, da
 		return err
 	}
 	return repositories.Save(ctx, tx, event)
+}
+
+// Send saves a message for another service in the caller's transaction. Messages with the same ordering
+// key stay in order. The data must be the generated type of the subject's contract.
+func (r *Recorder) Send(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, subject, orderingKey string, data any) error {
+	correlationID := platform.CorrelationID(ctx)
+	if correlationID == "" {
+		return ErrNoCorrelationID
+	}
+	id := uuid.NewV7()
+	payload, err := domain.NewMessage(id, tenantID, correlationID, r.clock.Now(), subject, data)
+	if err != nil {
+		return fmt.Errorf("encode message: %w", err)
+	}
+	return repositories.AddMessage(ctx, tx, db.AddOutboxMessageParams{
+		TenantID: tenantID.String(), ID: id.String(), Subject: subject, OrderingKey: orderingKey, Payload: payload,
+	})
 }

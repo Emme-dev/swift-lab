@@ -1,4 +1,4 @@
-// Package handlers serves the SOP upload endpoints (docs/API.md section 6).
+// Package handlers serves the SOP endpoints (docs/API.md sections 6 and 7).
 package handlers
 
 import (
@@ -40,6 +40,7 @@ func Register(guard *authhttp.Guard, documents *services.Documents, limiter port
 	guard.CreateLarge("/sop-documents", maxBody, authhttp.Owner, h.create)
 	guard.Repeat("/sop-documents/{documentId}/upload-links", authhttp.Owner, h.links)
 	guard.Change(http.MethodPost, "/sop-documents/{documentId}/complete", authhttp.Owner, authhttp.TakesUpTo(checkTime, h.complete))
+	guard.Create("/intake-jobs", authhttp.Owner, h.startJob)
 }
 
 func (h handlers) explain(r *http.Request, err error) error {
@@ -56,6 +57,8 @@ func (h handlers) explain(r *http.Request, err error) error {
 		services.ErrRefused:     platform.Conflict("invalid_state", "This file was refused. Start a new upload."),
 		services.ErrFinished:    platform.Conflict("invalid_state", "This upload is already finished."),
 		services.ErrIncomplete:  platform.Conflict("invalid_state", "Some parts of the file have not arrived. Continue the upload."),
+		services.ErrNotChecked:  platform.Conflict("invalid_state", "This SOP has not been checked yet. Finish the upload first."),
+		services.ErrJobRunning:  platform.Conflict("invalid_state", "This SOP is already being processed."),
 		services.ErrUnavailable: {Status: http.StatusServiceUnavailable, Code: "dependency_unavailable", RetryAfter: 30 * time.Second, Message: "Files cannot be stored or checked at the moment. Try again soon."},
 		domain.ErrInvalidName:   platform.Invalid("name", "invalid", "Enter a name of 1 to 200 characters."),
 		domain.ErrEmpty:         refused("validation_failed", "The SOP is empty, or holds characters that are not text."),

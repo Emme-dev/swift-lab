@@ -36,6 +36,8 @@ type FilePart struct {
 
 // FileStore keeps files outside the database.
 type FileStore interface {
+	// Bucket names the bucket of an area, for messages to a service that may read it.
+	Bucket(area FileArea) (string, error)
 	// StartUpload returns the ID of an upload that arrives in parts.
 	StartUpload(ctx context.Context, place FilePlace, contentType string) (string, error)
 	// PartLink lets a browser send one part of exactly this size, without any other right.

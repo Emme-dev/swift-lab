@@ -48,8 +48,9 @@ type Transactions interface {
 	InTenant(ctx context.Context, tenantID uuid.UUID, work func(pgx.Tx) error) error
 }
 
-// Recorder saves an event in the transaction of the change it describes.
+// Recorder saves events and messages in the transaction of the change that they belong to.
 type Recorder interface {
+	Send(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, subject, orderingKey string, data any) error
 	Record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, data schema.DomainEventData) error
 }
 

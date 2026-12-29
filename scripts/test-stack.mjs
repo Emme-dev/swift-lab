@@ -218,6 +218,8 @@ function code(secret) {
     }
     const result = await send("/sop-documents/" + document.id + "/complete");
     seen.push(result.scanStatus ?? result.code);
+    const job = await send("/intake-jobs", { sopDocumentId: document.id });
+    seen.push(job.state ?? job.code);
   }
   seen.push((await send("/sop-documents", { processId, name: "SYNTHETIC", text: virus })).code);
   console.log(JSON.stringify(seen));
@@ -237,8 +239,12 @@ function code(secret) {
     1,
     // Without a scanner, no file may be accepted.
     ...(withScanner
-      ? ["clean", "file_infected", "file_infected"]
-      : Array(3).fill("dependency_unavailable")),
+      ? ["clean", "queued", "file_infected", "file_infected", "file_infected"]
+      : [
+          ...["dependency_unavailable", "invalid_state"],
+          ...["dependency_unavailable", "invalid_state"],
+          "dependency_unavailable",
+        ]),
   ]);
   if (seen !== want) throw new Error(`Sign-in gave ${seen}, not ${want}.`);
 

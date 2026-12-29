@@ -71,6 +71,9 @@ func (f *Files) lock() (func(), error) {
 	return f.mutex.Unlock, nil
 }
 
+// Bucket has the name of the area.
+func (f *Files) Bucket(area ports.FileArea) (string, error) { return string(area), nil }
+
 // StartUpload opens an upload.
 func (f *Files) StartUpload(_ context.Context, place ports.FilePlace, _ string) (string, error) {
 	unlock, err := f.lock()

@@ -10,6 +10,51 @@ import (
 	"time"
 )
 
+const addIntakeJob = `-- name: AddIntakeJob :one
+INSERT INTO core.intake_jobs (tenant_id, id, process_id, sop_document_id, requested_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, process_id, sop_document_id, state, requested_by, created_at
+`
+
+type AddIntakeJobParams struct {
+	TenantID      string
+	ID            string
+	ProcessID     string
+	SopDocumentID string
+	RequestedBy   string
+	CreatedAt     time.Time
+}
+
+type AddIntakeJobRow struct {
+	ID            string
+	ProcessID     string
+	SopDocumentID string
+	State         string
+	RequestedBy   string
+	CreatedAt     time.Time
+}
+
+func (q *Queries) AddIntakeJob(ctx context.Context, arg AddIntakeJobParams) (AddIntakeJobRow, error) {
+	row := q.db.QueryRow(ctx, addIntakeJob,
+		arg.TenantID,
+		arg.ID,
+		arg.ProcessID,
+		arg.SopDocumentID,
+		arg.RequestedBy,
+		arg.CreatedAt,
+	)
+	var i AddIntakeJobRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProcessID,
+		&i.SopDocumentID,
+		&i.State,
+		&i.RequestedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const addSopDocument = `-- name: AddSopDocument :one
 INSERT INTO core.sop_documents (tenant_id, id, process_id, name, storage_key, content_type, size_bytes, sha256, uploaded_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -68,6 +113,28 @@ func (q *Queries) AddSopDocument(ctx context.Context, arg AddSopDocumentParams) 
 		&i.UploadedBy,
 		&i.CreatedAt,
 	)
+	return i, err
+}
+
+const countRecentIntakeJobs = `-- name: CountRecentIntakeJobs :one
+SELECT count(*) AS jobs, coalesce(min(created_at), now())::timestamptz AS first
+FROM core.intake_jobs WHERE tenant_id = $1 AND created_at > $2
+`
+
+type CountRecentIntakeJobsParams struct {
+	TenantID string
+	Since    time.Time
+}
+
+type CountRecentIntakeJobsRow struct {
+	Jobs  int64
+	First time.Time
+}
+
+func (q *Queries) CountRecentIntakeJobs(ctx context.Context, arg CountRecentIntakeJobsParams) (CountRecentIntakeJobsRow, error) {
+	row := q.db.QueryRow(ctx, countRecentIntakeJobs, arg.TenantID, arg.Since)
+	var i CountRecentIntakeJobsRow
+	err := row.Scan(&i.Jobs, &i.First)
 	return i, err
 }
 
@@ -156,6 +223,16 @@ func (q *Queries) GetSopDocument(ctx context.Context, arg GetSopDocumentParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const lockIntakeJobs = `-- name: LockIntakeJobs :exec
+SELECT pg_advisory_xact_lock(hashtext('core.intake_jobs'), hashtext($1::text))
+`
+
+// One request at a time counts and adds jobs of a tenant, so that the daily limit is exact.
+func (q *Queries) LockIntakeJobs(ctx context.Context, tenantID string) error {
+	_, err := q.db.Exec(ctx, lockIntakeJobs, tenantID)
+	return err
 }
 
 const lockSopDocument = `-- name: LockSopDocument :one

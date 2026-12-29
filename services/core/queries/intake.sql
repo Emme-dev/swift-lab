@@ -25,3 +25,16 @@ WHERE tenant_id = @tenant_id AND id = @id AND file_deleted_at IS NULL;
 
 -- name: FindUnusedSopFiles :many
 SELECT tenant_id::uuid AS tenant_id, id::uuid AS id FROM core.find_unused_sop_files(@max_files);
+
+-- One request at a time counts and adds jobs of a tenant, so that the daily limit is exact.
+-- name: LockIntakeJobs :exec
+SELECT pg_advisory_xact_lock(hashtext('core.intake_jobs'), hashtext(@tenant_id::text));
+
+-- name: CountRecentIntakeJobs :one
+SELECT count(*) AS jobs, coalesce(min(created_at), now())::timestamptz AS first
+FROM core.intake_jobs WHERE tenant_id = @tenant_id AND created_at > @since;
+
+-- name: AddIntakeJob :one
+INSERT INTO core.intake_jobs (tenant_id, id, process_id, sop_document_id, requested_by, created_at)
+VALUES (@tenant_id, @id, @process_id, @sop_document_id, @requested_by, @created_at)
+RETURNING id, process_id, sop_document_id, state, requested_by, created_at;

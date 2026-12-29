@@ -74,11 +74,20 @@ func FromSettings(settings map[string]string) (*Store, error) {
 	}, nil
 }
 
+// Bucket names the bucket of an area, for messages to a service that may read it.
+func (s *Store) Bucket(area ports.FileArea) (string, error) {
+	name, known := s.buckets[area]
+	if !known {
+		return "", fmt.Errorf("unknown file area %q", area)
+	}
+	return name, nil
+}
+
 // Every file sits under its tenant. An ID in any other form could point somewhere else.
 func (s *Store) locate(place ports.FilePlace) (bucket, key *string, err error) {
-	name, known := s.buckets[place.Area]
-	if !known {
-		return nil, nil, fmt.Errorf("unknown file area %q", place.Area)
+	name, err := s.Bucket(place.Area)
+	if err != nil {
+		return nil, nil, err
 	}
 	for _, id := range []string{place.TenantID, place.FileID} {
 		if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
