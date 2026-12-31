@@ -1,6 +1,6 @@
 # Swift Lab: Design
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, and DD-14 to DD-35 on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DD-1 to DD-12. DD-13 was approved on 27 December 2026, DD-14 to DD-35 on 28 December 2026, and DD-36 to DD-39 on 30 December 2026.
 **Based on:** `docs/PRD.md` (approved) and the Frontend SRS in `docs/source/`. Astryx names and values were checked against version 0.7.35.
 
 This document sets the reusable design rules for the web app. The PRD decides what a screen must do. This document decides how it looks and behaves. If they conflict, the PRD wins.
@@ -413,6 +413,8 @@ The full history of a record, from newest to oldest.
 | System rules | Neutral icon and the name "Swift Lab" |
 | State changes | "Moved from Quoted to Quote Approved" |
 | Version changes | "Ada moved this record from version 4 to version 5" |
+| Handovers | One entry each: "Chidi wrote this quote, so it went to Ada", then "Bola (admin) gave this step to Musa" (DD-38) |
+| Skipped agent | "Agent skipped: condition not met", from "Swift Lab". Never show the amount or the limit (DD-39) |
 | Agent details | Reasoning summary, sources and approver, collapsed by default |
 | Filters | All, Comments, Documents, Agent activity |
 | Length | Show the latest 20 entries, then "Show earlier activity" |
@@ -440,6 +442,7 @@ Builds a form from the definitions the server returns. Section 10 gives the rule
 | Comment | Optional to approve, required to reject |
 | Not allowed | Explain why: "You wrote this quote, so someone else must approve it" |
 | Sent on | When the approver cannot decide, show the new approver why: "Chidi wrote this quote, so it came to you" |
+| Nobody can decide | "Nobody can approve this yet. An admin has been told." The due time stays visible (DD-38) |
 | Result | The panel changes to show who decided and when |
 
 On phones, the actions stay visible at the bottom of the screen. Approving is one tap and needs no second confirmation, unless the action cannot be undone.
@@ -503,7 +506,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 | Approvals | The inbox filtered to approvals, using the approval panel |
 | Dashboard | Filters, then KPI tiles, then charts |
 | Processes | List grouped by department, with status, version and owner |
-| SOP upload | Department, then a drop zone or pasted text, with limits shown before choosing a file |
+| SOP upload | Department, then a drop zone or pasted text, with limits shown before choosing a file. If the process has an open draft, a warning above the start button: "This will replace the current draft when the new one is ready". It does not block (DD-36) |
 | Intake job | Progress through the stages, then sections and sub-jobs. The stage name is always visible as text |
 | Clarifying questions | Up to 10 questions, each with its source passage, an answer field and "Skip". After an answer, show "What changed" |
 | Version compare | Added, changed and removed elements, side by side on laptops and in one list on phones. Use words and icons as well as colour. The version history shows who approved, published or sent back each version, with the comment |
@@ -514,6 +517,7 @@ Astryx `EmptyState` with a short title, one sentence and one action where useful
 | Portal home | Open requests with their status, and "New request" as the main action |
 | Portal request page | Current status in plain words, the one thing the client must do now, then documents and history |
 | Users and roles | Table with invite, change role and deactivate |
+| Stuck approvals | In Admin settings, for tenant admins. A list with only the record number, step and reason, each with "Choose someone". Offer only people who may decide. No link to the record and no amounts (DD-38) |
 | Settings | Sections for departments, working hours, agents, integrations and notification defaults. Working hours show the days, hours, public holidays and the workspace's own exceptions. Process settings show the same values as plain text, with "Set by your admin" (DD-26) |
 | Usage and audit | Token use against the budget, agent actions, and the audit log with filters and export |
 | My account | One column with sections: password, two-factor sign-in, recovery codes ("7 of 10 left"), signed-in devices, each with "Sign out", and notification preferences. A tenant admin sees "Required for admins" instead of a way to turn two-factor sign-in off (DD-34) |
@@ -638,6 +642,8 @@ Every error says what happened, whether the user's work is safe, and what to do 
 | Field error | Beside the field | Enter a discount between 0 and 100. |
 | Save failed | Banner near the action | Not saved. Your changes are still here. *Try again* |
 | Someone acted first | On the record | Ada approved this 2 minutes ago. *Refresh* |
+| Job already running | On the upload page | A job for this document is already running. *Open job* |
+| Draft waits for approval | On the upload page | This process has a draft waiting for approval. Decide on it before you start a new job. *Open draft* |
 | No permission or not found | Full page | You cannot open this page. It may not exist, or you may not have access. |
 | Unexpected | Full page or section | Something went wrong. Reference: 7F3K-21. *Try again* |
 | No live updates | Thin banner | Live updates paused. Checking every 30 seconds. |
@@ -674,6 +680,7 @@ Payment sections say "Set up manually, no AI" with a lock icon.
 | Agent acted on its own | Timeline entry with the agent's name, and a notification to the owner |
 | Answer to a question | "AI answer" label with numbered sources. If none is found, say so and do not guess |
 | Agent off or failed | "This agent is off. The task has gone to Inside Sales" |
+| Agent skipped | At level 3, when the condition is not met: "Agent skipped: condition not met". The fallback role gets a normal task, without an AI badge (DD-39) |
 | Agent switched off | "Turned off by Ada, 23 Dec 2026, 14:30", and where its work goes now |
 | Agent dropped to level 1 | "This agent now needs approval, after 5 errors", with "Restore level 3" for the process owner |
 | Agent in a test | The plain label "Simulated agent". With real AI, the label "Test" |
@@ -698,6 +705,7 @@ Swift Lab shows business amounts and the payment **status**, to people allowed t
 | Returning from checkout | Show "Checking payment" until the server confirms it. Never show "Paid" because the browser returned |
 | Failed or abandoned | "No payment was confirmed. You can try again." |
 | Finance confirmation | A normal approval panel for permitted Finance users. No AI badge, draft or suggestion ever appears on it |
+| Paying a supplier | Swift Lab has no "Pay supplier" action. Finance pays outside Swift Lab and chooses "Record supplier payment", with method, reference, amount, date and a proof file. Only Finance sees it (DD-37) |
 
 Never build a field for a card number, bank account, PIN or one-time bank code. Never show provider account details.
 
@@ -791,7 +799,7 @@ Check each finished screen against this list, and run an unslop audit.
 
 ## 18. Approved decisions
 
-DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and DD-14 to DD-35 on 28 December 2026. The document above already uses them. DD-17 to DD-35 come from the design review and also add requirements to `PRD.md` and the Frontend SRS.
+DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, DD-14 to DD-35 on 28 December 2026, and DD-36 to DD-39 on 30 December 2026. The document above already uses them. DD-17 to DD-35 come from the design review and also add requirements to `PRD.md` and the Frontend SRS, and so do DD-36 to DD-39, which answer the questions it raised.
 
 | # | Decision | Proposal | Reason |
 | --- | --- | --- | --- |
@@ -830,3 +838,7 @@ DD-1 to DD-12 were approved on 25 December 2026, DD-13 on 27 December 2026, and 
 | DD-33 | Two-factor key | Hidden by default, with "Show key" and "Copy key". Never shown again after setup | Someone nearby cannot read it, and it is easy to use on the same phone |
 | DD-34 | My account | One page for every user: password, two-factor sign-in, recovery codes and devices. Turning two-factor off or making codes needs the password or a code. Admins cannot turn it off | People can secure their own account without an admin |
 | DD-35 | Notification preferences | Seven kinds, in-app and email apart, all on by default. In-app "New task" and "Escalated" stay on. Important notices are outside the choices | Fewer messages, without missing work |
+| DD-36 | One job per document | One working job at a time, with a link to it. Starting a job warns that the current draft will be replaced, but does not block. The draft is replaced when the new one is ready, and stays in the history. A draft that waits for approval blocks a new job | Work is not lost when a job fails, and nothing changes under an approver |
+| DD-37 | Payments to suppliers | Finance pays outside Swift Lab and records the payment with a proof file. No payouts in the MVP | Sending money out carries more risk than receiving it, and the pilot does not need it |
+| DD-38 | Nobody can approve | The step stays open. A tenant admin is told and gives it to another person, seeing only the record number, step and reason. Due times go on, and each handover is on the timeline | Nothing approves itself, and admins still do not see records (API-1) |
+| DD-39 | Condition at level 3 not met | A normal task for the fallback role, and "Agent skipped: condition not met" on the timeline, without the amount. It does not count towards the drop to level 1 | The limit worked as planned, so the agent made no mistake |

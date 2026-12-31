@@ -1,9 +1,9 @@
 # Swift Lab: Product Requirements Document
 
-**Status:** Approved by the product owner on 25 December 2026, including the proposals in sections 15.1 to 15.4. The requirements marked DD-17 to DD-35 were added on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including the proposals in sections 15.1 to 15.4. The requirements marked DD-17 to DD-35 were added on 28 December 2026, and DD-36 to DD-39 on 30 December 2026.
 **Sources:** the four specifications and the example Blueprint in `docs/source/`.
 
-This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications, except the requirements marked DD-17 to DD-35 from the design review. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. An approved decision in section 15 overrides the source wording it refers to.
+This document is the source of truth for what the Swift Lab MVP must do. It adds no features to the source specifications, except the requirements marked DD-17 to DD-39, which come from the design review and the questions it raised. Where they disagree, it keeps the source wording and priority, and lists the disagreement in section 15. An approved decision in section 15 overrides the source wording it refers to.
 
 ## Contents
 
@@ -167,7 +167,7 @@ Staff and external parties often have low-end Android phones and slow or unstabl
 
 IDs and priorities come from the main specification. **Must:** the MVP cannot ship without it. **Should:** an MVP target that may slip. **Could:** later, if time allows. **Won't:** not in the MVP. A "D" number refers to a decision in section 15.
 
-Requirements marked with a "DD" number come from the design review of 28 December 2026, not from the main specification. The DD numbers are listed in `docs/DESIGN.md` section 18.
+Requirements marked with a "DD" number come from the design review of 28 December 2026 and the questions it raised, not from the main specification. The DD numbers are listed in `docs/DESIGN.md` section 18.
 
 ### 5.1 Tenants and users
 
@@ -217,6 +217,9 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-PIP-13 | Find missing approvers, exception paths, end states and time limits by rule, and turn them into questions. | Must |
 | FR-PIP-14 | Keep an execution record for every job: state, sub-job logs, model, tokens, cost, duration and errors. The process owner can view it. | Must |
 | FR-PIP-15 | The process owner can cancel a job and re-run failed sub-jobs. | Should |
+| FR-PIP-16 | A document has at most one job that is still working. A new job may start when the last one is ready for review, needs review, was cancelled or ended in an error. DD-36. | Must |
+
+**A new job while a draft exists (DD-36).** The process owner is warned that the current draft will be replaced, but is not stopped. This also covers a draft that was built by hand. The current draft is replaced only when the new one is ready, so a failed or cancelled job loses nothing, and it stays in the history. The one exception is a draft that waits for approval: a new job cannot start until the owner has decided.
 
 ### 5.4 Clarifying questions and interview mode
 
@@ -290,8 +293,11 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-RUN-11 | Each approval rule names who decides when the approver cannot, for example because they did an earlier step. The default is the process owner. DD-30. | Must |
 | FR-RUN-12 | Show people with a process role whether a payment is confirmed. Show amounts due, amounts paid and payment details only to Finance, and to clients for their own request. DD-31. | Must |
 | FR-RUN-13 | Staff see all records in processes where they hold a role, process owners see all records in their processes, and managers see the records of their team or branch. DD-32. | Must |
+| FR-RUN-14 | When nobody may decide an approval, keep the step open and tell a tenant admin, who can give it to another person. A step never approves itself. DD-38. | Must |
 
 **When the approver cannot decide (DD-30).** Payment steps and Finance's decision on a cancellation have no such fallback: only Finance decides. An approval that depends on a value limit needs a named role, not the default. The person who takes over must not have done an earlier step that excludes them.
+
+**When the fallback cannot decide either (DD-38).** The step stays open, and tenant admins get an important notice. A tenant admin can give the step to another person. The admin sees only the record number, the step and the reason, with no amounts and no access to the record. The new person must already be able to see the record, must be allowed to see any amount that the step needs, and must not have done an earlier step that excludes them. The due-soon and overdue rules still apply. Each handover is on the record's timeline.
 
 **Working offline (DD-29).** Only form entries are kept, not photos or files, and only on that phone. They are deleted when the person signs out. Nothing is sent automatically in the MVP.
 
@@ -316,7 +322,7 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-CHN-06 | Send in-app, email and WhatsApp notifications according to each user's preferences. See D10. | Must |
 | FR-CHN-07 | Let each user choose in-app and email notifications separately for seven kinds: new task, due soon, overdue, escalated, record completed, draft ready and new version live. All are on by default. In-app "New task" and "Escalated" cannot be turned off. DD-35. | Must |
 
-**Notifications (DD-35).** Notifications never include payment details. Some messages are outside the seven kinds and always arrive as "Important notices": a version sent back to the builder, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages. Tenant admins can change the workspace defaults, except the two in-app kinds that cannot be turned off.
+**Notifications (DD-35).** Notifications never include payment details. Some messages are outside the seven kinds and always arrive as "Important notices": an approval that nobody may decide, a version sent back to the builder, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages. Tenant admins can change the workspace defaults, except the two in-app kinds that cannot be turned off.
 
 ### 5.9 AI agents
 
@@ -360,6 +366,7 @@ An SOP is never sent to AI whole. Conversion, splitting, classification, plannin
 | FR-API-04 | Import records from Excel, CSV and Google Sheets, with field mapping. | Should |
 | FR-API-05 | Export any table and report to Excel and CSV. | Must |
 | FR-API-06 | Connect to common accounting software for invoices and payments. | Could |
+| FR-API-07 | Let Finance record a payment to a supplier that was made outside Swift Lab, with a proof file. Only the payment service keeps it. DD-37. | Must |
 
 ### 5.12 Events and audit
 
@@ -430,6 +437,7 @@ The level is set per agent and per action. Agents that deal with client commitme
 - After a set number of errors or rejections, the step drops to level 1 by itself. Only the process owner can restore the level. Both are recorded.
 - The builder may add a condition on the record. The system checks it before the agent runs, so the agent never sees an amount.
 - Work that falls outside a limit goes to the fallback role.
+- When the condition on the record is not met, the work is a normal task for the fallback role (DD-39). The timeline says "Agent skipped: condition not met", without the amount. It is not an error or a rejection, so it does not count towards the drop to level 1.
 
 **Agents in tests (DD-22).** A simulated agent is labelled "Simulated agent" and uses no AI. Real AI shows its estimated cost first, counts against the token budget, and is marked "Test" in the execution record. There is a warning at 80% of the budget. When the budget is used up, real AI is not available in tests.
 
@@ -546,6 +554,7 @@ The server checks every permission. The interface only hides what a user cannot 
 | View SOP vs reality | No | Own processes | No | Own team or branch | No | No |
 | View and export the audit log | Yes | No | No | No | No | No |
 | Turn agents off and on (DD-25) | Any agent, or all | Own processes | No | No | No | No |
+| Give a stuck approval to another person (DD-38) | Yes, without seeing the record | No | No | No | No | No |
 | View token use and agent action counts | Yes | No | No | No | No | No |
 
 - One person can hold several roles.
@@ -569,7 +578,7 @@ The server checks every permission. The interface only hides what a user cannot 
 | Agent | Process, goal, tools, autonomy levels, status |
 | Event | Tenant, process and version, record, step, actor, action, states, start and end times, outcome, metadata |
 | KPI | Name, formula, target, source rule |
-| Payment | Links, transactions, proof files and reconciliation. Held only by the payment service |
+| Payment | Links, transactions, supplier payments, proof files and reconciliation. Held only by the payment service |
 
 **Rules**
 
@@ -647,6 +656,9 @@ Incoming payment webhooks are verified by signature. The payment is then confirm
 | Empty inbox | Say there is no work waiting |
 | Agent draft waiting | Show it as a draft with approve, edit and reject, and the reasoning summary |
 | Agent failed or switched off | Give the task to the fallback role and note it on the timeline |
+| Agent skipped because the condition is not met | Give the fallback role a normal task, and note "Agent skipped: condition not met" on the timeline |
+| Nobody may decide an approval | Keep the step open, and tell a tenant admin, who can give it to another person |
+| A job for this document is already running | Say so, and link to that job |
 | Token budget reached | Tell the admin. Use cheaper models or queue work that is not urgent. People can continue |
 | Payment pending or failed | Show status only. Never show card or bank details |
 | Signed link expired | Explain, and let the person request access again |
@@ -679,7 +691,7 @@ Participation is not confirmed. Each organisation must agree in writing before i
 
 | Pilot | KPIs |
 | --- | --- |
-| Procurement | RFQ to quote time; quote-to-PO conversion; PO error rate; payment to release time; on-time delivery; days sales outstanding; overdue instalment rate; client questions answered without staff |
+| Procurement | RFQ to quote time; quote-to-PO conversion; PO error rate; payment to release time; on-time delivery; days sales outstanding; overdue instalment rate; time from a client's question to a reply being sent (D37) |
 | HR onboarding | Days from offer to fully set up; late tasks per department; questions answered without HR |
 | Helpdesk or customer service | First response time; resolution time by priority; SLA breaches; repeat requests |
 
@@ -703,7 +715,7 @@ These are proposed values from the main specification. The pilot company must co
 
 - **Later, if time allows (Could):** OCR for scanned SOPs, interview mode, the WhatsApp plugin, configurable webhooks, accounting software, comparisons between teams and branches, predictions, and improvement suggestions.
 - **Not in the MVP (Won't):** cross-company benchmarks, native mobile apps, full offline mode, self-service workspace sign-up (D31), a template marketplace and third-party connectors.
-- **Later:** a separate operator console (D20).
+- **Later:** a separate operator console (D20), and supplier payouts through Paystack or OPay (D38).
 - **Not a goal:** matching ServiceNow feature for feature.
 
 ### 13.5 Success criteria
@@ -761,7 +773,7 @@ These are proposed values from the main specification. The pilot company must co
 
 The decisions in 15.1 to 15.4 are approved. D4 and D5 still need legal confirmation, D19 still depends on Subquadratic access, and the choices in 15.5 are still open unless a proposal is given. Items marked **new** are not in section 5 of `docs/PLAN.md`.
 
-The design review decisions of 28 December 2026, DD-17 to DD-35, are approved and listed in `docs/DESIGN.md` section 18.
+The design review decisions of 28 December 2026, DD-17 to DD-35, and the answers to the questions they raised, DD-36 to DD-39, are approved and listed in `docs/DESIGN.md` section 18.
 
 ### 15.1 Product rules
 
@@ -780,6 +792,8 @@ The design review decisions of 28 December 2026, DD-17 to DD-35, are approved an
 | D34 (**new**) | The payment isolation rule could be read as hiding amounts from staff and clients | Business amounts are core data, shown to roles allowed to see them and to clients for their own request. Provider references, account details, keys and webhook data stay in the payment service. AI receives no amounts at all (section 6.2). Changed on 28 December 2026 with DD-31: only Finance, and the client for their own request, see the amount due and the amount paid | Procurement pilot |
 | D35 (**new**) | A Blueprint could not compare two fields or open a case directly, and no source said when a record's state changes | Conditions can compare two fields, with amounts in kobo. A decision path or a late step can open a case for a named role. A record's state changes when its step starts, so the states in the source example of `docs/source/swift-lab-srs.md` section 10.2 are moved in the contract sample | Blueprint contract |
 | D36 (**new**) | FE-NFR-02 allows 200 KB of JavaScript per route, which a page built with Astryx cannot meet | The first view stays under 300 KB of compressed JavaScript for sign-in, invitation and portal pages, and under 350 KB for the other areas. Approved on 27 December 2026 | Web app |
+| D37 (**new**) | The procurement KPI "client questions answered without staff" cannot be met, because a person approves every message to a client | Measure the time from a client's question to a reply being sent. Agent drafts are the way to make it shorter. This replaces the KPI in `docs/source/platform-structure.md`. Decided on 29 December 2026 | KPIs |
+| D38 (**new**) | A design example paid a supplier through Paystack, which no requirement asks for | Payouts are not in the MVP. Finance pays suppliers outside Swift Lab and records the payment with a proof file, in the payment service. Payouts through Paystack or OPay come later. Decided on 29 December 2026 | Payment service |
 
 ### 15.2 Priority differences behind D6
 
@@ -953,6 +967,7 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-INT-03 | Show the job state live | Must | FR-PIP-01, FR-PIP-14 |
 | FE-INT-04 | List sub-jobs with cost; re-run or cancel | Should | FR-PIP-14, FR-PIP-15 |
 | FE-INT-05 | Label payment sections "set up manually, no AI" | Must | FR-PIP-06 |
+| FE-INT-06 | Say that a job is already running, and warn before a draft is replaced | Must | FR-PIP-16 |
 | FE-BPE-01 | Up to 10 questions with source passages; answer or skip | Must | FR-CLQ-01, FR-CLQ-02, FR-CLQ-04 |
 | FE-BPE-02 | Canvas with role lanes and all step types | Must | FR-BPE-01 |
 | FE-BPE-03 | Edit nodes, with properties in a side panel | Must | FR-BPE-02 |
@@ -980,6 +995,7 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-WRK-07 | Confirm a step that cannot be undone | Must | FR-RUN-09 |
 | FE-WRK-08 | Keep entries on the phone while offline | Should | FR-RUN-10 |
 | FE-WRK-09 | Payment status for staff; full payment section for Finance only | Must | FR-RUN-12 |
+| FE-WRK-10 | Record a payment to a supplier, for Finance only | Must | FR-API-07 |
 | FE-POR-01 | Requests, documents, quote approval and status for own requests | Must | FR-CHN-02 |
 | FE-POR-02 | Payment only by redirect to hosted checkout | Must | FR-API-03 |
 | FE-POR-03 | Tenant logo and company name. Colours are fixed (D30) | Should | FR-CHN-01 |
@@ -993,6 +1009,7 @@ These requirements say how the backend and frontend deliver the features above. 
 | FE-ADM-04 | Turn off one agent or all agents | Must | FR-AGT-13 |
 | FE-ADM-05 | Working hours in Admin settings; read-only in process settings | Must | FR-TEN-07 |
 | FE-ADM-06 | Notification preferences for seven kinds | Must | FR-CHN-07 |
+| FE-ADM-07 | List approvals that nobody may decide, and give them to another person | Must | FR-RUN-14 |
 
 ### 16.4 Frontend quality requirements
 

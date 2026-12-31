@@ -1,6 +1,6 @@
 # Swift Lab: API
 
-**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-38 were added on 28 December 2026, and API-39 to API-41 on 29 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, with the changes to API-2, API-3 and API-7 in section 26. API-10, API-11 and the business hours in API-7 were added on 26 December 2026. API-14 to API-26 were added on 27 December 2026. API-27 to API-38 were added on 28 December 2026, API-39 to API-41 on 29 December 2026, and API-42 to API-46 on 30 December 2026.
 **Date:** 25 December 2026
 
 This document defines how the browser talks to Swift Lab, how the services talk to each other, and how payment and email providers reach us. Reasons and architecture are in `ARCHITECTURE.md`. Tables are in `DATABASE.md`. The files in `contracts/` are the exact definition, and this document explains them.
@@ -94,6 +94,7 @@ Every error has the same shape:
 ```
 
 - `code` never changes its meaning. `message` is plain English and safe to show.
+- `intakeJob` appears only with `intake_job_active`: `{ "id": "...", "state": "running" }`. The web app links to that job.
 - `details` is empty when there is nothing to list. Errors never contain SQL, stack traces, provider replies or other people's data.
 
 | Code | Status | Meaning |
@@ -115,7 +116,8 @@ Every error has the same shape:
 | `invalid_state` | 409 | Not possible now, such as publishing an untested version |
 | `ai_budget_used` | 409 | The AI budget for this month is used up, so a test cannot use real AI |
 | `already_exists` | 409 | Another item has this email address or name |
-| `draft_exists` | 409 | The process already has an open draft |
+| `draft_exists` | 409 | The process already has an open draft. For a new intake job, only a draft that waits for approval counts |
+| `intake_job_active` | 409 | The document already has a job that is working. `intakeJob` gives its ID and state |
 | `request_in_progress` | 409 | The first request with this idempotency key is still running |
 | `idempotency_key_reused` | 422 | The same key was sent with a different request |
 | `file_type_not_allowed`, `file_infected`, `file_changed` | 422 | The file failed a check |
@@ -195,7 +197,7 @@ The server decides on every request. The "Who" column uses these names, taken fr
 | Holder of a process role | Records of processes where they hold a role. A Blueprint can hide single fields from a role |
 | Process owner | All records of their processes |
 | Manager | Records of their team or branch |
-| Tenant admin | No records, unless they also hold one of the roles above. They see the audit log |
+| Tenant admin | No records, unless they also hold one of the roles above. They see the audit log, and the record number, step and reason of an approval that nobody may decide (API-45) |
 | Client | Their own requests, with client-safe states, shared comments and shared files only |
 
 **Who sees a process (API-23).** Someone who may not see a process gets 404.
@@ -439,9 +441,12 @@ Question = { id, elementId, question, answerType, options?, sourceAnchor?, statu
 - Answers are structured: `answerType` is `role`, `step`, `duration`, `choice` or `yes_no` (API-5). The core changes the draft by rule, without AI.
 - When no question is open, the job moves from `waiting_for_answers` to `ready_for_review`.
 - To retry after `error` or `cancelled`, start a new job for the same document. Finished sections come from the cache.
-- A document has at most one job that is still working. Starting another gives `invalid_state`.
+- **One working job (API-42).** A document has at most one job in `queued`, `converting`, `planning`, `running` or `waiting_for_answers`. Starting another returns `intake_job_active` with the ID and state of that job. A new job may start from `ready_for_review`, `needs_review`, `cancelled` or `error`. A unique index in the database enforces this, so two requests at the same moment cannot both get through.
+- A repeat with the same `Idempotency-Key` returns the first job, not `intake_job_active` (section 2.5). While the first request is still running, it gets `request_in_progress` and can be sent again.
 - The job, its event and its message are saved together. Only a `clean` document can start a job.
-- If the process already has an open draft, `POST /intake-jobs` returns `draft_exists`. The owner finishes or discards that draft first.
+- **Replacing a draft (API-43).** An open draft does not stop a new job. The web app warns first: "This will replace the current draft when the new one is ready". This includes a draft that was built by hand.
+- While the job asks its questions, its draft is `preparing` and the current draft stays open. When the job reaches `ready_for_review` or `needs_review`, one transaction marks the current draft `replaced` and makes the new one `editing`. A failed or cancelled job changes nothing, and a replaced draft stays in the history.
+- If the open draft waits for approval (`submitted`), `POST /intake-jobs` returns `draft_exists`. The owner decides on that draft first.
 - Payment sections have `label: "payment"` and `aiAllowed: false`. The screen shows "Set up manually, no AI".
 
 ## 8. Blueprints, versions and test space
@@ -492,7 +497,7 @@ Change = { elementId, elementType, name, before?, after?, sourceAnchor? }
 - Publishing and moving records are offered only on screens of at least 1024 px. This is a rule of the web app. The core checks who the person is, not their screen.
 - **Agent steps (API-31).** Each has an action type with a highest level: `read_and_summarise` 3, `draft_for_review` 1, `update_internal_fields` 3, `client_message` 1 and `delete_data` 1. A higher level is a `must_fix` problem. At level 3 the step also needs `maxActionsPerDay` and `changeableFieldIds`, and has `lowerAfterFailures`, the number of errors or rejections after which it drops to level 1. It can have a condition on the record. Payment and money fields can never be changeable fields.
 - **Quick answers.** A task step can have quick answers, each with a label and what it fills in: a fixed value, the value of another field, or nothing. `Form` returns them with the values already worked out. They cannot fill a payment field.
-- **When the approver cannot decide (API-37).** An approval step can name a role that decides instead. Without one, it is the process owner. If the approval depends on a value limit, a missing role, or a role without `canSeeAmounts`, is `must_fix`. Payment steps and the decision on a cancellation have no fallback. The person who takes over must also pass the rule on earlier steps.
+- **When the approver cannot decide (API-37).** An approval step can name a role that decides instead. Without one, it is the process owner. If the approval depends on a value limit, a missing role, or a role without `canSeeAmounts`, is `must_fix`. Payment steps and the decision on a cancellation have no fallback. The person who takes over must also pass the rule on earlier steps. If nobody passes, the step stays open for a tenant admin (API-45, section 10).
 - Test cases use the normal task endpoints. There, and only there, the caller may send `actingRoleKey` to act as another role. It is recorded, and refused on a live run. There, the rule that different people must do certain steps compares roles, not people.
 - **Test clock (API-35).** Time moves forward only, and only for that test case. `testClock` on the record gives its current time.
 - **Agents in tests (API-35).** They are `simulated` unless the owner chooses `real`. A simulated agent makes no AI call. Real use counts against the token budget and is marked as a test. When the budget is used up, `real` returns `ai_budget_used`.
@@ -519,6 +524,9 @@ Requirements: FR-RUN-01, FR-RUN-06, FR-RUN-07, FR-GEN-02, FR-API-05, FE-WRK-03, 
 | `POST /records/{recordId}/comments` **K** | 13 | Add a comment | Role, Owner, Manager | `body`, `visibility` | 201 `Comment` |
 | `DELETE /comments/{commentId}` | 13 | Remove own comment. Its place stays | The author | none | 204 |
 | `GET /records/{recordId}/payments` | 21 | Each payment request and transaction, read live from payments | Payment role | none | `[RecordPayment]` |
+| `GET /records/{recordId}/supplier-payments` | 21 | Payments to suppliers that Finance recorded | Payment role | none | `[SupplierPayment]` |
+| `POST /records/{recordId}/supplier-payments` **K** | 21 | Record a payment to a supplier, made outside Swift Lab | Payment role | `method`, `reference`, `amount`, `paidOn`, `proofId`, `supplierId?`, `note?` | 201 `SupplierPayment` |
+| `POST /records/{recordId}/supplier-payment-proofs` **K** | 21 | Start the upload of a proof file for it | Payment role | `name`, `contentType`, `sizeBytes`, `sha256` | 201 `PaymentProof` |
 | `POST /records/{recordId}/access-links` **K** | 20 | Email the client a new signed link | Role | `personId` | 201 `id`, `expiresAt` |
 | `POST /access-links/{linkId}/revoke` | 20 | Cancel a link | Role | none | 204 |
 | `GET /organisations` | 20 | Search clients and suppliers | Signed in | `q`, `kind` | List of `Organisation` |
@@ -599,8 +607,9 @@ Requirements: FR-RUN-02 to FR-RUN-05, BE-RUN-02, BE-RUN-03, FE-WRK-01, FE-WRK-02
 | `POST /payment-proofs/{proofId}/complete` | 21 | Check and scan | The uploader | none | `PaymentProof` |
 | `GET /payment-proofs/{proofId}/download` | 21 | Open a proof file | Payment role | none | `url`, `expiresAt` |
 | `POST /tasks/{taskId}/resolution` **K** | 14 | Resolve an exception case | Role | `outcome`, `resolution` | `TaskResult` |
-| `GET /tasks/{taskId}/assignees` | 13 | Who could take the task | Role | none | `[{ id, name }]` |
-| `POST /tasks/{taskId}/assignments` **K** | 13 | Take, reassign or delegate | Role, Owner, Manager | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task` |
+| `GET /stuck-approvals` | 14 | Approvals that nobody may decide | Admin | none | List of `StuckApproval` |
+| `GET /tasks/{taskId}/assignees` | 13 | Who could take the task | Role. Admin, for a stuck approval only | none | `[{ id, name }]` |
+| `POST /tasks/{taskId}/assignments` **K** | 13 | Take, reassign or delegate | Role, Owner, Manager. Admin, for a stuck approval only | `kind`: `assigned`, `reassigned` or `delegated`, `toUserId`, `reason?` | `Task`, or `StuckApproval` for an admin |
 | `GET /cases` | 14 | Exception cases | Role, Owner, Manager | `status`, `processId` | List of `Case` |
 | `GET /payment-mismatches` | 22 | Daily reconciliation differences | Payment role | `isResolved` | List of `PaymentMismatch` |
 | `POST /payment-mismatches/{mismatchId}/resolve` | 22 | Mark as dealt with | Payment role | none | `PaymentMismatch` |
@@ -613,6 +622,9 @@ Task = TaskSummary & { form?: Form, formDraft?, facts?: [{ name, value, limit? }
 TaskResult = { task: TaskSummary, record: RecordSummary, nextTasks: [TaskSummary] }
 ManualPayment = { method: "bank_transfer" | "cash", reference, amount: Money, paidOn, proofId, note? }
 PaymentProof = { id, name, contentType, sizeBytes, scanStatus }
+SupplierPayment = { id, method: "bank_transfer" | "cash", reference, amount: Money, paidOn, proofId,
+                    supplier?: { id, name }, recordedBy, recordedAt, note? }
+StuckApproval = { taskId, recordReference, step, reason, since }
 Case = { id, exceptionKey, summary, status, record, taskId?, resolution?, createdAt, resolvedAt? }
 PaymentMismatch = { id, provider, day, kind, record?: { id, reference }, ours?: Money, providers?: Money,
                     resolvedAt? }
@@ -622,12 +634,16 @@ PaymentMismatch = { id, provider, day, kind, record?: { id, reference }, ours?: 
 - When `isIrreversible` is true, the web app always asks for confirmation, with a summary, before it sends the closing action.
 - `comment` is required to reject. `output` is allowed only for an agent draft: it carries the person's edits, and the original draft is kept.
 - If two people act at once, one succeeds and the other gets `already_done`.
+- **When nobody may decide (API-45).** If the fallback cannot decide an approval either, the task stays open and never approves itself. Tenant admins get an `important` notice. An admin gives the task to another person with `kind`: `reassigned`. The reply to an admin is a `StuckApproval`, never a `Task`, because a task shows record data.
+- `assignees` lists only people who can already see the record, may see any amount that the step needs, and pass the rule on earlier steps. The core checks this again when the task is assigned. If the list is empty, the admin first gives someone the role. Reminders and overdue rules go on. Each handover, by rule or by an admin, is an event and is on the timeline.
 - **Cases.** `exceptionKey` is the ID in the Blueprint of the exception, or of the transition that opened the case. Resolving a case opened by a decision path moves the record along that path, and `nextTasks` holds the new tasks. Resolving a case about a late step leaves that step open.
 - `limit` in `facts` names the rule that made the approval necessary, such as "Discount above 10%".
 - **Payment confirmation.** Without `manualPayment`, the core refuses unless payments reports the money as received. In phase 20, before the payment service exists, Finance only confirms, and no amount is recorded.
 - **Manual payments** (API-3, phase 21). Finance records a bank transfer or cash. Method, reference, amount, date and proof file are all required. The same method and reference cannot be recorded twice in a tenant (409).
 - The core passes the method, reference, date, note and proof to payments and keeps none of them. It keeps only the new total paid. Proof files follow the four steps in section 6, but the links come from payments and lead to its own bucket. PDF, JPEG or PNG, 25 MB at most.
 - Every manual payment is written to the audit log, with the person, record, time and method, but no amount or reference. Finance can open both from the record.
+- **Payments to suppliers (API-44, phase 21).** Swift Lab never pays a supplier. Finance pays outside it and records the payment with the three operations for supplier payments in section 9. Method, reference, amount, date and proof file are required, and the same method and reference cannot be recorded twice (409). The other steps for the proof file are the four above.
+- The core keeps none of it and shows it only to the payment role. It writes the audit log like a manual payment. These payments are never part of the total paid by a client.
 - `record` in a mismatch is missing when the payment is not known here. Finance then finds it in the provider's own dashboard by day and amount.
 
 ## 11. Agents
@@ -656,6 +672,7 @@ AgentAction = { id, agent: { id, name }, action, autonomyLevel, status, recordId
 - **Who may use it (API-32).** A process owner can stop the agents of their own processes. A tenant admin can stop any agent, or all of them. An owner cannot restart an agent that an admin stopped. Stopping an agent covers live work, tests and drafts. Waiting work goes to the step's fallback role.
 - The switch for all agents is separate from the switch of each agent. Restarting all agents leaves an agent stopped if it was stopped by itself.
 - **Limits at level 3 (API-31).** Actions are counted per step and day, in the tenant's time zone. Work outside working hours, over the daily maximum or not matching the condition goes to the fallback role. The core checks the condition, so no amount leaves it. A drop to level 1 and its restoring are events.
+- **Condition not met (API-46).** The core sends no request to the agent, and the fallback role gets a normal task. The timeline says "Agent skipped: condition not met", and neither it nor the event holds the amount. It counts as neither an action, an error nor a rejection, so the step keeps its level.
 - Approving, editing and rejecting a draft use `POST /tasks/{taskId}/decision`. There is no second way.
 - An admin sees the list and counts. Inputs and outputs contain record data, so they follow the record rule in section 3.
 - Agents, their goals, levels and limits change only through a Blueprint version. The one exception is a step that dropped to level 1, which the owner can restore to the level in the version.
@@ -676,7 +693,7 @@ Requirements: FR-CHN-06, BE-RT-01 to BE-RT-03, FE-ADM-02, BE-NFR-04.
 **Kinds (API-38).** The seven kinds with a choice are `task_assigned`, `due_soon`, `overdue`, `escalated`, `record_completed`, `draft_ready` and `version_live`.
 
 - In-app and email are separate choices, all on by default. Turning off `inApp` for `task_assigned` or `escalated` returns 422, for a person and for the workspace defaults.
-- `important` is an eighth kind that is always sent and is not in the preferences. It covers a version sent back, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages.
+- `important` is an eighth kind that is always sent and is not in the preferences. It covers an approval that nobody may decide, a version sent back, agent actions that people must know about, KPI alerts, AI budget warnings, notices to Finance and security messages.
 - Notifications and emails never include payment details.
 - A client account sees only the kinds that it can receive.
 
@@ -822,6 +839,9 @@ Only the core can reach this API. It has its own private address, separate from 
 | `POST /proof-files/{proofId}/complete` | 21 | Check and scan | none | `PaymentProof` |
 | `GET /proof-files/{proofId}/download` | 21 | Link to open the file, for 5 minutes | none | `url`, `expiresAt` |
 | `GET /payment-requests` | 21 | **List payments** for a record | `recordId`, `limit`, `cursor` | List of `PaymentRequest` |
+| `GET /supplier-payments` | 21 | Payments to suppliers for a record | `recordId`, `limit`, `cursor` | List of `SupplierPayment` |
+| `POST /supplier-payments` | 21 | Record a payment to a supplier | `recordId`, `supplierId?`, `method`, `reference`, `amountKobo`, `currency`, `paidOn`, `proofId`, `recordedBy`, `note?` | `SupplierPayment` |
+| `POST /supplier-payment-proofs` | 21 | Start a proof file for one | `recordId`, `name`, `contentType`, `sizeBytes`, `sha256`, `uploadedBy` | `PaymentProof` |
 | `GET /providers` | 22 | Providers of the tenant | none | `[{ provider, isEnabled, isReady }]` |
 | `PUT /providers/{provider}` | 22 | Switch on or off | `isEnabled` | Same item |
 | `GET /reconciliation-items` | 22 | Differences found | `isResolved`, `limit`, `cursor` | List of `ReconciliationItem` |
@@ -844,7 +864,8 @@ ReconciliationItem = { id, provider, day, kind, reference, recordId?, ourAmountK
 - **Part payment.** Less than the amount due gives `part_paid`. The full amount or more gives `paid`, and Finance sees any extra.
 - **Manual transactions** need a clean proof file of the same payment request. The database refuses a repeated method and reference.
 - **Cancelling** a payment request does not close a checkout page that is already open, so money may still arrive. It is recorded and reported.
-- Payments has no refund endpoint.
+- **Supplier payments** need a clean proof file of the same record. They only record what happened, and have no provider, checkout link or status message.
+- Payments has no refund endpoint, and no way to send money out.
 - `payerEmail` is passed to the provider and is not stored or logged.
 - `returnUrl` must be on our own address.
 - Errors use the format in section 2.3. Provider messages are logged as codes and never passed on.
@@ -1069,7 +1090,7 @@ Requirement: BE-SEC-10. Limits are counted in Redis. The strictest one that appl
 ## 22. Data privacy rules
 
 - **Payment details never go on the queue or to AI.** `payment.status.changed` carries a status and IDs. Intelligence receives no amounts at all: money fields, prices and fields marked as payment are removed from agent input, events and search, and the gateway checks again.
-- **Business amounts** appear only in `amounts`, record fields with an `amountKind`, `GET /records/{recordId}/payments` and `GET /payment-mismatches`, and only for the people in section 3.
+- **Business amounts** appear only in `amounts`, record fields with an `amountKind`, `GET /records/{recordId}/payments`, the operations for supplier payments and `GET /payment-mismatches`, and only for the people in section 3.
 - **Provider references, account details, keys and webhook data** stay in payments. They are in no public answer, no live update and no message.
 - No API accepts or returns a card number, bank account, PIN or bank code.
 - Events and messages name people by ID. Agent input may contain names and business text the task needs, and is removed as section 19.3 says.
@@ -1185,7 +1206,7 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 - OpenAPI 3.1. Each operation has a fixed `operationId`, such as `completeTask`, and lists its error codes.
 - Webhook formats belong to the providers, so they are not contracts of ours. Recorded samples are kept with the adapter's tests.
 - `targets.json` decides which service gets each file. Payment contracts are marked `internal` (core and payments only) or `finance` (core and web app only). The build fails if an internal type or word reaches the web app, or if any payment type, payment word or business amount reaches intelligence or real-time (`ARCHITECTURE.md`, section 7).
-- These 10 public operations are in `core-payments.yaml`: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, and both for `/payment-mismatches`. The web app has their types for Finance's own screens. No answer contains a provider's reference, and intelligence and real-time never get this file.
+- These 10 public operations are in `core-payments.yaml`: both for `/settings/payment-providers`, `GET /records/{recordId}/payments`, `payment-confirmation`, the four for payment proofs, and both for `/payment-mismatches`. The three for supplier payments join them before phase 21 (API-44). The web app has their types for Finance's own screens. No answer contains a provider's reference, and intelligence and real-time never get this file.
 - Payment types have names that no other contract uses, such as `RecordPayment`, so that the build can find a copy of one in the wrong service.
 - Business amounts and portal `checkout` are in `core.yaml`, so the web app has types for them (API-10, API-11).
 
@@ -1250,5 +1271,14 @@ Every operation carries `x-phase` with the phase that builds it. Each phase impl
 | API-39 | An SOP that fails a check other than the virus scan, or is not finished within 24 hours, is `rejected`. Its file is deleted and the entry stays. Decided by the product owner on 28 December 2026 | "Infected" would be untrue, and abandoned parts would stay in storage for ever |
 | API-40 | "Complete" may take 150 seconds, and goes on when the browser goes away. Decided by the product owner on 28 December 2026 | A virus scan may take a minute and is tried twice. A dropped connection must not waste it |
 | API-41 | The limit of 20 intake jobs applies now, and "3 at once" from phase 5. Decided by the product owner on 28 December 2026 | No job can finish before phase 5, so three uploads would block a workspace |
+| API-42 | A document has at most one working job. The refusal is `intake_job_active`, with the ID and state of that job. Decided by the product owner on 30 December 2026 (DD-36) | Two jobs for one document cost twice and give two drafts. The web app can link to the job that is running |
+| API-43 | A new job does not wait for the owner to discard the open draft. It replaces the draft when its own is ready, except one that waits for approval. Decided by the product owner on 30 December 2026 (DD-36) | A failed job must not cost the current draft, and an approver must not lose what they are reading |
+| API-44 | Finance records payments to suppliers by hand, in payments and apart from money received. Swift Lab pays nobody. Decided by the product owner on 29 and 30 December 2026 (DD-37) | Payouts are not in the MVP. Money in and money out must never be added together |
+| API-45 | When nobody may decide an approval, a tenant admin gives it to another person, and sees only the record number, step and reason. Decided by the product owner on 29 and 30 December 2026 (DD-38) | Work does not get stuck, nothing approves itself, and API-1 still holds |
+| API-46 | A level 3 step whose condition is not met is skipped. It is not an error or a rejection. Decided by the product owner on 29 December 2026 (DD-39) | The limit worked as planned, so the agent's level must not drop |
+
+**Open question**
+
+**API-Q1. What if the current draft is sent for approval while a job is working?** API-43 checks for this only when the job starts. The proposal is that the new draft stays `preparing` until the owner has decided. If the draft was approved, the new one simply opens. If changes were asked for, the new one replaces it. Decide before phase 10.
 
 The related changes to `DATABASE.md` (DB-9 to DB-13), `ARCHITECTURE.md` (AD-22 to AD-24), `PRD.md` (D31 to D33) and `PLAN.md` were made with this approval.

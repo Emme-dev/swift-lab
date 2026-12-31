@@ -1,6 +1,6 @@
 # Swift Lab: Architecture
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026, AD-28 on 27 December 2026, and AD-29 on 28 December 2026.
+**Status:** Approved by the product owner on 25 December 2026, including decisions AD-1 to AD-21. AD-27 was approved on 26 December 2026, AD-28 on 27 December 2026, AD-29 on 28 December 2026, and AD-30 on 30 December 2026.
 **Based on:** `docs/PRD.md` and `docs/DESIGN.md` (both approved), and the Backend and Frontend SRS in `docs/source/`.
 
 This document says how Swift Lab is built: which services exist, what each one owns and how they work together. Tables and columns belong in `DATABASE.md`. Endpoints and message fields belong in `API.md`. If this document conflicts with the PRD, the PRD wins.
@@ -254,6 +254,8 @@ If anything fails before step 6, nothing is saved. If a later reaction fails, it
 
 On failure, timeout or a switched-off agent, the task goes to the fallback role. A late result is recorded but not applied.
 
+When a level 3 step has a condition on the record and it is not met, the core sends no request. The fallback role gets a normal task, and an event says that the agent was skipped, without any value. It is not an error of the agent (API-46).
+
 ### 6.4 A payment confirmation
 
 | # | Where | What happens |
@@ -270,6 +272,8 @@ On failure, timeout or a switched-off agent, the task goes to the fallback role.
 If no webhook arrives, payments checks open links with the provider on a schedule. A daily reconciliation finds anything still missing.
 
 **A payment made another way.** Finance can record a bank transfer or cash instead of steps 2 to 5, with the method, reference, amount, date and a proof file. The amount, reference and file go to payments, and the core keeps only the new total paid. The audit log records who did it and when, without the amount, because events hold no payment details.
+
+**A payment to a supplier** (AD-30). Swift Lab sends no money out. Finance pays outside Swift Lab and records the payment with the same details and a proof file. All of it goes to payments, where it is kept apart from money received. The core keeps nothing except the audit log entry, without the amount.
 
 ### 6.5 Cancelling a record
 
@@ -355,7 +359,7 @@ People handle any refund, outside Swift Lab. No agent takes part, and no service
 | Attachments | Read and write | No access | No access | Record attachments and proof of delivery | Now |
 | AI input | Write | Read | No access | Copies of attachments that an agent task is allowed to use | Phase 19 |
 | AI output | Read | Write | No access | Large results, such as a draft Blueprint | Phase 10 |
-| Payment files | No access | No access | Read and write | Proof of payments recorded by Finance | Phase 21 |
+| Payment files | No access | No access | Read and write | Proof of payments recorded by Finance, received or made | Phase 21 |
 
 **Storage rules** (AD-20, AD-23)
 
@@ -692,6 +696,7 @@ AD-1 to AD-8 come from the Backend SRS and are unchanged. The product owner appr
 | AD-27 | `asyncpg` connects Python to PostgreSQL | Works with SQLAlchemy and Alembic, and its Apache-2.0 licence sets no conditions on our code. The main alternative, `psycopg`, is LGPL-3.0 |
 | AD-28 | Sessions use random tokens checked in the database, not signed ones | The core reads the session on every request anyway. Ending it works at once, and there is no key to protect (API-20) |
 | AD-29 | `aws-sdk-go-v2` is the S3 client in Go | Amazon's official client (Apache-2.0) works with SeaweedFS and with cloud storage. Approved on 28 December 2026 |
+| AD-30 | No payouts in the MVP. Payments to suppliers are recorded by hand, in payments only and in their own table | Sending money needs stronger controls than receiving it. Money in and money out can never be added together by mistake (API-44) |
 
 **How the technical items in `docs/PLAN.md` section 5 are settled**
 

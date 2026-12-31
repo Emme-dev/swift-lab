@@ -1,6 +1,6 @@
 # Swift Lab: Database
 
-**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-25 to DB-28 were added on 28 December 2026, and DB-29 on 29 December 2026. DB-Q1 stays open until phase 21.
+**Status:** Approved by the product owner on 25 December 2026, including decisions DB-1 to DB-8. DB-9 to DB-13 were approved with `API.md` the same day. DB-1 was changed, and DB-14 and DB-15 were added, on 26 December 2026. DB-3 was changed, and DB-17 to DB-24 were approved, on 27 December 2026. DB-25 to DB-28 were added on 28 December 2026, DB-29 on 29 December 2026, and DB-30 to DB-32 on 30 December 2026. DB-Q1 stays open until phase 21.
 **Based on:** `docs/PRD.md`, `docs/ARCHITECTURE.md` and the data sections of `docs/source/`.
 
 This document defines what Swift Lab stores, who can read it and how it is protected. Table and column names here replace the provisional names in `docs/PLAN.md`.
@@ -36,7 +36,7 @@ There is one PostgreSQL 16 database with five schemas. Each service reaches only
 | `events` | Core | Event log and outbox | 3 |
 | `intel` | Intelligence | Intake jobs, model gateway and search | 13 |
 | `analytics` | Intelligence | KPI and SOP vs reality results | 4 |
-| `payments` | Payments | Payment requests, transactions, proof files and reconciliation | 9 |
+| `payments` | Payments | Payment requests, transactions, supplier payments, proof files and reconciliation | 10 |
 
 Files are not stored in the database. They are in object storage (SeaweedFS on a laptop, the cloud provider's storage elsewhere), and the database keeps only their place, size and hash.
 
@@ -228,6 +228,7 @@ erDiagram
   payment_requests ||--o{ transactions : receives
   checkout_links ||--o{ transactions : confirms
   proof_files ||--o| transactions : proves
+  proof_files ||--o| supplier_payments : proves
   reconciliation_runs ||--o{ reconciliation_items : finds
 ```
 
@@ -502,7 +503,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `schema_version` | text |  |
 | `content` | jsonb | Validated against the Blueprint schema. |
 | `revision` | integer | Goes up with each save. A stale save is refused. |
-| `status` | text | One of `editing`, `submitted`, `approved`, `discarded`. |
+| `status` | text | One of `preparing`, `editing`, `submitted`, `approved`, `discarded`, `replaced`. Open means `editing` or `submitted`. `preparing` belongs to a job that still asks questions. |
 | `updated_by` | uuid | Can be empty. Links to `users`. Empty when intake created it. |
 
 **Unique:** `process_id` within a tenant, for open drafts only.
@@ -754,6 +755,7 @@ Every table also has the standard columns in section 2. "Links to" means a forei
 | `started_at` | timestamptz | Can be empty. Set when the assignee starts a step that cannot be undone. |
 | `remind_at` | timestamptz | Can be empty. When it becomes "at risk". |
 | `due_at` | timestamptz | Can be empty. |
+| `stuck_since` | timestamptz | Can be empty. Set while nobody may decide an approval. Cleared when an admin gives it to a person. |
 | `completed_by_user_id` | uuid | Can be empty. Links to `users`. |
 | `completed_by_person_id` | uuid | Can be empty. Links to `people`. |
 | `completed_at` | timestamptz | Can be empty. |
@@ -1376,7 +1378,8 @@ This is the only schema that holds transactions, payment references or provider 
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `payment_request_id` | uuid | Links to `payment_requests`. |
+| `payment_request_id` | uuid | Can be empty. Links to `payment_requests`. Empty for a payment to a supplier. |
+| `record_id` | uuid | ID in the core. |
 | `name` | text |  |
 | `storage_key` | text | Place in the payment files bucket. |
 | `content_type` | text |  |
@@ -1405,6 +1408,23 @@ This is the only schema that holds transactions, payment references or provider 
 | `note` | text | Can be empty. |
 
 **Unique:** `provider`, `provider_transaction_id` across all tenants. `method`, `manual_reference` within a tenant. `proof_file_id` within a tenant. **Rules:** the amount must be above zero. A `checkout` row needs the link, provider, provider ID and `verified_at`. Any other method needs `manual_reference`, `proof_file_id`, `paid_at` and `recorded_by`, and has none of the provider values.
+
+**`payments.supplier_payments`** (Add only). Payments to suppliers, made outside Swift Lab and recorded by Finance.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `record_id` | uuid | ID in the core. |
+| `supplier_id` | uuid | Can be empty. ID of the organisation in the core. |
+| `method` | text | One of `bank_transfer`, `cash`. |
+| `reference` | text | Bank or receipt reference typed by Finance. |
+| `proof_file_id` | uuid | Links to `proof_files`. |
+| `amount_kobo` | bigint |  |
+| `currency` | char(3) |  |
+| `paid_at` | timestamptz |  |
+| `recorded_by` | uuid | User ID in the core. |
+| `note` | text | Can be empty. |
+
+**Unique:** `method`, `reference` within a tenant. `proof_file_id` within a tenant. **Rules:** the amount must be above zero. The proof file is clean, belongs to the same record and has no payment request.
 
 **`payments.webhook_inbox`** (Platform). Raw webhooks. The tenant is not known when they arrive.
 
@@ -1488,13 +1508,17 @@ This is the only schema that holds transactions, payment references or provider 
 
 **Tasks.** A task belongs to a process role and may be assigned to one person. Status such as "at risk" is not stored. It is worked out from `remind_at` and `due_at`, so it can never be out of date.
 
+**Stuck approvals.** When the fallback may not decide either, the task stays `open` and gets `stuck_since`. Its timers go on. An admin's choice is a row in `task_assignments`, and clears `stuck_since` in the same transaction. Each handover, by rule or by an admin, also writes an event for the timeline.
+
+**Replacing a draft.** The draft of a job is `preparing` until the job reaches `ready_for_review` or `needs_review`. One transaction then sets the open draft to `replaced` and the new one to `editing`, so the rule of one open draft always holds. Cancelling the job sets its draft to `discarded`.
+
 **Business hours.** The core works out a due time from `tenants.working_days`, `public_holidays` for the tenant's country and `calendar_exceptions`, in the tenant's time zone, and stores it in UTC. When the calendar changes, pending timers that use business hours are worked out again in the same transaction.
 
 **Timers.** Each reminder, breach or wait is a row with its due time. When a step ends, its waiting timers are cancelled in the same transaction.
 
 **Events and outbox.** Both are written in the same transaction as the change. The event is the permanent record. The outbox row is only a message to deliver, and is removed 7 days after publishing. An event and its message have the same ID. The service may change only a message's delivery columns, never its content. The right to delete published messages comes with the relay in phase 4.
 
-**Agent limits.** The core counts a step's actions of the day, and its errors and rejections, from `agent_actions`. Counting errors starts again when the owner restores the level. The tenant's switch and each agent's switch are separate columns, so turning on all agents does not turn on one that was stopped by itself.
+**Agent limits.** The core counts a step's actions of the day, and its errors and rejections, from `agent_actions`. Counting errors starts again when the owner restores the level. A step skipped because its condition is not met has no row there, only an event without the amount. The tenant's switch and each agent's switch are separate columns, so turning on all agents does not turn on one that was stopped by itself.
 
 **Test cases.** Whether a version may go live is worked out from its finished test runs, and is not stored. `runs.test_clock_offset` moves time for one test case.
 
@@ -1546,7 +1570,7 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Agent requests that have expired | `core.agent_actions` | `(expires_at) where status = 'requested'` |
 | Intake jobs of a process | `core.intake_jobs` | `(tenant_id, process_id, created_at desc)` |
 | Intake jobs of the last 24 hours | `core.intake_jobs` | `(tenant_id, created_at)` |
-| One working job for each document | `core.intake_jobs` | `(tenant_id, sop_document_id)`, unique, while the job is working |
+| One working job for each document (API-42) | `core.intake_jobs` | `(tenant_id, sop_document_id)`, unique, while the job is working |
 | SOP documents of a process | `core.sop_documents` | `(tenant_id, process_id, created_at desc)` |
 | Record timeline and replay | `events.event_log` | `(tenant_id, record_id, recorded_at)` |
 | Audit log by date | `events.event_log` | `(tenant_id, recorded_at desc)` |
@@ -1561,6 +1585,8 @@ Each index serves a real query. Primary keys and unique rules already have one.
 | Deviations by kind | `analytics.deviations` | `(tenant_id, process_id, kind, step_key)` |
 | Slowest steps | `analytics.step_times` | `(tenant_id, process_id, step_key, finished_at)` |
 | Payments of an order | `payments.payment_requests` | `(tenant_id, record_id)` |
+| Supplier payments of a record | `payments.supplier_payments` | `(tenant_id, record_id)` |
+| Stuck approvals of a tenant | `core.tasks` | `(tenant_id, stuck_since) where stuck_since is not null` |
 | Unused files to delete, all tenants | `core.attachments` | `(created_at) where record_id is null` |
 | Unused SOP files to delete, all tenants | `core.sop_documents` | `(created_at) where file_deleted_at is null and scan_status <> 'clean'` |
 | Links to check with the provider | `payments.checkout_links` | `(next_check_at) where next_check_at is not null` |
@@ -1716,6 +1742,9 @@ On a laptop there are no backups. Test data can be created again from the seeds.
 | DB-27 | A version sent back is a row in `blueprint_reviews` and a `withdrawn` release. The version itself does not change | API-33 |
 | DB-28 | Notification kinds are a fixed list | API-38. A free text could name a kind that nobody can turn off |
 | DB-29 | `sop_documents` can be `rejected`, holds the ID of its upload, and says when its file was deleted. `core.find_unused_sop_files` finds what must go, and returns IDs only | API-39. A file that could not be deleted the first time is found again |
+| DB-30 | A draft can be `preparing` or `replaced`, and neither counts as open | API-43. The current draft stays usable until the new one is ready, and is kept afterwards |
+| DB-31 | Payments to suppliers have their own table in `payments`, and a proof file may belong to one | API-44. A sum of money received can never include money paid out |
+| DB-32 | `tasks.stuck_since` marks an approval that nobody may decide | API-45. Admins find it without any right to read records |
 
 **Open question**
 

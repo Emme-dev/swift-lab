@@ -417,6 +417,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Send the draft and questions to the core, which validates and stores them.
 7. Build the questions screen: up to 10 at a time, answer or skip, and show what each answer changed.
 8. Notify the owner in the app when the draft is ready.
+9. Let a new job replace the open draft only when its own draft is ready, and keep the old one (API-43). Refuse a job while a draft waits for approval, and warn before starting in the other cases. Settle API-Q1 first.
 
 **Services and folders.** `services/intelligence/src/swift_lab_intelligence/intake`, `services/core` (blueprints), `apps/web/src/features/intake`, `contracts/`.
 
@@ -435,7 +436,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 - A 20-page SOP gives a draft within 5 minutes under normal provider conditions.
 - The element acceptance rate is measured against the reference set and recorded.
 
-**Requirement IDs.** FR-INT-04, FR-INT-06, FR-INT-07, FR-PIP-01, FR-PIP-12, FR-PIP-13, FR-CLQ-01, FR-CLQ-02, FR-CLQ-03, FR-CLQ-04, BE-INT-06, BE-NFR-03, FE-BPE-01, NFR-AI-01 (part), NFR-AI-03.
+**Requirement IDs.** FR-INT-04, FR-INT-06, FR-INT-07, FR-PIP-01, FR-PIP-12, FR-PIP-13, FR-CLQ-01, FR-CLQ-02, FR-CLQ-03, FR-CLQ-04, BE-INT-06, BE-NFR-03, FE-BPE-01, NFR-AI-01 (part), NFR-AI-03, FR-PIP-16, FE-INT-06 (part).
 
 ### Phase 11: Blueprint editor
 
@@ -554,6 +555,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 6. Create exception cases from decision paths and loop limits, and route them to the named role. A path that opens a case waits until it is resolved. Phase 15 adds cases for late steps.
 7. Build the approvals screen and show exception cases in the inbox.
 8. Let a process owner cancel a record with a reason. Stop its runs, tasks and timers in one transaction. Phase 20 adds the Finance approval for records with money received.
+9. Keep an approval open when nobody may decide it. Let a tenant admin give it to another person, without seeing the record (API-45). Phase 18 adds the notice to admins.
 
 **Services and folders.** `services/core` (runtime), `apps/web/src/features/inbox`, `apps/web/src/features/records`, `contracts/`.
 
@@ -571,7 +573,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 - The example Blueprint runs with stub agent steps and passes through every branch.
 - Domain and runtime packages have at least 80% line coverage.
 
-**Requirement IDs.** FR-RUN-03, FR-RUN-05, FR-GEN-03, BE-RUN-04 (part), BE-NFR-13.
+**Requirement IDs.** FR-RUN-03, FR-RUN-05, FR-GEN-03, BE-RUN-04 (part), BE-NFR-13, FR-RUN-14, FE-ADM-07.
 
 ### Phase 15: Runtime 3: timers, waits and restart safety
 
@@ -705,7 +707,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 4. Enforce autonomy levels 0 to 3 in the core. Limit level 3 to low-risk actions.
 5. Always require human approval for client commitments and data deletion.
 6. Build the lead agent as coordination over the Blueprint. Use rules where they are enough.
-7. Add a fallback to a person when an agent fails, times out or is switched off.
+7. Add a fallback to a person when an agent fails, times out, is switched off or is skipped because its condition is not met. A skip does not lower the level (API-46).
 8. Add a kill switch per agent and per tenant. Check it before a call and again before applying a result.
 9. Add knowledge search over SOP sections and records, filtered by tenant and permission. Answers cite their source or say that none was found.
 10. Log inputs, output, reasoning summary and approver for each action.
@@ -791,13 +793,14 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 9. Show a payment button, the amount due and the status on the client page. The core returns the address of the hosted checkout, and the web app only redirects to it.
 10. Block, log and alert on any attempt by the intelligence service to reach payments.
 11. Let Finance record a bank transfer or cash payment with method, reference, amount, date and a proof file. Add the payment files bucket, which only the payment service can use.
-12. Check the Paystack signature rule in `API.md` section 17.2 against Paystack's live documents.
+12. Let Finance record a payment to a supplier that was made outside Swift Lab, with a proof file, in its own table (API-44). Build no payouts.
+13. Check the Paystack signature rule in `API.md` section 17.2 against Paystack's live documents.
 
 **Services and folders.** `services/payments`, `services/core` (payment port, runtime), `apps/web/src/app/portal`, `apps/web/src/features/records`, `contracts/`, `deploy/`.
 
 **Prerequisites.** Phase 20.
 
-**Database and contract changes.** Tables in `payments`: `provider_accounts`, `payment_requests`, `checkout_links`, `transactions`, `proof_files`, `webhook_inbox`, `outbox`. Table in `core`: `payment_steps`. Contracts: internal payment OpenAPI file and `payment.status.changed`. Money is integer kobo with a currency code.
+**Database and contract changes.** Tables in `payments`: `provider_accounts`, `payment_requests`, `checkout_links`, `transactions`, `supplier_payments`, `proof_files`, `webhook_inbox`, `outbox`. Table in `core`: `payment_steps`. Contracts: internal payment OpenAPI file and `payment.status.changed`. Money is integer kobo with a currency code.
 
 **Tests**
 - Contract: the provider interface test suite passes with Paystack test mode.
@@ -812,7 +815,7 @@ This plan takes Swift Lab from an empty repository to an accepted MVP in 29 smal
 - A scan of AI calls, queue messages and logs finds no payment details.
 - The isolation test runs on every build.
 
-**Requirement IDs.** FR-API-03 (part), FR-AGT-04, BE-PAY-01 (part), BE-PAY-02, BE-PAY-03, BE-PAY-04, BE-PAY-05, BE-PAY-07, BE-SEC-04, BE-SEC-11, FE-POR-02, FE-NFR-12.
+**Requirement IDs.** FR-API-03 (part), FR-AGT-04, BE-PAY-01 (part), BE-PAY-02, BE-PAY-03, BE-PAY-04, BE-PAY-05, BE-PAY-07, BE-SEC-04, BE-SEC-11, FE-POR-02, FE-NFR-12, FR-API-07, FE-WRK-10.
 
 ### Phase 22: OPay and reconciliation
 
@@ -1057,7 +1060,7 @@ Bring these forward only if a pilot needs them and the current phase is complete
 
 - **Could:** FR-INT-08 and FR-PIP-03 (OCR), FR-CLQ-05 and FR-CLQ-06 (interview mode), FR-CHN-04 (WhatsApp plugin), FR-API-02 (configurable webhooks), FR-API-06 (accounting software), FR-MIN-04 (comparisons between teams and branches), FR-ANL-03 and BE-ANL-04 (predictions), FR-ANL-04 (improvement suggestions).
 - **Won't:** FR-ANL-06 (benchmarks), native mobile apps, full offline mode, self-service workspace sign-up (PRD D31), template marketplace and third-party connectors.
-- **Later:** the separate operator console. Until then, operator settings use configuration, and operator dashboards use the monitoring tools.
+- **Later:** supplier payouts through Paystack or OPay (PRD D38), and the separate operator console. Until the console exists, operator settings use configuration, and operator dashboards use the monitoring tools.
 
 ## 5. Conflicts and decisions
 

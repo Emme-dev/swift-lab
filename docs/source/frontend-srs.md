@@ -111,6 +111,7 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-INT-03 | The intake job screen shall show the job state (Queued, Converting, Planning, Running, Waiting for answers, Ready for review, Needs review, Cancelled, Error) and update live. | Must |
 | FE-INT-04 | The intake job screen shall list sub-jobs with their section, status, model used, tokens and cost, and let the owner re-run failed ones or cancel the job. | Should |
 | FE-INT-05 | Sections classified as payment shall be shown with a clear “set up manually, no AI” label. | Must |
+| FE-INT-06 | When a job for the document is already working, the app shall say “A job for this document is already running” and link to it. When the process has an open draft, the app shall warn “This will replace the current draft when the new one is ready” before it starts a job, without blocking. When that draft waits for approval, the app shall say so and link to it instead. DD-36. | Must |
 
 ### 4.3 Clarifying questions and Blueprint editor (FE-BPE)
 
@@ -148,6 +149,7 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-WRK-07 | A step that can’t be undone shall always ask for confirmation, with a summary and “This can’t be undone.” DD-28. | Must |
 | FE-WRK-08 | While offline, form entries shall be kept on the phone and “Finish step” shall wait for a connection, with “Saved on this phone. Finish when you’re back online.” Nothing is sent automatically. Photos and files need a connection. Entries shall be deleted from the phone at sign-out. DD-29. | Should |
 | FE-WRK-09 | People with a process role shall see only “Payment confirmed” or “Waiting for payment”. Amounts due, amounts paid and payment details shall be left out completely, with no placeholder. Finance shall see the full payment section. DD-31. | Must |
+| FE-WRK-10 | Finance shall be able to record a payment to a supplier that was made outside Swift Lab, with method, reference, amount, date and a proof file. Other roles shall not see it. The app shall offer no way to pay a supplier. DD-37. | Must |
 
 ### 4.5 Portal (FE-POR)
 
@@ -176,6 +178,7 @@ Each area lists what the screens must do; the backend enforces every rule, so th
 | FE-ADM-04 | Process owners shall be able to turn off agents in their own processes, and tenant admins any agent, plus “Turn off all agents” and “Turn on all agents”. The screen shall show who switched an agent off and when. DD-25. | Must |
 | FE-ADM-05 | Admin settings shall hold the working days, working hours and the workspace’s own exceptions, and show the public holidays. Process settings shall show all of them read-only. DD-26. | Must |
 | FE-ADM-06 | Notification preferences shall open from a “Preferences” button on Notifications and from My account. They shall list seven kinds (new task, due soon, overdue, escalated, record completed, draft ready, new version live) with separate in-app and email choices, all on by default. In-app “New task” and “Escalated” can’t be turned off. DD-35. | Must |
+| FE-ADM-07 | Tenant admins shall see the approvals that nobody may decide, with only the record number, step and reason, and be able to give each one to another person. DD-38. | Must |
 
 ## 5. Design system and UI rules
 
